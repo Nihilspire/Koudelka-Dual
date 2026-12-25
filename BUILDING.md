@@ -1,6 +1,7 @@
 # Building Koudelka Dual
 
-You need Linux, or WSL on Windows (Ubuntu 24.04). Run these in this folder.
+You need Linux, or WSL on Windows (Ubuntu 24.04). Put this folder where its path has no spaces (some of the scripts can't
+take them), and run these in it.
 
 1. **Get what the build needs:** `bash setup.sh`. It installs Ubuntu's packages (it asks for your password) and fetches
    PCSX-ReARMed and Android's headers at fixed commits.
