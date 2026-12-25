@@ -8,9 +8,12 @@ CC=$ROOT/toolchain/android-clang
 mkdir -p $O
 C=$S/libpcsxcore; SPU=$S/plugins/dfsound; GPU=$S/plugins/gpulib; FE=$S/frontend; DRC=$C/new_dynarec
 LC=$S/deps/libretro-common; LCHDR=$S/deps/libchdr; LZ=$LCHDR/deps/lzma-26.02; ZS=$LCHDR/deps/zstd-1.5.7; MZ=$LCHDR/deps/miniz-3.1.2
+# (24 Dec 2026) the built-in BIOS finds a save by its file's first directory frame only: core/patch_bios.py writes the changed copy of psxbios.c,
+# compiled in place of third_party's
+B=$O/patched/libpcsxcore; python3 $ROOT/core/patch_bios.py $C/psxbios.c $B/psxbios.c
 SRC="
 $C/cdriso.c $C/cdrom.c $C/cdrom-async.c $C/cheat.c $C/database.c $C/decode_xa.c $C/mdec.c $C/misc.c $C/pad.c $C/plugins.c $C/ppf.c
-$C/psxbios.c $C/psxcommon.c $C/psxcounters.c $C/psxdma.c $C/psxevents.c $C/psxhw.c $C/psxinterpreter.c $C/psxmem.c $C/r3000a.c
+$B/psxbios.c $C/psxcommon.c $C/psxcounters.c $C/psxdma.c $C/psxevents.c $C/psxhw.c $C/psxinterpreter.c $C/psxmem.c $C/r3000a.c
 $C/sio.c $C/spu.c $C/gpu.c $C/gte.c $C/gte_nf.c $C/gte_divider.c
 $SPU/dma.c $SPU/freeze.c $SPU/registers.c $SPU/spu.c $SPU/out.c $SPU/nullsnd.c
 $GPU/prim.c $GPU/vout_pl.c $GPU/gpu_async.c
@@ -41,8 +44,8 @@ FLAGS="-ffile-prefix-map=$S=/home/claude/src/pcsx_rearmed
 OBJS=""
 pids=0
 for f in $SRC; do
-  r=${f#$S/}; r=${r#$ROOT/}; o=$O/$(echo $r | tr '/' '_').o
-  X=""; case $f in $ROOT/core/ws/*) X="-I$GPU -I$C";; esac   # Dual's additions (core/ws): gpulib with the widescreen 2D squash, the movie detector
+  r=${f#$S/}; r=${r#$O/patched/}; r=${r#$ROOT/}; o=$O/$(echo $r | tr '/' '_').o
+  X=""; case $f in $ROOT/core/ws/*) X="-I$GPU -I$C";; $B/*) X="-iquote $C -ffile-prefix-map=$B=/home/claude/src/pcsx_rearmed/libpcsxcore";; esac   # Dual's additions (core/ws): gpulib with the widescreen 2D squash, the movie detector
   OBJS="$OBJS $o"
   if [ ! -f $o ] || [ $f -nt $o ] || { [ -n "$X" ] && [ $ROOT/core/ws/dual_ws.h -nt $o ]; }; then
     ( $CC $FLAGS $X -c $f -o $o 2>$o.err || { echo "FAIL $f"; head -20 $o.err; } ) &

@@ -2,11 +2,29 @@ KOUDELKA DUAL - Koudelka (PlayStation, 4 discs) with Koudelka Link on the second
 
   Built on the pcsx_rearmed core (GPL, libretro/pcsx_rearmed @ c881679). Package com.jack.koudelka, signed with
   Koudelka Dual 0.1's key, so it installs over 0.1 and keeps its settings, saves and states.
-  No game data in the APK: every name and number on the Link screen is read from the running game or your own disc, the
-  letters are the app's own pixel font, and the pictures, the maps and the menu's music are made on the device from your disc.
+  No game data in the APK but a list of the enemies' names (0.16): every other name and number on the Link screen is read from the
+  running game or your own disc, the letters are the app's own pixel font, and the pictures, the maps and the menu's music are made
+  on the device from your disc.
+
+0.16 (2026-12-25): enemies have their names without a file, Link's ITEMS lists your letters and diaries, and a save can't go into
+another game's file on a shared memory card. Installed on the Retroid Pocket Duo (2026-12-25).
+
+  ENEMY NAMES: in a fight, on the sheet of what an enemy can drop and in WHAT LIVES HERE, Link says the enemy's name. Up to 0.15 that
+    took a Koudelka-enemies.json of your own. Now its 121 names are in the app, one for each kind of enemy on the disc. A kind you
+    haven't met still has no name. If the file is there, its names go over the app's, one by one.
+  LETTERS AND DIARIES: ITEMS lists them last, under a heading of their own. A tap opens one, PREV and NEXT turn its pages. Up to 0.15
+    the list left them out, and only the MAP's list led to one, in the room where it lay. What the game doesn't count no longer says
+    "x 0", and a letter with no picture on the disc has a drawn page for one.
+  MEMORY CARD: with no BIOS file of yours, the built-in BIOS could take a deleted save's name, left inside another game's file, for the
+    save itself. On a card shared with other games a good save then didn't load, and saving would have gone over the other game's data.
+    Now only a file's first directory entry counts, as on a PlayStation. The emulator's core is rebuilt for it (core/patch_bios.py).
+  TESTED (PC only): the real app's whole set of checks (27 groups, 604 in all), with updates from the real 0.7, 0.9, 0.13, 0.14 and 0.15;
+    Link's pages at eleven screen sizes, with each of the 121 names in every place one can stand; the menu's pages, the story guide, the
+    disc readers and the Java parts; and the rebuilt core with the four discs: saves, states, rewind and sound. The APK differs from
+    0.15's only in Link's page and its new list, the words of the menu's LICENCES page, the core and the version number.
 
 0.15 (2026-12-24): SKILLS is a button on Link's PARTY screen, and CONTINUE and the save states show when they were really saved.
-Everything else is as in 0.14. Not yet on a device.
+Everything else is as in 0.14. Installed on the Retroid Pocket Duo (2026-12-24).
 
   SKILLS has left Link's row of tabs. A strip under the party's cards opens it, and the PARTY tab leads back. PARTY, ITEMS, MAP and
     STORY share the row, each tab wider. The cards are a little lower to make place for the strip; SKILLS itself looks as it did.

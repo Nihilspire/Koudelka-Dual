@@ -660,9 +660,9 @@ function renderSystem(){
 function renderLic(){
   const el = $('s-lic'); if (stack[stack.length-1] !== 's-lic' || el.querySelector('.lic')) return;
   if (licText === null) { try { licText = String(App.licence() || ''); } catch(e){ licText = ''; } }
-  const head = 'Koudelka Dual ' + (S.version || '') + ' has nothing from the game in it: pictures, maps, names and the menu music are read from your own discs.\n\n'
+  const head = 'Koudelka Dual ' + (S.version || '') + ' has no pictures, maps, music or item names from the game in it: it reads them from your own discs. The enemies\' names are a list in the app, checked against RetroAchievements\' notes on the game.\n\n'
     + 'PCSX-ReARMed, the PlayStation emulator in this app, is free software under the GNU General Public License, version 2. Its source: '
-    + 'github.com/libretro/pcsx_rearmed (commit c881679). One part is changed in the build: the GPU\'s list walker (plugins/gpulib/gpu.c) is this family of apps\' core/ws/gpu_ws.c, marked as changed, with dates, and core/ws/dual_core.c is added. Those files and the core\'s build script are in this app\'s source zip. Also inside: '
+    + 'github.com/libretro/pcsx_rearmed (commit c881679). Two parts are changed in the build, both marked as changed, with dates: the GPU\'s list walker (plugins/gpulib/gpu.c) is this family of apps\' core/ws/gpu_ws.c, and the built-in BIOS (libpcsxcore/psxbios.c) finds a save by its file\'s first directory entry only (core/patch_bios.py). core/ws/dual_core.c is added. Those files and the core\'s build script are in this app\'s source zip. Also inside: '
     + 'libchdr (BSD) with zstd, miniz and the LZMA SDK, for reading .chd discs, and rcheevos (MIT) for RetroAchievements. Their licences follow.\n\n';
   el.innerHTML = '<div class="top">'+chip('<', false, 'back()', false, 'licback')+'<div class="big">'+T('LICENCES','y')+'</div></div>'
     + win('<div class="lic">'+(head + (licText || 'The licence texts are in the app\'s assets/licence folder.')).replace(/[&<>]/g, x => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[x]))+'</div>', 'scroll');

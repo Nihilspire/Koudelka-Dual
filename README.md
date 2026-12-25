@@ -1,4 +1,4 @@
-# Koudelka Dual 0.15
+# Koudelka Dual 0.16
 
 *Koudelka* (PlayStation, USA, four discs) on two screens: the game on the main screen, and a companion page (the Link
 screen) on the other. The Link screen shows a map of the room you're in with its doors and items, every enemy's HP and
@@ -9,7 +9,8 @@ goes next. Primariliy for Dual screen handhelds; but works with single screen on
 - Feel free to skip if you feel strongly about the topic. Initial RAM mapping and code was done with assistance of
   Claude's `Opus 5.5` and `Opus 5.6` models. Code is open source so feel free to human it up if you want to.
 
-An unofficial fan project for Android. You need your own copy of the game: nothing from the game comes with the app.
+An unofficial fan project for Android. You need your own copy of the game: nothing from the game comes with the app
+except the names of its enemies.
 
 ## Design Philosophy
 The goal of these projects is to take the most common complaints of a game and see if they can be mitigated through more information. Old reviews, internet forums, and videos are researched beforehand to see where extra information can help.
@@ -48,7 +49,7 @@ The goal of these projects is to take the most common complaints of a game and s
 <img width="1000" height="1294" alt="14 How far you are" src="https://github.com/user-attachments/assets/40b9ebdd-c45e-4d75-b708-5045de3ef9f0" />
 
 
-- **The fight on the second screen:** when a fight starts, the Link screen turns to it by itself: each enemy's
+- **The fight on the second screen:** when a fight starts, the Link screen turns to it by itself: each enemy's name,
   picture, HP, level and weak points, where everyone stands, who acts next, and your party's HP, MP and weapon uses.
 
 <img width="1000" height="1294" alt="02 Link reads the fight" src="https://github.com/user-attachments/assets/68c8c2bf-d5e9-450a-b7c9-fa30f45ac08a" />
@@ -74,8 +75,8 @@ The goal of these projects is to take the most common complaints of a game and s
 <img width="1000" height="1294" alt="06 Read what you carry" src="https://github.com/user-attachments/assets/85bb7005-94ee-43f1-bd3d-1b8f8ce3a161" />
 
 
-- **Letters and diaries:** tap one in the MAP's list of the room's items to read it page by page, in the game's own
-  writing.
+- **Letters and diaries:** the ones you carry are at the end of ITEMS. Tap one there, or in the MAP's list of the
+  room's items, to read it page by page, in the game's own writing.
 
 <img width="1000" height="1294" alt="23 Read the diaries" src="https://github.com/user-attachments/assets/4669ef0f-9c7c-4aca-aef9-595b631f5198" />
 
@@ -160,7 +161,7 @@ The goal of these projects is to take the most common complaints of a game and s
   RetroAchievements.org account (it needs an internet connection). Unlocks show as cards over the game.
 
 ## Install
-1. Download `Koudelka.Dual.0.15.apk` from the Assets of the latest release: <https://github.com/Nihilspire/Koudelka-Dual/releases/latest>
+1. Download `Koudelka.Dual.0.16.apk` from the Assets of the latest release: <https://github.com/Nihilspire/Koudelka-Dual/releases/latest>
 2. Open it on the device. The first time, Android asks you to allow installs from the app you opened it with (your
    browser or file manager).
 3. Start **Koudelka Dual** and allow it to read your storage. On the first start it looks for the discs itself: in a
@@ -215,8 +216,8 @@ Tap a tab at the bottom to switch:
 - **PARTY:** each character's HP, MP, EXP to the next level and weapon. Tap a card for level, status, attributes and
   equipment. **SKILLS**, under the cards, has the weapon and magic levels, each with a bar to the next one; the PARTY
   tab leads back.
-- **ITEMS:** your bag, with the uses or the number left. A green name is worn by someone, whose first letter stands
-  beside it. Tap an item for its description.
+- **ITEMS:** your bag, with the uses or the number left, then your LETTERS AND DIARIES. A green name is worn by
+  someone, whose first letter stands beside it. Tap an item for its description.
 - **MAP:** the room's plan, with its size in one corner and WHAT LIVES HERE in the other. Beside it are the camera's
   view, the room's items and save point, its LOCKED doors, and the ITEMS LEFT and ROOMS SEEN in the whole game. NEXT
   is under it.
@@ -273,12 +274,6 @@ room loads, the Link screen shows only the game's title picture, dimmed, and FF.
   each save state. An unlock made offline still shows, and is sent when the connection comes back.
 
 ## Known issues
-- **A memory card shared with other games:** if a deleted *Koudelka* save left its name inside another game's file,
-  the app can take that file for the save, and saving would write over the other game's data. Import a card that holds
-  only *Koudelka*, or use a BIOS file of your own.
-- **Enemy names:** enemies are ENEMY A, B and C: their names haven't been found on the disc. For names, download
-  `Koudelka-enemies.json` from the release too, put it in `Koudelka/link` on the device's storage (or beside your
-  discs), then close and reopen the app. Opening the file is a spoiler: it lists bosses from late in the game.
 - **WHAT LIVES HERE** says which monsters a room can have, not how often each one comes.
 - **Picture:** 4:3 only, as on the PlayStation. There's no widescreen since the majority of screens use pre-rendered backgrounds.
 - **Disc files:** a `.pbp` plays, but the app can't read the Link screen's maps and pictures from it, or the
@@ -293,12 +288,12 @@ passwords, account names or saves.
 
 ## Source and licence
 Koudelka Dual is built on the PCSX-ReARMed core, which is free software under the GNU General Public License, version
-2. The source for this version is `Koudelka.Dual.0.15.source.zip`, beside the APK. On Linux (or WSL), its `setup.sh`
+2. The source for this version is `Koudelka.Dual.0.16.source.zip`, beside the APK. On Linux (or WSL), its `setup.sh`
 gets what the build needs and `tools/build_wsl.sh` builds the app, signed with a key of your own.
 
 ## Credits
 - **Emulation:** PCSX-ReARMed by notaz and contributors, libretro port (GPL-2.0,
-  <https://github.com/libretro/pcsx_rearmed>), with this project's changes to its graphics part.
+  <https://github.com/libretro/pcsx_rearmed>), with this project's changes to its graphics part and its built-in BIOS.
 - **Disc files:** libchdr (BSD-3-Clause, <https://github.com/rtissera/libchdr>) with zstd, miniz and the LZMA SDK, for
   reading `.chd`.
 - **Link screen and RAM map:** this project's own work from the game's RAM and disc, starting from RetroAchievements'

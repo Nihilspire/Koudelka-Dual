@@ -69,6 +69,8 @@ body{font-size:1rem;color:#dedede;font-family:monospace}
 .ic.big{width:40rem;height:40rem;border-radius:6rem}
 .it{display:flex;align-items:center;gap:3rem;height:22rem;border-bottom:1rem solid rgba(107,83,53,.5);min-width:0}
 .it .nm{flex:1;min-width:0;overflow:hidden}
+.papers{grid-column:1/-1;padding-top:5rem}
+.paper svg{width:14rem;height:14rem}.paper.big svg{width:28rem;height:28rem}
 /* the map (the kit's room map, else the walked squares) */
 .map{flex:1;display:flex;gap:2rem;min-height:0}
 .mw{display:flex;flex-wrap:wrap;gap:1rem 3rem;flex:none}
@@ -340,6 +342,7 @@ html.panelonly #railBtn::after{content:'';position:absolute;right:0;top:50%;widt
 <script src="../menu/menufont.js"></script>
 <script src="../menu/screen.js"></script>
 <script src="guide.js"></script>
+<script src="foenames.js"></script>
 <script src="endcard.js"></script>
 <script>
 'use strict';
@@ -448,8 +451,10 @@ function plan(set){tick++;want(set,ROOT.A,4);want(set,ROOT.G,4);want(set,ROOT.EN
  if(tab==='skills'&&!spellNames)want(set,ROOT.SPELLS,15*0x8C);
  if(s.G)want(set,s.G+0x124,128);   /* the story flags: locks, items taken, rooms seen, NEXT and PROGRESS (0.14: always, for THE END too) */
  if(s.P){want(set,s.P+0x54,4);want(set,s.P+0x168,4)}   /* the camera on screen (its file's first sector) */
- /* inventory is 28 pages: read a third of it per poll while the items tab is open */
- if(s.G&&s.scene===1&&(tab==='items'||pop!=null)){var third=tick%3;want(set,s.G+0x224+third*16*0x94,16*0x94)}}
+ /* the bag is 33 pages: a third of it per poll while the items tab is open, by turns; first whatever hasn't been read yet, from the front, where the
+    list starts (a poll that can't go out used to lose its turn, and the first row could take half a second) */
+ if(s.G&&s.scene===1&&(tab==='items'||pop!=null)){var n=Math.ceil(PLACES/3),bag=s.G+0x224,k0=tick%3*n,j;for(j=0;j<PLACES;j+=n)if(!rd(bag+j*0x94,Math.min(n,PLACES-j)*0x94)){k0=j;break}
+  want(set,bag+k0*0x94,Math.min(n,PLACES-k0)*0x94)}}
 var STAT=['STR','VIT','AGL','DEX','PIE','MND','INT','LUC'];
 var WPN=['FIST','CLUB','KNIFE','SABER','2H SW','AXE','SPEAR','GLOVE','RIFLE','PISTL'];
 var ELEM=['Fire','Water','Earth','Wind','Light','Dark','HP Drain','MP Drain'];
@@ -486,7 +491,7 @@ function readCom(c){var b=rd(c+0x400,0x1A0);if(!b)return null;function w(o){retu
 function itemAt(base){var b=rd(base,0x94);if(!b||!b[0x18])return null;var s='',ok=true;for(var i=0x1E;i<0x3A;i++){var c=b[i];if(!c)break;if(c<32||c>126){ok=false;break}s+=c===95?' ':String.fromCharCode(c)}
  var id=b[0x1B];if(ok&&s)learnName(id,s);
  var bon=[];for(i=0;i<8;i++)bon.push(b[i]>127?b[i]-256:b[i]);
- return{type:b[0x18],by:b[0x1A],id:id,name:ok&&s?s:itemName(id),n:b[0x8C],cls:b[0x8A]&15,bon:bon}}
+ return{type:b[0x18],by:b[0x1A],id:id,name:ok&&s?s:itemName(id),n:b[0x8C],max:b[0x8D],cls:b[0x8A]&15,bon:bon}}
 /* melee weapons break at 0 uses; classes 9 and 10 are firearms, where the number is loaded rounds */
 function isGun(it){return it.cls===9||it.cls===10}
 /* the "nothing equipped" items are IDs 76 (no weapon), 77 and 78 (no armour, no accessory): no durability, never break */
@@ -646,8 +651,10 @@ function put(id,html){if(last[id]===html)return;last[id]=html;document.getElemen
 /* a member's badge: their face from the kit (0.4: the in-game menu's; a 0.3 kit's: a head from the model) on their colour, else their initial */
 function face(i,cls,c){var id=idOf(c,i),u=kitUrl('face/'+id);
  return '<span class="face'+(cls?' '+cls:'')+(u?' pic':'')+'" style="background:'+CCOL[id]+'">'+(u?'<img alt="" src="'+u+'">':T(cname(i,c).charAt(0),'w',cls==='sm'?1:0))+'</span>'}
-/* an item's badge: W weapon, A armour, C accessory, T tool */
+/* an item's badge: W weapon, A armour, C accessory, T tool; a drawn page for a letter (the disc has a picture of only two of the five) */
+var SHEET='<svg viewBox="0 0 14 14" shape-rendering="crispEdges"><path d="M3 2h6l2 2v8H3Z" fill="#c9b48c"/><path d="M9 2v2h2Z" fill="#8a7448"/><path d="M4 5h5v1H4ZM4 7h6v1H4ZM4 9h4v1H4Z" fill="#5a4526"/></svg>';
 function icon(it,big){var u=it.id!=null?kitUrl('it/'+it.id):'';if(u)return '<img class="ic k'+it.type+(big?' big':'')+'" alt="" src="'+u+'">';
+ if(isPaper(it))return '<span class="ic paper'+(big?' big':'')+'">'+SHEET+'</span>';
  return '<span class="ic k'+(it.type||0)+(big?' big':'')+'">'+T(' WACT'.charAt(it.type||0).trim()||'?','w',big?3:1)+'</span>'}
 function portrait(c,i,o){
  var id=idOf(c,i),cu=kitUrl('card/'+id),fu=cu||kitUrl('face/'+id);
@@ -700,28 +707,37 @@ function skillCard(s,i){
  return h+'</div>'+(any?'':T('No spells learned yet','g',1))+'</div></div>'
 }
 
-var invCache=[];
-function inventory(s){var out=[],miss=false;for(var k=0;k<48;k++){var base=s.G+0x224+k*0x94;if(!rd(base,0x94)){miss=true;break}var it=itemAt(base);if(!it)break;it.slot=k;out.push(it)}
+/* The bag: 48 places for things, then 8 that only letters and diaries go to (RAM-MAP, "Items"; until 0.15 the page stopped at 48). The game keeps
+   each part packed from its front, so an empty place is the end of its part. slot is the place in the bag, which isn't the row in the list.
+   PAPERS: the five the game puts there, by its own table (0x800B4E24) */
+var THINGS=48,PLACES=56,PAPERS=[115,118,120,121,122],invCache=[];
+function inventory(s){var out=[],miss=false;for(var k=0;k<PLACES;k++){var base=s.G+0x224+k*0x94;if(!rd(base,0x94)){miss=true;break}var it=itemAt(base);
+  if(it){it.slot=k;out.push(it)}else if(k<THINGS)k=THINGS-1;else break}
  if(!miss||out.length>invCache.length)invCache=out;return invCache}
-function qty(it){return it.type===1?T(pad(it.n,3),it.n<=5?'r':'g',1):it.type===4?T('x'+pad(it.n,2),'y',1):''}
+function isPaper(it){return PAPERS.indexOf(it.id)>=0}
+/* letters and some of the story's things have no number in the game: 0 of 0 */
+function counted(it){return it.type===4&&(it.n>0||it.max>0)}
+function qty(it){return it.type===1?T(pad(it.n,3),it.n<=5?'r':'g',1):counted(it)?T('x'+pad(it.n,2),'y',1):''}
 function itemsView(s){if(!s.G)return '<div class="pan">'+T('...','g')+'</div>';var inv=inventory(s);if(!inv.length)return '<div class="pan" style="flex:1">'+T('Reading items...','g')+'</div>';
- var h='';inv.forEach(function(it){h+='<div class="it" onclick="openPop('+it.slot+')">'+icon(it)+'<span class="nm">'+T(it.name.slice(0,15),it.by?'n':'w',1)+'</span>'+(it.by?T(nameById(s,it.by-1).charAt(0),'n',1):'')+qty(it)+'</div>'});
+ var h='',papers=false;inv.forEach(function(it){if(it.slot>=THINGS&&!papers){papers=true;h+='<div class="papers">'+ruled(T('LETTERS AND DIARIES','y',1))+'</div>'}
+  h+='<div class="it" onclick="openPop('+it.slot+')">'+icon(it)+'<span class="nm">'+T(it.name.slice(0,15),it.by?'n':'w',1)+'</span>'+(it.by?T(nameById(s,it.by-1).charAt(0),'n',1):'')+qty(it)+'</div>'});
  return '<div class="pan list">'+h+'</div>'}
 function fieldView(s){var n=Math.max(1,Math.min(3,s.size||1)),h='';if(tab==='items')return itemsView(s);if(tab==='map')return mapView(s)+KDStory.strip(s);if(tab==='story')return KDStory.view(s);
  for(var i=0;i<n;i++)h+=tab==='skills'?skillCard(s,i):partyCard(s,i);return tab==='skills'?h:h+skillsStrip()}
 function affLine(label,mask,col){if(!mask)return '';var a=[];for(var i=0;i<8;i++)if(mask&(0x8000>>i))a.push(ELEM[i]);return a.length?T(label,col,1)+T(a.join(' '),'w',1)+'<span style="width:6rem"></span>':''}
 /* The enemy record supplies a range, not a prediction of the exact reward. */
 // Same full type ID as the portrait. Never use a slot letter as a species ID.
+/* The names are the list in foenames.js (0.16) and over them, name by name, the player's Koudelka-enemies.json if there is one */
 var foeNames=null;
+function foeOk(name){return typeof name==='string'&&/^[A-Za-z0-9À-ÿ .()'-]{1,24}$/.test(name)}
 function foeName(type){
  if(!foeNames){
-  foeNames={};
-  try{var data=DUAL&&Native.enemyNames&&JSON.parse(Native.enemyNames());
-   if(data&&typeof data==='object'&&!Array.isArray(data))foeNames=data
+  foeNames=Object.assign({},FOE_NAMES);
+  try{var data=DUAL&&Native.enemyNames&&JSON.parse(Native.enemyNames()||'null');
+   if(data&&typeof data==='object'&&!Array.isArray(data))Object.keys(data).forEach(function(k){if(foeOk(data[k]))foeNames[k]=data[k]})
   }catch(e){}
  }
- var name=foeNames[type];
- return typeof name==='string'&&/^[A-Za-z0-9À-ÿ .()'-]{1,24}$/.test(name)?name:''
+ return foeOk(foeNames[type])?foeNames[type]:''
 }
 function foeLabel(type,letter,multiple){
  var name=foeName(type);
@@ -854,7 +870,7 @@ function setTab(t){if(pop&&pop.member!=null)closePop();tab=t;LS.set('tab',t==='s
 function ffRead(){if(DUAL&&Native.ff)try{ffOn=Native.ff(-1)===1}catch(e){}}
 function ff(){if(DUAL&&Native.ff){try{ffOn=Native.ff(2)===1}catch(e){}}else{ffOn=!ffOn;if(HAS_NATIVE)Native.send(CFG.host,CFG.port,'FAST_FORWARD')}last={};render()}
 /* ================= item popup: what the game holds for the item ================= */
-/* pop: an inventory slot (the ITEMS tab), or {id, name} (0.8: an item in the MAP's list, not necessarily held); popPage: the
+/* pop: a place in the bag (the ITEMS tab), or {id, name} (0.8: an item in the MAP's list, not necessarily held); popPage: the
    description's page (the letters and diaries have up to 46) */
 var lastPop='',popPage=0;
 function openPop(slot){pop=slot;popPage=0;lastPop='';document.getElementById('pop').className=slot&&(slot.member!=null||slot.view)?'show member':'show';drawPop()}
@@ -870,7 +886,7 @@ function descHtml(it){var pages=descPages(it.id),m=kitMan();
  if(u)h+='<div class="desc" data-desc="'+name+'"><img alt="" src="'+u+'" style="width:'+p.w+'rem;height:'+p.h+'rem"></div>';
  if(pages.length>1)h+='<div class="pg"><span class="chip" onclick="pg(-1,event)">'+T('PREV','w',1)+'</span>'+T((popPage+1)+' / '+pages.length,'g',1)+'<span class="chip" onclick="pg(1,event)">'+T('NEXT','w',1)+'</span></div>';
  return h}
-function drawPop(){var held=typeof pop==='number',it=held?invCache[pop]:pop;if(!it){closePop();return}var s=S(),h;
+function drawPop(){var held=typeof pop==='number',it=held?invCache.filter(function(x){return x.slot===pop})[0]:pop;if(!it){closePop();return}var s=S(),h;
  /* 0.14: the hint, what's still open, progress part by part, what lives here (story.js) */
  if(it.view){
   h=KDStory.popup(it,s);
@@ -889,10 +905,10 @@ function drawPop(){var held=typeof pop==='number',it=held?invCache[pop]:pop;if(!
   if(h!==lastPop){lastPop=h;document.getElementById('popin').innerHTML=h}
   return
  }
- if(!held)h='<div class="row" style="gap:6rem;align-items:center">'+icon(it,1)+T(it.name||'','y')+'</div>';else{
+ if(!held||isPaper(it))h='<div class="row" style="gap:6rem;align-items:center">'+icon(it,1)+T(it.name||'','y')+'</div>';else{   /* a letter has nothing but its name and its pages */
  var ty=['','Weapon','Armour','Accessory','Tool'][it.type]||'',bon='';it.bon.forEach(function(v,k){if(v)bon+=T(STAT[k],'o',1)+T((v>0?'+':'')+v,v>0?'n':'r',1)+'<span style="width:5rem"></span>'});
  h='<div class="row" style="gap:6rem;align-items:flex-start">'+icon(it,1)+'<div class="col" style="gap:3rem"><div class="row">'+T(it.name,'y')+'</div><div class="row">'+T(ty,'g',1)+(it.type===1?T(WPN[it.cls-1]||'','g',1):'')+'</div>'+
-  '<div class="row">'+(it.type===1?T(isGun(it)?'Rounds':'Uses left','o',1)+T(it.n,'w',1):it.type===4?T('Quantity','o',1)+T(it.n,'w',1):'')+'</div>'+
+  '<div class="row">'+(it.type===1?T(isGun(it)?'Rounds':'Uses left','o',1)+T(it.n,'w',1):counted(it)?T('Quantity','o',1)+T(it.n,'w',1):'')+'</div>'+
   (it.by?'<div class="row">'+T('Equipped by','o',1)+T(nameById(s,it.by-1),'n',1)+'</div>':'')+'<div class="row" style="flex-wrap:wrap;gap:0">'+bon+'</div></div></div>';}
  h+=descHtml(it);
  h+='<div class="row">'+T('Tap to close','g',1)+'</div>';if(h!==lastPop){lastPop=h;document.getElementById('popin').innerHTML=h}}

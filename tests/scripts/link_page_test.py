@@ -2,7 +2,7 @@
 RAM: ~/koudelka-work/ram/field.hex (the user's slot 1, Disc 4, room 89) and battle.hex (the new game's first battle), made by
 kd_ramdump.py. The page's numbers and names are checked against the same RAM read here in Python.
 Checks: party, skills (0.15: from the strip under the party's cards; link_party_test.py has the rest), items, the item popup, the walked
-map, battle, FF, save states, nothing from the game shipped (no pictures, no tables, no files fetched but the app's own scripts), text fitting its panels, and the one-screen slide-in panel.
+map, battle, FF, save states, nothing from the game shipped (no pictures, no tables but the enemies' names (0.16, link_names_test.py), no files fetched but the app's own scripts), text fitting its panels, and the one-screen slide-in panel.
 Pictures go to shots/ (drawn letters and shapes only; they show the player's names and items, so keep them out of anything shared).
 Usage: KDROOT=~/.cache/koudelka-dual-build python3 tests/scripts/link_page_test.py
 """
@@ -64,7 +64,7 @@ def shipped_nothing(pg, tag):
     refs = re.findall(r'''(?:src|href)\s*=\s*["']([^"'#][^"']*)["']|url\(\s*["']?([^)"']+)''', src)
     refs = sorted({a or b_ for a, b_ in refs if not (a or b_).startswith(('data:', 'javascript:'))})
     css = pg.evaluate("[...document.styleSheets].flatMap(s=>[...s.cssRules].map(r=>r.cssText)).filter(t=>/url\\((?!\"?data:)/.test(t))")
-    mine = ['../menu/menufont.js', '../menu/screen.js'] + [n + '.js' for n in ('endcard', 'ending', 'guide', 'maplive', 'story', 'tour')]   # 0.14: the page's own files
+    mine = ['../menu/menufont.js', '../menu/screen.js'] + [n + '.js' for n in ('endcard', 'ending', 'foenames', 'guide', 'maplive', 'story', 'tour')]   # 0.14: the page's own files
     other = [u for u in REQS if not u.endswith(tuple(['/link/index.html'] + [m.replace('..', '') if m.startswith('..') else '/link/' + m for m in mine]))]
     print(tag, 'references', refs, 'requests', len(REQS), 'other', other, 'css urls', css)
     res[tag + ': fetches only the app\'s own scripts'] = refs == sorted(mine) and not other and not css
@@ -108,9 +108,9 @@ with sync_playwright() as p:
     pg.screenshot(path='shots/link_skills.png')
 
     inv, ids = [], {}
-    for k in range(48):
+    for k in range(56):   # 48 places for things, 8 for letters and diaries (RAM-MAP, "Items"); link_items_test.py has the rest
         a = G + 0x224 + k * 0x94
-        if not R.u8(a + 0x18): break
+        if not R.u8(a + 0x18): continue
         inv.append(R.text(a + 0x1E, 28)); ids.setdefault(str(R.u8(a + 0x1B)), []).append(inv[-1])
 
     def shared(names):
@@ -121,7 +121,7 @@ with sync_playwright() as p:
     pg.evaluate("setTab('items')"); pg.wait_for_timeout(1500)
     shown = pg.evaluate("invCache.map(i=>i.name)")
     print('items: RAM %d, page %d' % (len(inv), len(shown)))
-    res['items: every slot, named as in RAM'] = shown == inv and len(inv) > 0
+    res['items: every place of the bag, letters too, named as in RAM'] = shown == inv and len(inv) > 0
     pg.evaluate("walkSave()")
     learned = json.loads(pg.evaluate("localStorage.getItem('kd_iname')") or '{}')
     bad = {}
@@ -134,9 +134,10 @@ with sync_playwright() as p:
     res['items: names remembered by ID, the shared words where an ID has several (for drops)'] = len(learned) == len(ids) and not bad
     o = pg.evaluate(OVER, '#main .it'); res['items: every row fits'] = not o; print('items overflow', o)
     pg.screenshot(path='shots/link_items.png')
-    pg.evaluate("openPop(0)"); pg.wait_for_timeout(200)
-    res['item popup shows the first item'] = pg.evaluate("document.getElementById('pop').className==='show'") and inv[0] in pg.evaluate(TEXTS, '#pop')
-    pg.evaluate("closePop()")
+    for n, which in ((0, 'first'), (len(shown) - 1, 'last')):
+        pg.locator('#main .it').nth(n).click(); pg.wait_for_timeout(200)
+        res['a tap on the %s item shows that item' % which] = pg.evaluate("document.getElementById('pop').className==='show'") and inv[0 if n == 0 else -1] in pg.evaluate(TEXTS, '#pop')
+        pg.evaluate("closePop()")
 
     # the walked map: play-state switches set as walking about, then the leader moved by poking its position
     room = R.u32(P + 0x14C); L = chars[0]; Tp = R.ptr(L + 0x1B8); x0, z0 = R.s32(Tp + 0x34), R.s32(Tp + 0x3C)
@@ -186,7 +187,7 @@ with sync_playwright() as p:
     print('RAM: enemy A HP %d/%d, leader %s HP %d' % (ehp, emhp, R.text(c0 + 0x146, 12), R.s16(c0 + 0x410)))
     pg = open_page(b, R)
     t = pg.evaluate(TEXTS, '#main')
-    res['battle: the battle view, ENEMY A with its HP from RAM'] = pg.evaluate("!!document.getElementById('bat')") and 'ENEMY A' in t and str(ehp) in t and str(emhp) in t
+    res['battle: the battle view, the enemy by its name (0.16; ENEMY A until then) with its HP from RAM'] = pg.evaluate("!!document.getElementById('bat')") and 'Werewolf' in t and 'ENEMY A' not in t and str(ehp) in t and str(emhp) in t
     res['battle: BATTLE at the top'] = 'BATTLE' in pg.evaluate(TEXTS, '#loc')
     res['battle: the grid has the party and the enemy'] = pg.evaluate("document.querySelectorAll('#grid .pc').length>=1&&document.querySelectorAll('#grid .em').length>=1")
     o = pg.evaluate(OVER, '#bat .row, #bat .pan'); print('battle overflow', o); res['battle: every row fits'] = not o

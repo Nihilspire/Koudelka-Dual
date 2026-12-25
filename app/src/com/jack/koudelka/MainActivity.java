@@ -85,7 +85,7 @@ public class MainActivity extends Activity implements TouchPad.Listener, Emu.Lis
         catch (Exception e) { android.util.Log.w("Dual", "focus frame stays on", e); }
     }
 
-    static final String VERSION = "0.15";
+    static final String VERSION = "0.16";
     /** Koudelka comes on four discs (prefs "disc1" to "disc4"). */
     static final int DISCS = 4;
     /** Files the disc picker offers. */
@@ -2629,7 +2629,7 @@ public class MainActivity extends Activity implements TouchPad.Listener, Emu.Lis
     static void delTree(File f) { File[] k = f.listFiles(); if (k != null) for (File x : k) delTree(x); f.delete(); }
 
     final class LinkNative {
-        // Optional, player-supplied display labels. Read only this fixed filename.
+        // Optional, player-supplied display labels, over the page's own (0.16: foenames.js). Read only this fixed filename.
         @JavascriptInterface public String enemyNames() {
             for (int slot = -1; slot < DISCS; slot++) {
                 if (slot >= 0 && !discOk(slot)) continue;

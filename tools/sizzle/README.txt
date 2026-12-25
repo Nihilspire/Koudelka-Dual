@@ -1,0 +1,44 @@
+tools/sizzle: films the real app for the sizzle GIFs in Renders/sizzle (0.15's: 00 to 10 on 2026-12-24, 11 to 24 on 2026-12-25)
+==============================================================================================================================
+
+What it does
+  tests/app runs the real MainActivity, the real native code, the player's own discs and the real pages on this PC. Here a private copy of it is
+  taught to stand still: the app's clock, the game's and the pages' are stopped and moved on together, 1/30 s for each film frame. So a take runs at
+  the game's true speed however busy the PC is, and the game's pictures come out the same every time, to the dot (a fight's sparks may fall another
+  way). The pages keep step to the frame, but a glide may be a fraction of a step further, a ring elsewhere in its pulse, the launcher's mist too.
+
+To run it (WSL, four things at a time; no installs: ffmpeg, gifsicle, node, java, gcc, python3 with Pillow, numpy and Playwright)
+  bash tools/sizzle/all.sh all "../Koudelka Dual 0.15 source.zip" "../Renders/sizzle"
+  One step at a time: all.sh setup | states | takes | clips | check. One clip: takes.py NAME, then clips.py NAME.
+  For another version give it folders of its own: KDROOT=~/.cache/koudelka-dual-sizzle-X, KD_APPDIR=~/.cache/kd-sizzle-app-X, KD_SHOOT=~/kd-sizzle-X.
+  It needs ~/koudelka-work (discs, states, map.json) and a kit made by "app_test.py kit", as the tests do. From 0.16 the app has
+  the enemies' names; 0.15 and before need Koudelka-enemies.json beside koudelka-dual for them (setup.sh takes a copy).
+
+The game's art
+  Everything in KD_SHOOT (states, takes, clips) holds the game's art, and the finished GIFs do too, except those that say "no game art". Keep them out
+  of the source, out of chats and offline. To look at a layout, film it with made-up pictures: KD_FAKE=1 with takes.py and clips.py, which then use
+  KD_SHOOT/fake. For the real ones use check.py's numbers. (The made-up "saves" still gets one real picture: the app's own, of the slot it saves.)
+
+The files
+  setup.sh       the studio: the copy of the app, the rig, the made-up kits, the look renderer
+  patch_rig.py   what a copy of tests/app needs to be filmed
+  film.py        the camera: Film (the phone, a finger that taps or draws), Feet (kd_walk.py's walker on the app's own pad)
+  states.py      where the takes start: a copy of a save sent to a room, its story put back; doors.js reads the rooms' doors off the disc
+  takes.py       what happens in each take
+  signature.py   the made-up name the ending's card is signed with
+  compose.py     the layout (two screens, or one), the app's letters, the GIF
+  clips.py       the cuts, the montage, the names
+  check.py       every GIF opened again: size, length, delays, loop, a dark thumbnail, a picture that jumps out for one frame
+  LookShot.java  the game's picture through the app's own ScreenLook.java, built by look.sh
+  kits.py        the made-up pictures
+
+Good to know
+  The ending gives the end away: its file says SPOILER, and it is in no montage. "credits" is the same card without it: a state from inside the game's credits
+  (letters on black, no picture; past the cast list only the staff). Link has seen no ending's movie then, so the card says THE STORY IS OVER.
+  The end card shows the party as Link last saw them in play. A state loaded straight into an ending has none on it: load one in play first (takes.py, ended).
+  What the first battle's enemy does hangs on the refresh the first button goes down on: KD_FIRSTS=20,21,... takes.py scan finds the moments it strikes.
+  A button pressed while the leader still walks is lost: stand still first. Where a step or a ledge holds the leader up, steer(..., ledge=True) presses X with the pad.
+  The cuts in clips.py are frame numbers. They hold as long as states.py makes the same states; after a change there, look at a take's marks again.
+  After a change to film.py, film a take twice and compare the pictures: what differs besides sparks and the launcher's night ran in real time.
+  A finger that draws needs a real frame of the page's before each picture (film.py, breathe): a touch still on its way when the picture is taken lands
+  at the picture's scale, not the page's. The end card's takes measure their ink against the finger's path and say so if a point is off.

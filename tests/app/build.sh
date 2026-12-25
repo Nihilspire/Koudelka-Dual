@@ -21,9 +21,10 @@ A=$!
 "$J/bin/javac" -nowarn -Xlint:-options --release 8 -encoding UTF-8 -cp "$SDK" -d "$O/app" "$APP"/src/com/jack/koudelka/*.java &
 B=$!
 C=
+# (24 Dec 2026) the test core whenever it differs. It used to be copied only when app/jni had changed, so a new core was never tested here.
+cmp -s "$ROOT/work/host/libpcsx_rearmed.so" "$O/lib/libpcsx_rearmed.so" || { cp "$ROOT/work/host/libpcsx_rearmed.so" "$O/lib/"; echo "core updated"; }
 if [ ! -s "$O/lib/libkoudelkalink.so" ] || [ -n "$(find "$APP/jni" "$HERE/glue.c" -newer "$O/lib/libkoudelkalink.so" -name '*.[ch]' | head -1)" ]; then
   RC="$APP/jni/rcheevos"; mapfile -t RCS < <(find "$RC/src" -name '*.c' | LC_ALL=C sort)
-  cp "$ROOT/work/host/libpcsx_rearmed.so" "$O/lib/"
   gcc -shared -fPIC -O1 -w -D_GNU_SOURCE -DRC_DISABLE_LUA=1 -DRC_HASH_NO_DISC -DRC_HASH_NO_ENCRYPTED -DRC_HASH_NO_ZIP -DNDEBUG -I"$J/include" -I"$J/include/linux" -I"$APP/jni" -I"$RC/include" -I"$RC/src" \
     -o "$O/lib/libkoudelkalink.so" "$APP/jni/ra.c" "$APP/jni/rajni.c" "$HERE/glue.c" "${RCS[@]}" -L"$O/lib" -lpcsx_rearmed -Wl,-rpath,'$ORIGIN' -lpthread -lm &
   C=$!

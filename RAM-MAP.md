@@ -112,7 +112,7 @@ How the game goes from one to the next (live, 2026-12-24; frames at 60 a second)
 
 | Ending | Order |
 |---|---|
-| The last battle won | scene 3 with A+0x334 19 (movie 18, before the fight), scene 2, scene 3 with 20 (movie 19; the scene and the number change together), scene 4 with 22 and A+0x3AC 4 (the epilogue, about 13,000 frames, 3.6 minutes), scene 5 with A+0x338 1 (A+0x398 1 for about 680 frames, menus 1 at 750) |
+| The last battle won | scene 3 with A+0x334 19 (movie 18, before the fight), scene 2, scene 3 with 20 (movie 19; the scene and the number change together), scene 4 with 22 and A+0x3AC 4 (the game's credits, coloured letters on black: the cast for about 1,560 frames, then the staff; about 13,000 frames in all, 3.6 minutes, and no button cuts them short), scene 5 with A+0x338 1 (A+0x398 1 for about 680 frames, menus 1 at 750) |
 | The last battle lost | the same, with 21 (movie 20) in place of 20 |
 | Room 89 left without the Pendant (item 96) | room 89's message, A+0x334 18 and A+0x3AC 3, scene 3 (movie 17), scene 5 with A+0x338 0, menus 1 |
 
@@ -178,7 +178,7 @@ The old page never used a fixed address for game data: it followed pointers, and
 | G | `[0x800B4DD0]` | Saved-game block | `0x801D92CC` in all three |
 | character *i* | `[P+0xC0+4i]`, *i* = 0 to 2 | The party in order; *i* = 0 is the leader. Its id at +0x404: 0 Koudelka, 1 Edward, 2 James | Koudelka `0x801D0FB8`, Edward `0x801CF5C0`, James `0x801CDBC8` in all three, ids right. In the new game all three are set though only Koudelka is in the party (G+0x1FB = 1): use the party size, not the pointers |
 | enemy *i* | `[0x800AFA58+4i]`, *i* = 0 to 2 | Same root as RA's enemy notes | Enemy 0 `0x80171890` in the new game's battle |
-| level-up screen | `[A+0x358]` | While the field shows it | Not seen yet |
+| level-up screen | `[A+0x358]` | While the field shows it | `0x801923F0` after a won random fight (2026-12-25) |
 | player transform | `[leader+0x1B8]` | Position (x +0x34, y +0x38, z +0x3C; y grows downwards) and facing (Map) | `0x801D2468` in the new game, `0x801B7F80` after both loads: it moves, so follow the pointer. Writing x, y and z there moves the leader (2026-12-24) |
 
 `0x800AFA64` ("PLAYER") is named among the page's roots but never read.
@@ -257,6 +257,11 @@ Others from the notes, unsettled:
   added on display row k (16-bit signed), and `0x800B4D5C` which character. Rows map to the attribute order through
   a table in the game's program at `0x80015904` (display row k is attribute 0, 6, 1, 4, 3, 5, 2, 7). The attributes
   at +0x424 take the points only when the screen is confirmed. Probably the same thing as RA's moving addresses.
+  **Driver (T), 2026-12-25,** on the page a won fight brought (Edward, level 59, 4 points; `tools/sizzle/states.py fight`
+  plays to it): all of this reads as written, the table as eight 16-bit numbers. The attributes stood still while points
+  went in and out; confirming the page wasn't tried. Two rows stand side by side (STR INT, VIT PIE, DEX MND, AGL LUC):
+  DOWN goes on by two rows, RIGHT by one, CROSS puts a point in, CIRCLE takes it out again, and what is at its maximum
+  takes none. Link's suggestion followed it in the app.
 
 ## Items
 
@@ -283,9 +288,26 @@ poll, a third at a time). Its offsets from that start (C), with RA's in brackets
 | +0x1E to +0x39 [+0x06] | Name, ASCII, `_` for a space; read from RAM, so it needs no table |
 | +0x8A [+0x72] | Low 4 bits: weapon class. 9 and 10 are firearms |
 | +0x8C [+0x74] | Uses left (melee, breaks at 0), loaded rounds (firearms) or quantity |
+| +0x8D | The number that goes with it: 1 to 10 for a firearm (its magazine, by the look of it), 30 or 255 for a melee weapon, 255 for armour and accessories, 1 to 20 for tools. **0 of 0 is a thing the game never counts:** the letters, Daniel's Arm (125), the Bottle of Acid (102). Driver, 2026-12-25: every filled place of six states, t |
+
+**The bag has 56 places** (*k* = 0 to 55), and the last eight, from *k* = 48 on (G+0x1DE4), are for letters and diaries: both of the user's saves
+have 115, 121, 120, 118 and 122 in the first five of them, save 1 with ordinary places free (driver, 2026-12-24, T). In a new game every place up to
+*k* = 55 but the first two holds the same empty record; what follows is no item record. Link's ITEMS stopped at *k* = 47 up to 0.15; it lists all 56 in the
+source since 2026-12-25.
+
+**How the game keeps it** (its program, disassembled from the RAM of save 1 and of the open menu, 2026-12-25, C; the bags of six states are as this says).
+The first argument is always G:
+- `0x80061758` puts a record in. The five IDs in the table at `0x800B4E24` (115, 118, 120, 121, 122, then three zeros; the same bytes in nine states) go to
+  the first empty of the letters' eight places. 113 and 114, the two maps, get no place: they set the byte G+0x1FD to 1 and 2 (0 in a new game, 2 in both saves).
+  A tool that is there already adds to its count, up to 99. Anything else goes to the first empty of the 48, or the answer is -1 when they're full.
+- `0x800619F4` counts the things: the filled places from the front to the first empty one, 48 at most. `0x800620D8` gives the *k*-th letter's record, or 0
+  if that place is empty; the menu makes its list of letters with it (at `0x800CD428` while the menu is loaded), one after another until the 0.
+  `0x80061E9C` says whether an ID is in either part.
+- `0x800614BC` (by place), `0x800611D0` (by record) and `0x800615B4` (by ID, either part) take one out: those after it in its part move down and the last
+  one's type goes to 0. `0x80061AAC` swaps two places. **So neither part has gaps, an empty place is the end of its part,** and only the type says empty.
 
 To take a thing out of the bag, zero its type (+0x18), count (+0x8C) and id (+0x8E): with the id left the game still finds it (driver,
-2026-12-24, the Pendant).
+2026-12-24, the Pendant). That leaves a gap, which the game itself never does.
 
 Item 76 is Bare-Handed and 77, 78 None: no durability, never breaks (the page's comment). Driver: the default records at `0x800AE984` (what an unequipped slot points at) have IDs 76, 77, 78, 78 and types 1, 2, 3, 3.
 
@@ -303,8 +325,9 @@ What 0.2's Link page reads instead of 0.1's tables. Searched in the new game's b
 | G+0x224+*k*·0x94 +0x1E | Item names, per slot (above) | T | Every filled slot; the page remembers each by its ID, keeping the words shared when an ID has several names, so a drop can be named once the player has held that kind of item |
 | `0x800AEBFE` + 0x8C·*k*, *k* = 0 to 14 | **Spell names**, ASCII ended by a 0, in the proficiency order (Heal, the eight Fortifies, Revive, Flare, Geyser, Tornado, Megalith, Reflect) | t | The same 15 names at the same addresses in all three states; never seen written. 0x8C apart, not the inventory's 0x94 |
 | `0x800AE9A2` | The no-weapon record's name (its record at `0x800AE984` + 0x1E) | t | All three states |
-| none | **Enemy names**: not in the enemy object's first 0xA00 bytes, and no monster name found anywhere in RAM during the first battle | t | The page shows Enemy A, B, C. They'd have to come from the disc |
+| none | **Enemy names**: not in the enemy object's first 0xA00 bytes, and no monster name found anywhere in RAM during the first battle | t | The page has a list of its own since 0.16 ("Enemy names", at the end) |
 | none | Item names by ID (a table): the only copies of an item's name are its inventory records | t | Searched for names of items not held: none found |
+| `0x80013820` and on, `0x800B4E58` and on, the loaded menu's own | **The program's words** (menu labels, messages) aren't ASCII: each character is two bytes, 0x40 + its low half, then 0x40 + its high half, ended by a 0. Code a word before searching for it | T | Driver, 2026-12-25: 154 of them read back from the RAM of the open menu. None names the letters' part of the bag, so LETTERS AND DIARIES on Link is our own heading |
 
 Also: `0x801D4BB0`, a pointer to the "Get!" screen's dropped items, valid only while it shows (N; offsets in the
 notes).
@@ -443,31 +466,12 @@ flag 99, a second fight and flag 145. **Room 54:** after the movie flag 123, a p
 | `0x8008B312` | `A083` to `2A00` | Infinite items and ammunition | ? | Same |
 | `0x8008AFB6` | | "items/ammo?" | N | RA note, unsigned |
 
-## Memory cards (the user's, for testing)
-
-`..\koudelka.1071.gme` and `..\koudelka.24643.gme` are DexDrive images (a 3,904-byte header, then the 128 KB card).
-Converted to raw cards in `~/koudelka-work/saves/*.mcd` on 2026-12-08:
-
-| Card | Block | File name | Title on the card |
-|---|---|---|---|
-| `koudelka.1071` | 1 | `BASLUS-01051KDL00001` | Koudelka/01/18:45:12/TEMPORARY |
-| `koudelka.1071` | 2 | `BASLUS-01051KDL00002` | Koudelka/02/18:17:25 |
-| `koudelka.24643` | 1 | `BESLES-02901KDL00001` | Koudelka/01/14:49:19/TEMPORARY |
-
-The USA game looks for `BASLUS-01051...` names, so the European save (`BESLES-02901`) won't be listed as it is.
+## Memory cards
 
 **A save's first sector** (T, both cards, 2026-12-24; `CardFile.java`, `tests/card/run.sh`): "SC", the icon's kind, the number of blocks,
 then the title at +4, 32 double-width Shift-JIS letters: `Koudelka/`, the save's number in the game's list, `/`, the play time and,
 for a save made with the menu's TEMPORARY, `/TEMPORARY`. The app shows it as "SAVE 1, 18:45:12, TEMPORARY". The file name's
 five digits are the same number.
-
-**Loaded in the driver, 2026-12-09** (`tests/scripts/kd_load_save.py`; states in `~/koudelka-work/states/`):
-
-| Save | Disc it asks for | Room | Party levels (K, E, J) | State |
-|---|---|---|---|---|
-| Block 1, 18:45:12 TEMPORARY | 4 | 89 (`0x59`) | 62, 61, 61 | `save1.state` |
-| Block 2, 18:17:25 | 3 | 83 (`0x53`) | 60, 58, 59 | `save2.state` |
-| (new game, for comparison) | 1 | 1 | 1, 1, 1 (only Koudelka in the party) | `newgame.state`, in its first battle |
 
 ## Driver read-back (2026-12-09)
 
@@ -483,7 +487,7 @@ How to get there in the driver, all by RAM and frame brightness (no pictures loo
 
 What reads right in all three states is marked T in the tables above. Seen since (2026-12-24): doors, in-game movies, the epilogue's
 scene, random battles, a save point's message and save screens (room 88, stand at (−3540, 5993); CROSS closes the message, 95
-frames later the screens are up). Still to see: the level-up screen, a save written at a save point.
+frames later the screens are up), the level-up screen (2026-12-25). Still to see: a save written at a save point.
 
 **Walking in the driver** (`tests/scripts/kd_walk.py`): the leader goes to a zone of the room by the kit's map, in steps of up to 260
 units; the game ignores a direction pressed again within two frames of letting it go, for as long as it's held (so the app rests
@@ -629,13 +633,14 @@ None in the app. In the driver a state is moved by walking it (`kd_walk.py`), or
 - The camera.
 - Which disc is in (a RAM byte, or the room number's range).
 - The "save point enabled" bits' exact rule (where they are: "Room files").
-- The level-up screen, live.
 - Where the game shows TAROT.KD8's cards.
 
-### LINK 0.13 enemy labels
+### Enemy names
 
-Optional Koudelka-enemies.json in link/ or beside a selected disc. Keys are decimal full type IDs (256 + kind).
-The separate labels come from the recovered 0.1 LINK window.MON list, not confirmed game strings.
+In the app since 0.16: `app/assets/link/foenames.js`, by the full type ID at enemy +0x404, in decimal (256 + kind). Over it, name by name, goes an optional
+Koudelka-enemies.json with the same keys, in link/ or beside a selected disc; from 0.13 to 0.15 that file was all there was.
+The names come from the recovered 0.1 LINK window.MON list, not confirmed game strings. They match RetroAchievements' code notes (enemy +0x404): all 121
+numbers and 115 of the names; the other six are bosses worded differently (checked 2026-12-25).
 All 121 kinds match Disc 1 BIM.AR boss byte +2, XP +30 and both drops +40/+41; the list's base and top are the packed bytes at +4 and
 +12 (corrected 2026-12-24: stat bytes, not hit points).
-Without a matching label the slot letter remains available. Restart the app after adding or changing the file.
+A number in neither keeps its slot letter. Restart the app after adding or changing the file.

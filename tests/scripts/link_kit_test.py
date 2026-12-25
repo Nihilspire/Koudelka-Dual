@@ -156,9 +156,13 @@ def main():
                 check('items: with the stats still there (its name) and nothing spilling out of the popup', it0['name'] in ' '.join(q['t']) and not q['over'] and q['inside'] and 'Tap to close' in q['t'], q)
                 pg.click('#pop'); pg.wait_for_timeout(300)
                 check('items: a tap closes it', not pg.evaluate("document.getElementById('pop').classList.contains('show')"))
-            # many pages (the letters and diaries): PREV and NEXT turn them, the count between; the ends hold
-            pg.evaluate("openPop({id:115,name:'Made-up Letter'})"); pg.wait_for_timeout(300); q = pg.evaluate(pop)
-            check('a letter: page 1 of 3, with PREV and NEXT', q['desc'] == 'desc/115-1' and '1 / 3' in q['t'] and 'PREV' in q['t'] and 'NEXT' in q['t'] and q['loaded'], q)
+            # many pages (the letters and diaries): PREV and NEXT turn them, the count between; the ends hold. From the list, as a player gets there: until
+            # 25 Dec 2026 this opened one by hand, and nobody saw that the list had none
+            dn = next((i for i, x in enumerate(inv) if x['id'] == 115), None); check('items: the diary (115) is in the list', dn is not None, [x['id'] for x in inv][-6:])
+            if dn is not None: pg.click('#main .it >> nth=%d' % dn)
+            else: pg.evaluate("openPop({id:115,name:'Made-up Letter'})")
+            pg.wait_for_timeout(300); q = pg.evaluate(pop)
+            check('a letter: page 1 of 3, with PREV and NEXT', q['show'] and q['desc'] == 'desc/115-1' and '1 / 3' in q['t'] and 'PREV' in q['t'] and 'NEXT' in q['t'] and q['loaded'], q)
             pg.click('#pop .pg .chip >> nth=1'); pg.wait_for_timeout(300); q = pg.evaluate(pop)
             check('a letter: NEXT shows page 2, and the popup stays open', q['show'] and q['desc'] == 'desc/115-2' and '2 / 3' in q['t'] and q['loaded'], q)
             pg.click('#pop .pg .chip >> nth=1'); pg.click('#pop .pg .chip >> nth=1'); pg.wait_for_timeout(300); q = pg.evaluate(pop)

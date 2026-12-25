@@ -30,7 +30,7 @@ def disc(n, ok=True): return {'path': '/sdcard/d%d.chd' % n, 'name': 'Koudelka (
 
 
 def state(**kw):
-    s = {'version': '0.15', 'storage': True, 'folder': '/storage/emulated/0/Koudelka', 'running': False, 'gameId': 'SLUS01051', 'discs': [disc(n) for n in (1, 2, 3, 4)],
+    s = {'version': '0.16', 'storage': True, 'folder': '/storage/emulated/0/Koudelka', 'running': False, 'gameId': 'SLUS01051', 'discs': [disc(n) for n in (1, 2, 3, 4)],
          'bootDisc': 0, 'inserted': -1, 'bios': [], 'spanned': False, 'secondScreen': True, 'linkOnPhone': False, 'panel': False, 'canSwap': True, 'kit': kit(), 'titleMusic': 'ready',
          'customLink': False, 'fastForward': False, 'importing': False, 'cards': 0, 'devUsed': False, 'codes': {'hp': False, 'foes': False, 'steps': False}, 'controller': True,
          'opts': {'showAtStart': True, 'stickDpad': True, 'smooth': True, 'integer': False, 'hires': False, 'hleBios': False, 'link': True, 'swapScreens': False, 'muted': False,
