@@ -276,7 +276,9 @@ room loads, the Link screen shows only the game's title picture, dimmed, and FF.
 - **A memory card shared with other games:** if a deleted *Koudelka* save left its name inside another game's file,
   the app can take that file for the save, and saving would write over the other game's data. Import a card that holds
   only *Koudelka*, or use a BIOS file of your own.
-- **Enemy names:** enemies are ENEMY A, B and C. Their names haven't been found on the disc.
+- **Enemy names:** enemies are ENEMY A, B and C: their names haven't been found on the disc. For names, download
+  `Koudelka-enemies.json` from the release too, put it in `Koudelka/link` on the device's storage (or beside your
+  discs), then close and reopen the app. Opening the file is a spoiler: it lists bosses from late in the game.
 - **WHAT LIVES HERE** says which monsters a room can have, not how often each one comes.
 - **Picture:** 4:3 only, as on the PlayStation. There's no widescreen since the majority of screens use pre-rendered backgrounds.
 - **Disc files:** a `.pbp` plays, but the app can't read the Link screen's maps and pictures from it, or the
