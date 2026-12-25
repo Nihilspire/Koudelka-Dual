@@ -1,0 +1,4 @@
+{
+  global: retro_*; CdromId; CdromLabel; padToggleAnalog; psxCpu; McdFlag; dual_ws_set; dual_ws_picture; dual_mdec_cycle;
+  local: *;
+};

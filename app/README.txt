@@ -1,0 +1,232 @@
+KOUDELKA DUAL - Koudelka (PlayStation, 4 discs) with Koudelka Link on the second screen
+
+  Built on the pcsx_rearmed core (GPL, libretro/pcsx_rearmed @ c881679). Package com.jack.koudelka, signed with
+  Koudelka Dual 0.1's key, so it installs over 0.1 and keeps its settings, saves and states.
+  No game data in the APK: every name and number on the Link screen is read from the running game or your own disc, the
+  letters are the app's own pixel font, and the pictures, the maps and the menu's music are made on the device from your disc.
+
+0.15 (2026-12-24): SKILLS is a button on Link's PARTY screen, and CONTINUE and the save states show when they were really saved.
+Everything else is as in 0.14. Not yet on a device.
+
+  SKILLS has left Link's row of tabs. A strip under the party's cards opens it, and the PARTY tab leads back. PARTY, ITEMS, MAP and
+    STORY share the row, each tab wider. The cards are a little lower to make place for the strip; SKILLS itself looks as it did.
+  THE DATE OF A SAVE: on a Retroid, a save that takes an older one's place can keep the older file's date, and the app showed that
+    date: CONTINUE read DEC 9 there for a place left on Dec 17. Each save now keeps its own time in the note beside it (the .json),
+    and a save from an older version shows the newest date of its state, picture and note: in the launcher, the pause menu and
+    Link's settings. The saves themselves were always right.
+  TESTED (PC only): the real app's whole set of checks again (27 groups, 581 in all), with saves whose files kept an old date, and updates
+    from the real 0.7, 0.9, 0.13 and 0.14; Link's pages at eleven screen sizes, the smallest 640 x 480. The menu's page and the native
+    libraries are 0.14's, byte for byte.
+
+0.14 (2026-12-24): the Dual Playbook's missing features, the screen looks, an ending card, a story guide with a progress page, and
+every feature checked in the real app on the PC. Installed on the Retroid Pocket Duo (2026-12-24).
+
+  THE GAME'S SCREEN
+  SETTINGS > PICTURE > SCREEN LOOK: OFF (as it was), LCD GRID, CRT CURVED or CRT FLAT, over the game, Link and the menus at once, so
+    you see it as you step through. Measured on the game's own pictures: as bright as without, no patch of them glaring, every
+    line of the grid as strong as the next at each handheld's size.
+  SETTINGS > GAMEPLAY > NO SLOWDOWN (on): fights keep a steadier pace than on the PlayStation. In the last fight 16 of 1,160 pictures
+    came late where 48 did. Only in fights: walking about showed no difference.
+  SETTINGS > GAMEPLAY > REWIND (on): hold L3 & X to go back in time, a minute or more.
+  L3 & L1 saves slot 1, L3 & L2 loads it, L3 & R1 is fast forward. SETTINGS > CONTROLLER BUTTONS shows every button, hotkey and
+    combo on one page; a button that's in use swaps with the one you give it.
+  SETTINGS > PICTURE > SHOW FPS. SCREEN LAYOUT is AUTO (Link on a second screen if there is one, else a panel over the game),
+    SINGLE SCREEN or SECOND SCREEN; SWAP SCREENS trades the two.
+
+  LINK
+  NEXT, under the MAP: the place the story goes to, which door leads there and how many rooms on, with the door ringed on the map. A
+    tap gives a hint, and never before. It goes by the story flags of the game you're playing.
+  The STORY tab: NEXT, what you can still go back for (STILL OPEN), and PROGRESS: story, bosses, items and rooms, whole and part by part.
+  The MAP follows you: WHOLE ROOM, NEAR and CLOSE UP by a tap on its corner, a drag to look round. The other corner lists what
+    lives in the room; a kind you haven't met is dimmed, one the story keeps back is only a "?".
+  THE END: when the story ends, whichever of its three endings it is, Link shows a card with the ending, your time, the party and
+    how much you saw, and a field to sign with your finger. SAVE keeps it in the menu's SIGNED CARDS. On one screen it slides
+    in by itself and folds to a small box once it's signed.
+  Link also goes quiet at a door, in an event and while a message is up, not only in movies and loads.
+
+  THE MENU
+  MENU MUSIC: the music of the game's own opening plays on the launcher (its title screen is silent). It's read from your disc the
+    first time (6 seconds on the PC) and isn't in the app. SETTINGS > GAMEPLAY > MENU MUSIC turns it off, SYSTEM > RECORD TITLE MUSIC
+    makes it again. The rushing noise and the four booms belong to the track.
+  APP TOUR: the launcher and Link each show themselves once, step by step. SETTINGS > GAMEPLAY > APP TOUR and Link's own settings
+    show them again.
+  MEMORY CARD names the saves on the card with their play time. IMPORT SAVE takes only a card with a Koudelka (USA) save, and sets
+    your card and states aside first.
+  A disc file that isn't Koudelka, or is another of its discs, no longer takes the place of a good one.
+  A crash leaves a report beside your disc and in Koudelka/reports, and the next start says so.
+  SYSTEM > LICENCES. PLAYTEST CODES (the Konami code): party HP and MP kept full, enemies at 1 HP, no random fights, show the end card.
+    Codes and mods are noted on the ending's card.
+  The game's pictures are version 7: older ones stay, only the item names and the list of what lives where are added.
+
+  FAULTS FOUND BY THE CHECK, AND MENDED
+  States: a damaged save state closed the app, or cost the game you were in. A state from another disc left the game standing
+    still for about ten seconds. A slot saved with other discs chosen could come back with the wrong disc.
+  Play: fast forward stayed on after QUIT TO TITLE; a button held while the menu opened stayed pressed; the leader stood still
+    after REWIND until the stick was let go.
+  Menu: messages hid behind the row's own note; INSERT DISC tapped twice put in the next disc too; START started the game from
+    SETTINGS; the foot line and notes were cut on 4:3 screens; the title picture vanished while the pictures were made again;
+    ALLOW FILE ACCESS did nothing once Android had stopped asking (it opens the app's settings now).
+  Link: it went on reading the game while switched off. The thin green line round the game's screen is gone.
+  RetroAchievements: with no network, a kept log-in asked for the password again and had no LOG OUT.
+
+  TESTED (PC only): the app itself over a small stand-in for Android, with the four discs (26 groups of checks, 555 in all), updates from the
+  real 0.7, 0.9 and 0.13 among them; the core with the user's saves and all three endings; every page at ten real screen sizes. ONLY A DEVICE
+  CAN CONFIRM: the looks on real screens, sound and its loudness, speed, both screens' touch, each pad's buttons and triggers, how long the
+  first start takes, and real RetroAchievements.
+  KNOWN: on a Retroid, CONTINUE and a slot you saved over can show the date of the save before. The save itself is the new one. Mended
+  in 0.15.
+
+0.13 (2026-12-22), 0.12 (2026-12-22), 0.11 and 0.10 (2026-12-21): made outside the chats these notes come from. What they changed was read
+from their source zips on 2026-12-24. Not seen on a device.
+
+  0.13: enemy names, from an optional file (Koudelka-enemies.json) in Koudelka/link or beside a disc. Without it they are ENEMY A, B, C.
+  0.12: item names read from your disc (the game's pictures went to version 6), and a list of an enemy's POSSIBLE DROPS.
+  0.11: Link's party as summary cards, a tap opens the whole character sheet; skills with bars; the battle page with one enemy large and
+    the tactics grid.
+  0.10: the game's title painting in place of the wordmark and SACNOTH's card, behind the menu and on Link's quiet screen; Link in dark
+    bronze with gold edges and the menu's red pointer.
+
+0.9 (2026-12-16): five fixes from the Dual Playbook audit. Installed on the Retroid Pocket
+Duo (2026-12-17).
+
+  THE QUIET SCREEN: on the title, in movies, while a room loads and with no game running, Link shows only the game's title
+    picture with SACNOTH's card, dimmed in the middle, and the FF tab in its corner. Until 0.8 the top bar (SET, NO LINK, the
+    clock) and a line of words stayed up, and movies had a big FAST FORWARD button. Outside the Dual, a Link that loses
+    RetroArch keeps its last view at 40%.
+  LINK'S FF TAB shows the game's real speed, so it lights up after the FAST FORWARD hotkey or the pause menu's FAST FORWARD
+    too (until 0.8 it kept its own on/off, which went wrong after either). The hotkey's message reads FAST FORWARD /
+    NORMAL SPEED.
+  PAUSE GAME at the foot of Link's SETTINGS opens the pause menu. On one screen (THIS SCREEN), BACK TO GAME in Link's top bar
+    slides the panel away; Back on the controller shuts the panel before anything else (until 0.8 it opened the pause menu
+    over it), and the pause menu opening shuts it at once.
+  TOUCH OPACITY starts at 70% and runs 20% to 100% (until 0.8 55%, from 15%; a saved 15% reads as 20%). A device where it was
+    never changed gets 70%.
+  PLAYTEST CODES: up up down down left right left right B A on a controller, with the menu up, shows or hides them. There are
+    no codes yet; showing them brings back the raw pointers at the foot of Link's SETTINGS, which until 0.8 were always there.
+
+0.8 (2026-12-16): the game's own description of each item, when you tap it on Link. Not yet on a device.
+
+  LINK > ITEMS: a tap on an item shows, under its picture and numbers, the game's description of it, as the game's menu has it
+    (its own lettering on a parchment ground). The letters and diaries have many pages (37, 46 and 14): PREV and NEXT turn them.
+  LINK > MAP: a tap on an item in the room's list shows its picture, name and description too.
+  THE GAME'S PICTURES are version 5: the 230 description pages from your disc (MENU/ITEMS/001.TX4, and EXPLAIN.BIN for how many
+    pages each item has). A device with 0.6's or 0.7's pictures keeps them all and only adds the descriptions (the
+    launcher's line counts 554 to 784); until then the popup says the description comes with the disc pictures.
+
+0.7 (2026-12-15): a drawn night scene behind the launcher, and Link over the game by itself on a one-screen device. Installed on
+the Konkr Pocket Advance.
+
+  THE LAUNCHER'S BACKDROP: Nemeton Monastery on its headland over the sea at night, in PlayStation pixels (224 lines, 15-bit
+    colour, 16-colour palettes, the GPU's dither and see-through), drawn by the app: nothing from the game, no characters.
+    Right of the buttons, the monastery: its bell tower with a candle in one window, the nave's lancets, the round window, the
+    monks' range, the swell breaking at the cliff's foot. Left, the moon over the sea with its path glittering on the water,
+    and a graveyard on a knoll: ringed crosses, an iron railing, a bare tree. Mist drifts, clouds cross the moon, now and then
+    a raven. It is laid out round the buttons on every screen shape, sleeps while the game is on, and nothing flashes.
+    SYSTEM > MENU BACKDROP: NIGHT SCENE (the default) or TITLE PICTURE (0.3-0.6's dimmed title and SACNOTH's card, from your
+    disc). Link's quiet screen keeps the title picture.
+  ONE SCREEN (the Konkr Pocket Advance): until a layout is chosen, a device with no second screen puts Link over the game (THIS
+    SCREEN: the arrow on the right edge slides its panel in); 0.6 hid Link there until SETTINGS > LINK was set. With a second
+    display or a spanned Duo it's SECOND SCREEN as before, and a layout you choose stays chosen.
+  LINK'S PANEL snaps to whole pixels: on the Konkr's 960 x 640 screen it's 768 x 576 (2 screen pixels to Link's pixel) where 0.6
+    gave 1.875; every tab's text fits it there, on the Pocket Duo's top screen and at 1024 x 768.
+
+0.6 (2026-12-11): the map looks as Koudelka Dual 0.1's did, its pictures made from your disc. Not yet on a device.
+
+  LINK > MAP, as 0.1 had it:
+    Each room's own floor plan picture (greys by height, exits orange, the save point green, stairs lilac, a white edge), with
+    the shut doors in red, the save point's ring, the items (a diamond, a grey dot once taken, dashed where hidden) and your arrow.
+    The camera's view beside it (VIEW): the room as the game shows it from where you stand, changing with the camera. Tap it,
+    or the map, to swap the two round. CAMERA VIEW in Link's settings turns it off.
+    At the side: the room and its caption, the save point, the room's items with their pictures (taken ones dimmed, hidden
+    ones marked ?), LOCKED with the game's message for each shut door, and ITEMS LEFT and ROOMS SEEN over the whole game.
+  LINK > ITEMS: each item's own picture in place of its kind's letter.
+  THE GAME'S PICTURES are version 4: with the rooms' maps the launcher makes each room's plan, then the 136 items' pictures and
+    the 288 cameras' views (about 11 MB). Devices with older pictures make them again by themselves.
+  0.1 shipped these pictures; 0.6 makes them on the device: the camera views from the room files' backgrounds, the plans
+  from their floors, the items from the menu's item sheet. Compared with 0.1's by numbers: the camera views a median 3 of 255
+  apart, the items within 2, the plans 92% the same.
+
+0.5 (2026-12-09): the full room map is back, made from your disc. Not yet on a device.
+
+  LINK > MAP: each room drawn from the game's own floor, as Koudelka Link 0.7 had it, instead of 0.2-0.4's walked squares:
+    The floor and its edge, north up, with your arrow on it.
+    Every exit: green when open, red while it's shut (the story flags that open it aren't set yet), and the side says where it
+    goes and, for a shut one, the game's own message for it. Exits reached by an event are listed as BY EVENT.
+    The items: a diamond until taken, a grey dot after, dashed where it lies hidden; their names at the side, with how many
+    of the room's you have. MAP ITEMS in Link's settings hides them.
+    The save point and its name; the room's caption (or the last one the game showed).
+    ROOMS SEEN and ITEMS TAKEN over the whole game.
+    The squares you have walked, faintly; and the walked map alone until the map is made.
+  THE GAME'S PICTURES are version 3: the launcher makes the rooms' maps first (a second or two), then the pictures. Devices
+    with 0.4's pictures make them again by themselves.
+  The map is read from the room files' floors and scripts (exits, the flags on their locks, items and their flags, save
+  points, captions); nothing of it ships in the app. Checked against Koudelka Link 0.7's table: every exit, item and save point.
+
+0.4 (2026-12-09): SACNOTH's card and the party's own portraits, from your disc. Installed on the Pocket Duo; not played.
+
+  THE GAME'S PICTURES now number 130, and an older set is made again by itself:
+    SACNOTH's card from the opening movie (after Infogrames' logo), decoded from the movie on your disc. The launcher shows
+    it above the dimmed title picture behind every page; Link's quiet screen shows the same pair, dimmed.
+    The party's tarot cards (MENU/TAROT.KD8) on Link's party cards, in place of 0.3's heads drawn from the 3D models.
+    The party's faces from the in-game menu (MENU/MEMFONT.TX4) in Link's battle rows and turn order.
+  0.3 believed the game had no 2D portraits; it was reading those two files with the wrong layout (they carry four palettes).
+
+0.3 (2026-12-09): the standard menu layout and the game's pictures from the disc. Installed on the Pocket Duo; not played.
+
+  MENU in the standard layout (Xenogears Dual 0.53's, Dual Playbook 05): the logo with D U A L under it, one centred column
+  of buttons, a line under them (the focused button's note) and a foot line.
+    Launcher: CONTINUE, START GAME, SAVE STATES, ACHIEVEMENTS (with a set), PICK DISCS / CHANGE DISCS, SETTINGS, EXIT.
+    PICK DISCS: a button for each of the four discs, START GAME BOOTS (steps through the chosen discs), BACK.
+    Pause: RESUME, LINK PANEL (while Link is over the game), SAVE STATES, ACHIEVEMENTS, FAST FORWARD, INSERT DISC n (the
+    next chosen disc) and OTHER DISC (steps n on), SETTINGS, RESET (asks), QUIT TO TITLE.
+    Settings: each setting one button, NAME: VALUE; groups on pages of their own. SYSTEM has DISC PICTURES (below).
+
+  THE GAME'S PICTURES, from your disc: the first time the launcher has a disc, it reads it (any of the four; Disc 1 first)
+  and makes 126 pictures in the app's own files: the title picture, the wordmark, the party's three heads (drawn from
+  their battle models; the game has no 2D portraits) and the 121 enemy types (drawn from their models in their idle pose).
+  The launcher's line counts them, and the game can start meanwhile: it stops while you play and carries on in the menu.
+    Launcher: the title picture dimmed behind every page, the wordmark above the buttons (KOUDELKA in the app's letters
+    until then). Link: the title picture dimmed on the quiet screen (title, loads), the heads on the party cards and in
+    battle, each enemy's picture in battle. Without them, the drawn badges as in 0.2.
+    SYSTEM > DISC PICTURES: MADE, or how far along; a press makes them again. A disc that can't be read says why, with
+    DISC PICTURES: TRY AGAIN on the launcher.
+
+0.2 (2026-12-09): the rebuild, forked from Xenogears Dual 0.51. Installed on the Pocket Duo; not played yet.
+
+  LAUNCHER (Xenogears Dual 0.51's, set for Koudelka)
+    Four disc rows, Disc 1-4: a .chd, .cue, .pbp, .iso or .img each. With none chosen, the app looks for them by
+    itself (its Koudelka folder first, then storage and any SD card, four folders deep): "Koudelka" in the name, "Disc
+    N" or "Disk N" for the number (Disc 5 or none counts as Disc 1). Every disc from the folder holding Disc 1, the
+    rest filled from elsewhere. BOOT picks which disc START boots; the others are queued for the pause menu's DISC
+    chips when the game asks for the next one.
+    CONTINUE: where you left off (states/Koudelka.resume.state), also saved every 5 minutes of play.
+    LOAD STATE and the pause menu's SAVE STATES: 4 slots (states/Koudelka.slotN.state), each with a picture and the
+    disc it was saved on. Tap, then tap again.
+    Settings: Controls (Controller buttons > REBIND, touch controls AUTO / ON / OFF), Screens (second screen or THIS
+    SCREEN with the Link panel, swap screens), Picture (WINDOW frame), Card (IMPORT a .srm .mcr .mcd or DexDrive
+    .gme card, EXPORT, FORMAT; the old card kept in saves/backup), System (BIOS, sound, launcher, Remember my place).
+    MODS: GameShark codes you add.
+    RetroAchievements (softcore, off by default): RA game 11369, all four discs, hashed straight from the .chd
+    (Zstandard CHDs read with zstd.js + chd.js).
+
+  KOUDELKA LINK (Koudelka Link 1.2's page with 0.1's Dual edits, its game data taken out)
+    PARTY: each member's card, name, level, HP, MP, experience and what's left to the next level, the eight
+    attributes, weapon (uses or rounds, red and blinking at 5 or less) and the rest of the equipment.
+    SKILLS, the strip under PARTY's cards (a tab until 0.14): weapon and spell levels; spell names from the game.
+    ITEMS: the inventory, as the game names it; tap one for its bonuses and who has it on.
+    MAP: the squares you've walked in each room, with your position and facing. Kept on the device; SET can forget them.
+    Battle: each enemy's HP, level, experience, weak points, drops; the grid; who acts next.
+    Level-up page: a suggested spread of the points for each character's role.
+    NEXT BATTLE: steps to the next random fight. FF: fast forward. SET: the 4 save state slots, feature switches.
+    Movies show FF only; the title and loads show the title in the app's letters.
+    One screen (THIS SCREEN): an arrow on the right edge slides the page in as a panel; the Link panel hotkey too.
+
+  Not in 0.2 (Dual Playbook standards still to do): app tours, crash reports, a quiet screen with the game's logo
+  from the disc (done in 0.3), wide render, the pixel-scene launcher backdrop, maps and names built from the disc (rooms, exits,
+  enemies, item names before you've held one), NEXT guide, encounter table, licence files.
+
+  TESTED (desktop only): all four discs boot in the driver with the right IDs, and both saves on the user's card load
+  through the game's own CONTINUE; the RAM map read back from three states; the menu and the Link page in headless
+  Chromium against RAM from those states; disc finding, slot files, touch pad geometry; RetroAchievements' hashes for
+  the four discs and the RA bridge against a mock server. ONLY A DEVICE CAN CONFIRM: the install over 0.1, the
+  second screen, touch, sound, speed, real RA, and the Link page on the real screen sizes.

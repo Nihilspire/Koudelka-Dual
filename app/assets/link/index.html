@@ -1,0 +1,993 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Koudelka Link</title>
+<!--
+  Koudelka Link, the page on Koudelka Dual's second screen (0.2). It is Koudelka Link 1.2 with Koudelka Dual 0.1's DUAL edits
+  (recovered 2026-12-08), with the game's data taken out: 0.1's page carried 878 pictures from the game, its font, and tables of
+  item, monster and spell names, monster stats, room maps and backgrounds. None of that ships now (CLAUDE.md, "No game data
+  ships in the APK"). What took their place:
+  - letters: the menu's own 5 x 7 pixel font (../menu/menufont.js), drawn in code;
+  - pictures: drawn here (coloured cards and badges with a letter, CSS panels, an SVG arrow);
+  - names: read from the running game. Characters at object +0x146, spells from the table at 0x800AEBFE, items from the
+    inventory (an item seen there once is remembered by its ID, so drops can be named); enemies are A, B and C;
+  - the room map: the squares the leader has walked on in each room, kept on this device.
+  RAM paths and how each was established: RAM-MAP.md. DUAL (window.Native with stateInfo) is the app; without it the page still
+  talks to RetroArch's network commands through Koudelka Link's own app, as 1.2 did.
+  Beside this file (0.14): guide.js (the story's steps, no page code), story.js (NEXT, the STORY tab, what lives here), maplive.js (the
+  map's moving parts), endcard.js and ending.js (THE END, its signing field, the box on one screen), tour.js (APP TOUR), and the menu's
+  menufont.js (the letters) and screen.js (SCREEN LOOK).
+-->
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{height:100%;background:#000;overflow:hidden}
+body{font-size:1rem;color:#dedede;font-family:monospace}
+#app{position:absolute;inset:0;display:flex;flex-direction:column;padding:3rem;gap:2rem;background:radial-gradient(ellipse at 50% 20%,#24180f 0%,#0d0907 60%,#070504 100%)}
+#app>*{position:relative}
+/* letters: menufont.js's atlas (8 x 8 cells), one span a letter; 1rem = one Link pixel. Normal text is 1.25 times the atlas, .s 1, .x 3 */
+.t{display:inline-block;white-space:nowrap;height:10rem;line-height:0;vertical-align:top;flex:none}
+.g{display:inline-block;height:10rem;background-size:160rem 150rem;image-rendering:pixelated;vertical-align:top}
+.t.s,.t.s .g{height:8rem}.t.s .g{background-size:128rem 120rem}
+.t.x,.t.x .g{height:24rem}.t.x .g{background-size:384rem 360rem}
+.row{display:flex;align-items:center;gap:3rem;min-height:11rem}
+.sp{flex:1}
+.pan{background:linear-gradient(rgba(38,26,16,.86),rgba(16,11,7,.9));border:1rem solid #6b5335;box-shadow:inset 0 0 0 1rem #1a120b,0 0 0 1rem #000;border-radius:2rem;padding:3rem 4rem;min-height:0}
+#top{display:flex;align-items:center;gap:5rem;height:14rem;flex:none;padding:0 3rem}
+#dot{width:5rem;height:5rem;border-radius:50%;background:#733;border:1rem solid #000}
+#dot.ok{background:#5b7}
+#loc{display:flex;align-items:center;gap:3rem}
+#main{flex:1;min-height:0;display:flex;flex-direction:column;gap:2rem}
+#bot{display:flex;gap:2rem;height:24rem;flex:none}
+.btn{flex:1;display:flex;align-items:center;justify-content:center;padding:0}
+.btn.on{border-color:#d9b877;background:linear-gradient(rgba(84,58,30,.95),rgba(40,27,14,.95))}
+.btn.nar{flex:none;width:48rem}
+.btn.ff.on{border-color:#9cf58a}
+/* party cards: a drawn card with the member's initial takes the place of 0.1's tarot pictures */
+.card{flex:1;display:flex;gap:5rem;align-items:center;overflow:hidden}
+.tarot{align-self:stretch;max-height:76rem;width:41rem;flex:none;display:flex;align-items:center;justify-content:center;border:1rem solid #6b5335;border-radius:3rem;box-shadow:inset 0 0 0 2rem rgba(0,0,0,.35)}
+.tarot.ko{filter:grayscale(1) brightness(.45)}
+.col{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:1rem}
+/* Compact rows keep three party members visible. */
+.card .row{min-height:0}.card .bar.hp,.card .bar.mp{width:40rem}
+.stg{display:grid;grid-template-columns:repeat(4,1fr);column-gap:5rem;row-gap:1rem}.stg>span{display:flex;gap:2rem}
+.bar{width:48rem;height:6rem;border:1rem solid #6b5335;background:#0b0705;position:relative;flex:none}
+.bar>i{position:absolute;left:0;top:0;bottom:0;display:block}
+.bar.hp>i{background:linear-gradient(#b8d98a,#4f7a2c)}.bar.hp.low>i{background:linear-gradient(#f0cf6a,#9a6a12)}.bar.hp.crit>i{background:linear-gradient(#ee6a5a,#8a1410)}
+.bar.mp>i{background:linear-gradient(#8ab8e8,#2c4a8a)}.bar.en>i{background:linear-gradient(#e8806a,#8a2418)}.bar.xp>i{background:linear-gradient(#e8c88a,#8a6a2c)}
+.bar.w{width:90rem}.bar.t{width:20rem;height:4rem}
+.dim{opacity:.38}
+.lvup{flex:none;display:flex;flex-direction:column;gap:2rem;border-color:#d9b877}
+@keyframes bl{50%{opacity:.35}}.blink{animation:bl 1s steps(1) infinite}
+/* skills */
+.sk{display:grid;grid-template-columns:repeat(5,1fr);column-gap:4rem;row-gap:1rem}
+.sk.mag{border-top:1rem solid rgba(107,83,53,.5);padding-top:2rem;margin-top:1rem}
+.skc{display:flex;align-items:center;gap:1rem;min-width:0;overflow:hidden}.skc .bar.t{width:14rem}
+/* items: a lettered badge for the kind takes the place of the game's item pictures */
+.list{flex:1;overflow-y:auto;display:grid;grid-template-columns:1fr 1fr;column-gap:4rem;row-gap:2rem;align-content:start}
+.ic{width:16rem;height:16rem;flex:none;display:flex;align-items:center;justify-content:center;border:1rem solid #6b5335;border-radius:3rem;background:#2a1d12}
+.ic.k1{background:#4a2a20}.ic.k2{background:#2a3a4a}.ic.k3{background:#3a2a4a}.ic.k4{background:#2a4a2a}
+.ic.big{width:40rem;height:40rem;border-radius:6rem}
+.it{display:flex;align-items:center;gap:3rem;height:22rem;border-bottom:1rem solid rgba(107,83,53,.5);min-width:0}
+.it .nm{flex:1;min-width:0;overflow:hidden}
+/* the map (the kit's room map, else the walked squares) */
+.map{flex:1;display:flex;gap:2rem;min-height:0}
+.mw{display:flex;flex-wrap:wrap;gap:1rem 3rem;flex:none}
+.mapbox{flex:1;min-width:0;min-height:0;padding:2rem;display:flex;position:relative;overflow:hidden}
+.mapbox svg{width:100%;height:100%}
+.mapside{width:120rem;flex:none;display:flex;flex-direction:column;gap:2rem;overflow-y:auto}
+.mi{display:flex;align-items:center;gap:2rem;min-height:12rem}
+.mi img{width:14rem;height:14rem;flex:none}
+.thumb{position:relative;flex:none;height:93rem;border:1rem solid #6b5335;background:#000;display:flex}
+.thumb img,.thumb svg{width:100%;height:100%;object-fit:cover}
+.thumb .tag{position:absolute;left:2rem;bottom:1rem}
+.cam{width:100%;height:100%;object-fit:contain;image-rendering:auto}
+img.ic{padding:0;object-fit:contain;image-rendering:auto}
+/* members: a coloured badge with the initial takes the place of the game's portraits */
+.face{width:20rem;height:25rem;flex:none;border:1rem solid #6b5335;display:flex;align-items:center;justify-content:center}
+.face.sm{width:12rem;height:15rem}
+/* popup */
+#pop,#set{position:absolute;inset:0;background:rgba(0,0,0,.82);display:none;padding:6rem;z-index:5}
+#set{z-index:9;background:rgba(0,0,0,.96)}
+/* start screen: covers everything until the first good read from the running game */
+#init{position:absolute;inset:0;z-index:8;background:#070504;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8rem}
+#plain{position:absolute;top:0;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8rem}
+#init.su #plain{display:none}#init:not(.su) #setup{display:none}
+#setup{position:absolute;top:0;left:0;right:0;bottom:0;display:flex;flex-direction:column;padding:5rem 7rem;gap:4rem;overflow:hidden}
+.su-head{display:flex;align-items:center;gap:7rem;flex:none}
+.su-steps{display:flex;flex-direction:column;gap:2rem;flex:none;padding-left:2rem}
+.su-opts{flex:0 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:0;padding:3rem 6rem}
+.su-row{display:flex;align-items:center;gap:5rem;min-height:18rem;border-bottom:1rem solid rgba(107,83,53,.35)}
+.su-row:last-child{border-bottom:0}
+.su-row .lb{width:84rem;flex:none}
+.su-row .ds{flex:1;min-width:0;overflow:hidden}
+.sw{flex:none;width:30rem;height:13rem;border:1rem solid #6b5335;background:#1a120b;display:flex;align-items:center;justify-content:center}
+.sw.on{background:#54391e;border-color:#d9b877}
+.su-bot{display:flex;align-items:center;gap:6rem;flex:none;height:28rem;margin-top:auto}
+.su-bot .side{flex:1;display:flex;align-items:center;gap:4rem}
+.su-bot .pan.btn{flex:none;width:110rem;height:26rem}
+.box{width:11rem;height:11rem;border:1rem solid #d9b877;background:#1a120b;display:flex;align-items:center;justify-content:center;flex:none}
+.box i{width:5rem;height:5rem;background:#e8c88a;display:block}
+.chip.s{padding:1rem 3rem}
+#init.hide{display:none}
+/* the quiet screen's logo, dimmed (Dual Playbook 05): from 0.3 the game's own title picture, made from the player's disc by the menu
+   (the kit); until it's made, and outside the Dual, KOUDELKA LINK in the menu's letters. (0.1 carried the game's pictures in the app.) */
+.logo{display:flex;flex-direction:column;align-items:center;gap:6rem;opacity:.5}
+ .logo.pic img{display:block;height:150rem;image-rendering:pixelated;filter:brightness(1.65)}
+#wait .logo.pic img{height:190rem}
+.legend{display:flex;align-items:center;gap:8rem}
+.legend:before,.legend:after{content:"";width:52rem;height:2rem;background:linear-gradient(90deg,transparent,#c19a58 85%,#fff1ba)}
+.legend:after{transform:scaleX(-1)}
+/* the kit's faces and enemies in the page's own boxes, the whole picture shown */
+.face.pic,.foe.pic,.tarot.pic{overflow:hidden}
+.face.pic img,.foe.pic img{width:100%;height:100%;object-fit:contain;display:block}
+.face.pic img{image-rendering:pixelated}
+/* on the party card (0.3) a head from the kit fills the card's width, a little in from its frame */
+.tarot.pic img{width:37rem;height:auto;max-height:calc(100% - 4rem);object-fit:contain;display:block}
+/* 0.4: the member's tarot card out of the game's own pause menu, where a head made from the 3D model was. The picture is a card
+   already, so it gets no frame of the page's own */
+.tarot.tc{border:none;box-shadow:none;border-radius:0;background:none!important}
+.tarot.tc img{width:100%;height:100%;max-height:none;image-rendering:pixelated}
+#plain .pan.btn{flex:none;width:150rem;height:30rem}
+#initmsg{min-height:12rem;text-align:center}
+#initset{position:absolute;top:4rem;right:6rem;padding:3rem 0 3rem 8rem}
+#pop.show,#set.show{display:flex}
+#pop .pan,#set .pan{flex:1;overflow:auto;display:flex;flex-direction:column;gap:4rem}
+/* 0.8: the game's description of the item, its own picture of text on a parchment ground (the game draws it on its parchment window) */
+#pop .desc{align-self:flex-start;background:#c9b48c;border:1rem solid #6b5335;padding:3rem 4rem;box-shadow:inset 0 0 12rem rgba(90,60,20,.55);line-height:0}
+#pop .desc img{display:block;image-rendering:pixelated}
+#pop .pg{display:flex;align-items:center;gap:6rem}
+.mitem{cursor:pointer}
+.opt{display:flex;align-items:center;gap:5rem;min-height:16rem;flex-wrap:wrap}
+.chip{border:1rem solid #6b5335;padding:2rem 4rem;background:#1a120b;display:inline-flex}
+.chip.on{background:#54391e;border-color:#d9b877}
+input{background:#0b0705;color:#dedede;border:1rem solid #6b5335;font:9rem monospace;padding:2rem;width:110rem;user-select:text;-webkit-user-select:text}
+pre{font:6rem monospace;color:#9c9;white-space:pre-wrap;user-select:text}
+/* battle */
+#bat{flex:1;min-height:0;display:flex;gap:2rem}
+#grid{flex:none;display:grid;grid-template-columns:repeat(5,13rem);grid-template-rows:repeat(7,13rem);gap:1rem;align-self:center}
+#grid>div{background:rgba(107,83,53,.22);border:1rem solid rgba(107,83,53,.55);display:flex;align-items:center;justify-content:center;position:relative}
+#grid>div.alt{background:rgba(160,130,90,.2)}
+#grid>div.me{background:rgba(120,150,190,.3)}
+.pc{width:11rem;height:11rem;border:1rem solid #dedede;display:flex;align-items:center;justify-content:center}
+.em{width:11rem;height:11rem;border-radius:50%;background:#7a1c14;border:1rem solid #e8806a;display:flex;align-items:center;justify-content:center}
+.cur{outline:1rem solid #e8c88a}
+.foe{width:30rem;height:40rem;flex:none;display:flex;align-items:center;justify-content:center;border:1rem solid #6b5335;border-radius:3rem;background:radial-gradient(#4a1810,#160805)}
+.bar.en{flex:1;min-width:24rem}
+.ecol{flex:1;min-width:0;display:flex;flex-direction:column;gap:2rem}
+.en{display:flex;flex-direction:column;gap:1rem;flex:1;justify-content:center;overflow:hidden}
+.prow{display:flex;align-items:center;gap:3rem;flex:1;min-width:0}.prow .face{width:16rem;height:20rem}
+.bar.f{width:auto;align-self:stretch;height:4rem}
+#order{display:flex;align-items:center;gap:3rem;height:19rem;flex:none}
+#wait{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center}
+/* the quiet screen (0.9, Dual Playbook 05 "Quiet screen"): on the title, in movies, while a room loads and with no game, the logo dimmed
+   in the middle of the page and the FF tab in its corner, nothing else (until 0.8 the top bar, SET and a line of words stayed up, and
+   movies had a big FAST FORWARD button) */
+#app.quiet>#top{display:none}
+#app.quiet>#bot{position:absolute;left:3rem;right:3rem;bottom:3rem}
+/* a Link that has lost RetroArch keeps its last view at 40% (outside the Dual; not the quiet screen, as the game may only be paused) */
+#app.stale>#main,#app.stale>#bot{opacity:.4}
+/* Koudelka Dual, one screen (Settings > SCREENS > THIS SCREEN): the game fills the screen; a see-through arrow on its right edge slides
+   this page in as a panel, 384 Link pixels wide. The app passes taps through to the game except on the arrow and, when it's out, the panel;
+   fit() tells it how big both are (Native.railGeom), and it toggles the panel with the Link panel hotkey (railToggle). */
+#railBtn{display:none}
+html.panelonly,html.panelonly body{background:transparent}
+html.panelonly #app{left:auto;width:384rem;transform:translateX(100%);transition:transform .26s ease-out;z-index:20}
+html.panelonly.railopen #app{transform:none;box-shadow:-3rem 0 8rem #000}
+html.panelonly #railBtn{display:flex;align-items:center;justify-content:center;position:fixed;right:0;top:calc(50% - 22rem);width:26rem;height:44rem;z-index:25;opacity:.55;background:rgba(16,11,7,.85);border:1rem solid #6b5335;border-right:0;border-radius:4rem 0 0 4rem;transition:right .26s ease-out,opacity .26s}
+html.panelonly.railopen #railBtn{right:384rem;opacity:.85}
+html.panelonly.noslide #app,html.panelonly.noslide #railBtn{transition:none}
+#railBtn svg{width:12rem;height:12rem;display:block}
+/* the arrow takes taps in at least 48 x 64 CSS px: an invisible band centred on it (fit() reports the same size) */
+html.panelonly #railBtn::after{content:'';position:absolute;right:0;top:50%;width:max(26rem,48px);height:max(44rem,64px);transform:translateY(-50%)}
+/* Dark bronze, worn gold edging and the menu's red selection pointer.
+   Keep ornament within existing bounds on the single-screen panel. */
+#app,#init{background:radial-gradient(ellipse at 50% 32%,#302b20,#0c0c09 65%,#020202)}
+#app.quiet,#plain{background:radial-gradient(ellipse at center,#17160f,#000 72%)}
+.pan,.chip,.sw,.thumb,.face,.foe,.ic,.tarot:not(.tc){
+ border-radius:0;border-color:#967a49;
+ box-shadow:inset 0 0 0 1rem #100d08,inset 0 0 0 2rem #52452c,0 0 0 1rem #000}
+.pan{background:linear-gradient(115deg,#292619,#141410 55%,#211d14)}
+.card{background:linear-gradient(100deg,#42351f,#1e1c14 22%,#11120f 75%,#272318)}
+#top{border-bottom:1rem solid #8b7446}
+#dot{border-radius:0;transform:rotate(45deg)}
+.bar{border-color:#8f794d;background:#060604}
+.btn.on,.chip.on,.sw.on{border-color:#edce87;background:linear-gradient(#63301e,#32140f)}
+#bot .btn.on:not(.ff){position:relative}
+#bot .btn.on:not(.ff):before{content:"";position:absolute;left:1rem;border:3rem solid transparent;border-left:4rem solid #ff5938}
+#bot .btn.back:not(.ff):before{border-left:0;border-right:4rem solid #ff5938}   /* SKILLS is up: the PARTY tab's pointer shows the way back */
+.btn.ff.on{border-color:#9cf58a}
+.btn:active,.chip:active,.it:active{background:#523521}
+/* Character sheets and combat windows use the same gold rule and red pointer. */
+.ruled>i:first-of-type{flex:1;height:1rem;background:linear-gradient(90deg,#ac8a4d,#50452f)}
+.arrow{border:3rem solid transparent;border-left:5rem solid #e14124}
+.summary{cursor:pointer;gap:9rem;padding-right:9rem;min-height:73rem}
+/* SKILLS under PARTY's cards (0.15; a tab until 0.14). The strip's 44 px come out of the cards: first their pictures get smaller, then the
+   gaps between their lines, so three cards and the strip fit on the smallest page (384 x 288). The level-up page's one card isn't .fit */
+.skbtn{flex:none;display:flex;align-items:center;min-height:max(24rem,44px);padding:0 9rem;cursor:pointer}
+.skbtn .row{flex:1}.skbtn:active{background:#523521}
+.summary.fit{min-height:60rem}
+.summary.fit .tarot{align-self:center;height:100%}
+.summary.fit>.col{height:100%;max-height:60rem;gap:0;justify-content:space-between}
+.summary>.col{gap:4rem}
+.summary .xp{flex:1;height:4rem}
+.vitals,.profile{display:flex;gap:14rem}
+.gauge{flex:1;display:flex;flex-direction:column;gap:1rem}
+.summary .gauge .bar{width:100%;height:5rem}
+.summary .ic,.sheet .ic{width:14rem;height:14rem}
+#pop.member{align-items:center;justify-content:center}
+#pop.member #popin{max-width:344rem;max-height:100%;padding:9rem;background:radial-gradient(ellipse at top left,#44321d,#191710 65%)}
+.sheet,.profile>.col{display:flex;flex-direction:column;gap:5rem}
+.profile .tarot{width:62rem;height:114rem;max-height:none;align-self:center}
+.attributes{display:grid;grid-template-columns:1fr 1fr;gap:4rem 14rem}
+.attributes .row{border-bottom:1rem solid #50452f;padding:0 3rem 2rem}
+.training{gap:6rem;padding:2rem 6rem}
+.student{width:58rem;display:flex;flex-direction:column;align-items:center;gap:5rem}
+.student .face{width:32rem;height:40rem;outline:1rem solid #655234;outline-offset:1rem}
+.training .col{gap:1rem}
+.training .ruled{min-height:8rem}
+.sk{column-gap:6rem;row-gap:1rem}
+.sk.mag{margin:0;padding:0;border:none}
+.skc{display:block}
+.skc>div{display:flex;align-items:center}
+.skc .bar{display:block;border:none;width:100%;height:2rem;background:#54452c}
+.mag .bar i{background:#81b1ce}
+.untrained{opacity:.57}
+#bat .en{background:radial-gradient(ellipse at 30% 40%,#41271c,#140f0b 76%)}
+#bat .solo{display:grid;grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr) auto;gap:4rem;padding:7rem}
+.solo .col{display:contents}
+.solo .col>.row:first-child{grid-row:1;padding-bottom:3rem;border-bottom:1rem solid #967a49}
+.solo .foe{grid-row:2;align-self:stretch;width:100%;height:auto;min-height:0;border:none;box-shadow:none;background:radial-gradient(ellipse,#583522,transparent 70%)}
+.solo .foe img{image-rendering:pixelated}
+.solo .row{min-height:10rem}
+#bat .tactics{display:flex;flex-direction:column;gap:3rem;flex:none;width:172rem;padding:5rem}
+.formation{display:flex;gap:5rem;flex:1;min-height:0}
+#grid{gap:1rem;grid-template-columns:repeat(5,13rem);grid-template-rows:repeat(7,15rem);border:1rem solid #9d814d}
+#grid>div{background:#29261e;border-color:#5d523c}
+#grid>div.alt{background:#3c3323}
+#grid>div.me{background:#374452}
+#order{border-top:1rem solid #967a49;padding-top:3rem}
+.prow{border-bottom:1rem solid #57452c}
+.prow:last-child{border:none}
+.lone .prow{flex-direction:column;justify-content:center;gap:6rem}
+.lone .prow .face{width:40rem;height:50rem}
+.lone .prow .col{flex:none;width:100%;gap:3rem}
+
+.drops{cursor:pointer;background:#392713;border-top:1rem solid #936c36;padding:2rem 3rem}
+.drops:active{background:#68442a}
+.pool{display:grid;grid-template-columns:1fr 1fr;gap:0 8rem;flex:1;min-height:0;overflow-y:auto;align-content:start}
+.pool .row{padding:3rem;border-bottom:1rem solid #604826;gap:5rem}
+.pool .ic{width:23rem;height:23rem;background:#17130d}
+.foelabel{flex:1;min-width:0;display:flex;align-items:center}
+.foelabel>span{flex:none;line-height:0}
+/* ---- 0.14 ---- */
+.mw.big{gap:3rem 6rem}
+.withpic{display:flex;gap:6rem;align-items:flex-start}.withpic>.mw{flex:1;min-width:0}
+/* NEXT under the map, and the STORY tab (story.js) */
+.next{flex:none;display:flex;flex-direction:column;justify-content:center;gap:2rem;min-height:max(29rem,44px);padding:2rem 6rem;cursor:pointer}
+.next .row,.nextcard .row{min-height:10rem;gap:5rem}
+.next .bar{width:60rem;height:5rem}
+.story{flex:1;min-height:0;display:flex;gap:2rem}
+.stcol{flex:1;min-width:0;display:flex;flex-direction:column;gap:2rem}
+.nextcard{flex:none;display:flex;flex-direction:column;gap:5rem;padding:7rem;cursor:pointer}
+.openlist{flex:1;display:flex;flex-direction:column;gap:2rem;padding:7rem 7rem 3rem}
+.oplist{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column}
+.oprow{display:flex;align-items:center;gap:5rem;min-height:max(23rem,44px);flex:none;border-bottom:1rem solid #50452f;cursor:pointer}
+.oprow .ic{width:18rem;height:18rem}
+.prog{width:140rem;flex:none;display:flex;flex-direction:column;gap:6rem;padding:7rem;cursor:pointer}
+.prog .gauge{flex:none}.prog .gauge .bar{width:100%;height:5rem}
+.pct{display:flex;justify-content:center;padding:4rem 0 2rem}
+.next:active,.nextcard:active,.oprow:active,.prog:active,.ztag:active,.foetab:active{background:#523521}
+/* the map: the way out ringed, the size tag and what lives here in its corners, clear of the plan's middle */
+.way circle{animation:way 1.8s ease-in-out infinite}
+@keyframes way{50%{opacity:.3}}
+.sc{transform-box:fill-box;transform-origin:center}
+.plansvg.z1 .sc{transform:scale(.75)}.plansvg.z2 .sc{transform:scale(.55)}
+.mapbox.near{touch-action:none}
+.ztag,.foetab{position:absolute;z-index:2;display:flex;align-items:center;justify-content:center;border:1rem solid #967a49;background:rgba(18,15,9,.82);cursor:pointer}
+.ztag{right:2rem;bottom:2rem;height:max(18rem,44px);min-width:max(44rem,48px);padding:0 5rem}
+.foetab{left:2rem;top:2rem;width:max(32rem,48px);height:max(36rem,48px);padding:2rem}
+.foetab img{width:100%;height:100%;object-fit:contain}
+.foetab .n{position:absolute;right:2rem;bottom:1rem}
+.un img,img.un{filter:brightness(.4) saturate(.5)}
+.lives{display:grid;grid-template-columns:1fr 1fr;gap:6rem 8rem}
+.life{display:flex;gap:6rem;align-items:center;min-width:0}
+.life .foe{width:36rem;height:46rem}
+.life .col{gap:3rem}
+.parts{display:grid;grid-template-columns:1fr auto auto;gap:3rem 12rem;align-items:center}
+/* SET and BACK TO GAME take a thumb: their taps reach from the page's edge to a little under the bar */
+#top{z-index:1}#gearbtn,#backbtn{position:relative}
+#gearbtn:after,#backbtn:after{content:"";position:absolute;left:0;right:0;top:-6rem;bottom:-9rem}
+#gearbtn:after{right:-6rem}
+#gearbtn>span,#backbtn>span{position:relative;z-index:1}
+#pop .pg .chip{min-width:max(44rem,48px);min-height:max(18rem,44px);align-items:center;justify-content:center}
+.thumb{height:86rem}
+/* save states in SETTINGS (Dual Playbook 12): the pause menu's four cards */
+#set .opt{flex:none}#set .stmsg{min-height:12rem}
+.fopt{flex-wrap:nowrap}.fopt .col{flex:1;min-width:0;gap:3rem}   /* a feature: its name over what it does, then ON and OFF */
+#set .chip{min-height:max(16rem,42px);min-width:max(24rem,42px);align-items:center;justify-content:center;padding:2rem 5rem}
+.stgrid{display:grid;grid-template-columns:1fr 1fr;gap:4rem;flex:none}
+@media (min-aspect-ratio:3/1){html:not(.panelonly) .stgrid{grid-template-columns:repeat(4,1fr)}}
+.stc{display:flex;gap:5rem;align-items:center;border:1rem solid #967a49;background:#17140d;padding:4rem;min-width:0}
+.stp{width:72rem;height:54rem;flex:none;background:#000;border:1rem solid #5d523c;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.stp img{width:100%;height:100%;object-fit:contain}
+.stp.none img{opacity:.35;width:70%}
+.stc .col{gap:3rem}
+.stb{display:flex;gap:4rem;margin-top:2rem}
+#set .stb .chip{flex:1;min-width:0;padding:0}
+#set .chip.warn{background:linear-gradient(#8a2418,#4a0f0a);border-color:#ff8a70}
+#set .chip.dim{opacity:.35;pointer-events:none}
+/* a screen taller than it's wide: what stands side by side goes one over the other */
+#app.tall .map,#app.tall #bat{flex-direction:column}
+#app.tall .mapside{width:auto;flex:0 1 auto;max-height:44%}
+#app.tall .mapside.withcam{position:relative;padding-left:124rem;min-height:98rem}
+#app.tall .withcam>.thumb{position:absolute;left:5rem;top:5rem;width:114rem}
+#app.tall #bat .tactics{width:auto}
+#app.tall .formation{justify-content:center}
+#app.tall .story{flex-direction:column}
+#app.tall .stcol{flex:1.2}
+#app.tall .prog{width:auto;flex:none}
+#app.tall .summary .tarot{max-height:110rem;width:60rem}
+</style></head><body>
+<div id="app">
+ <div id="top"><span id="dot"></span><span id="loc"></span><span class="sp"></span><span id="clock"></span><span id="backbtn"></span><span id="gearbtn"></span></div>
+ <div id="main"></div>
+ <div id="bot"></div>
+ <div id="pop" onclick="closePop()"><div class="pan" id="popin"></div></div>
+ <div id="set"><div class="pan" id="setin"></div></div>
+ <div id="init"><div id="setup"></div><div id="plain"><div class="logo" id="logo"></div><div class="pan btn" id="initbtn" onclick="initGo()"></div><div id="initmsg"></div><span id="initset" onclick="openSet()"></span></div></div>
+</div>
+<div id="railBtn" onclick="railToggle()"></div>
+<script src="../menu/menufont.js"></script>
+<script src="../menu/screen.js"></script>
+<script src="guide.js"></script>
+<script src="endcard.js"></script>
+<script>
+'use strict';
+/* ================= settings ================= */
+var LS={get:function(k,d){try{var v=localStorage.getItem('kd_'+k);return v===null?d:v}catch(e){return d}},set:function(k,v){try{localStorage.setItem('kd_'+k,v)}catch(e){}}};
+var CFG={host:LS.get('host','127.0.0.1'),port:+LS.get('port','55355'),mode:LS.get('mode','auto'),scale:+LS.get('scale','100'),
+ dot:LS.get('dot','1')==='1',nextbat:LS.get('nextbat','1')==='1',foeinfo:LS.get('foeinfo','1')==='1',lvtips:LS.get('lvtips','1')==='1',mapitems:LS.get('mapitems','1')==='1',camview:LS.get('camview','1')==='1',next:LS.get('next','1')==='1',lives:LS.get('lives','1')==='1',showstart:LS.get('showstart','1')==='1',poll:+LS.get('poll','300')};
+var HAS_NATIVE=!!window.Native;
+/* DUAL: running inside Koudelka Dual (game + Link in one app, memory read directly from the emulator) */
+var DUAL=!!(window.Native&&Native.stateInfo);
+/* PANEL: Koudelka Dual on one screen, this page in a panel that slides in over the game */
+var PANEL=location.hash==='#panel'||!!(window.Native&&Native.panelOn&&Native.panelOn());
+if(PANEL)document.documentElement.classList.add('panelonly');
+/* 1rem = one Link pixel on a 384 x 288 page; the panel is 384 wide and as tall as the screen */
+/* THIS SCREEN's panel (0.7): a whole number of device pixels to the page's pixel, as large as fits in 4/5 of the width and the
+   height (on the Konkr Pocket Advance, 960 x 640 at 1.5, that's 2: 768 x 576 device pixels; 0.6's 3/4 gave 1.875, its letters
+   uneven); under one device pixel, whatever fits */
+function panelUnit(){var d=window.devicePixelRatio||1,k=Math.min(innerWidth*d*.8/384,innerHeight*d/288);return (k>=1?Math.floor(k+1e-6):k)/d}
+/* off the panel (0.14): whole device pixels too, where that costs less than an eighth of the size (the Thor's lower screen: 3 for 3.23, the
+   Pocket Duo's 3 for 3.33), so the letters come out even; SIZE in the settings makes them bigger. tall: more height than width, for the looks above */
+function fit(){var d=window.devicePixelRatio||1,u=PANEL?panelUnit():Math.min(innerWidth/384,innerHeight/288)*CFG.scale/100,k=u*d,f=Math.floor(k+1e-6);
+ if(!PANEL&&f>=1&&f/k>=.88)u=f/d;document.documentElement.style.fontSize=u+'px';
+ document.getElementById('app').classList.toggle('tall',innerHeight>(PANEL?384*u:innerWidth)*1.1);
+ var c=window.KDEnd?KDEnd.fitted():0;   /* the signed card's small box, on one screen */
+ if(PANEL&&window.Native&&Native.railGeom)try{Native.railGeom((c||384*u)/innerWidth,Math.max(26*u,48)/innerWidth,Math.max(44*u,64)/innerHeight)}catch(e){}}
+addEventListener('resize',fit);fit();
+/* ================= letters (menufont.js: GL, FONT, COLORS, fontReady) ================= */
+/* T(text, colour, size): size 1 or true small, a number above 1 that many atlas pixels a Link pixel (only 3 has a class), else normal */
+function T(s,col,sz){s=String(s).normalize('NFD').replace(/[̀-ͯ]/g,'');var k=sz===1||sz===true?1:sz>1?sz:1.25,h='<span class="t f'+(col||'w')+(k===1?' s':k===3?' x':'')+'" data-t="'+s.replace(/["<>&]/g,'')+'">';
+ for(var i=0;i<s.length;i++){var c=s[i],g=GL[c];
+  if(!g){h+='<i class="g" style="width:'+(c===' '?4:7)*k+'rem;background:none"></i>';continue}
+  h+='<i class="g" style="width:'+7*k+'rem;background-position:-'+g[0]*8*k+'rem -'+g[1]*8*k+'rem"></i>'}
+ return h+'</span>'}
+function pad(v,n){v=String(v);while(v.length<n)v=' '+v;return v}
+/* right-aligned number: padded with digit-wide blanks */
+function N(v,n,col,small){v=String(v);while(v.length<n)v=' '+v;return T(v,col,small)}
+/* the kit (0.3-0.5): the game's pictures, made from the player's disc by the menu (app/assets/link/kdart.js, kdstr.js, kdmonster.js)
+   into files/gen/kit, listed in kit/manifest.json: title (the title picture), sacnoth (SACNOTH's card from the opening movie),
+   card/0-2 (the party's tarot cards) and face/0-2 (their faces from the in-game menu), by the id at character +0x404, foe/100-1a1 (each
+   enemy type, the u16 at enemy +0x404). A 0.3 kit (v 1) has no sacnoth or cards and its face/0-2 are heads drawn from the models; the
+   menu makes it again when its version goes up (KIT_V there) and the page takes whatever the manifest lists. The manifest is read every 5 s until there is one and
+   every 30 s after (a remake changes its time). Without a picture, the page draws its own badge as before. Version 3 (0.5) also has
+   kit/map.json, the rooms' maps (kdmap.js; read by kitMap, below the walked map); version 7 (0.14) kit/foes.json, what lives in each room
+   (story.js). */
+var kitM={m:null,at:0};
+function kitMan(){if(!DUAL||!Native.genRead)return null;if(Date.now()-kitM.at<(kitM.m?30000:5000))return kitM.m;kitM.at=Date.now();
+ try{var m=JSON.parse(Native.genRead('kit/manifest.json')||'null');kitM.m=m&&m.v>=1&&m.pics?m:null}catch(e){kitM.m=null}
+ return kitM.m}
+function kitUrl(name){var m=kitMan(),p=m&&m.pics[name];return p&&!p.none?'file://'+Native.genDir()+'/kit/'+name+'.'+(p.f||'png')+'?'+m.t:''}
+function kitTitle(){return kitUrl('title')}
+function logoHTML(){
+ var u=kitTitle();
+ return (u?'<div class="logo pic" data-kit="title"><img class="title" alt="KOUDELKA" src="'+u+'">':
+  '<div class="logo">'+T('KOUDELKA','y',3))+'<div class="legend">'+T('LINK','y')+'</div></div>'
+}
+document.getElementById('logo').outerHTML=logoHTML();
+/* ================= memory layer ================= */
+var ROOT={A:0x800AF470,G:0x800B4DD0,ENEMY:0x800AFA58,MENUS:0x800AE630,MOVIE:0x800AC734,FRAMES:0x800A4540,SPELLS:0x800AEBFE};
+var pages={},seq=0,busy=false,busyAt=0,lastOk=0,linkMode=CFG.mode==='auto'?null:CFG.mode,probeIdx=0,dbg={};
+var MODES=['m80','m00','ram'];
+function off(a){return a%0x200000}
+function want(set,addr,len){addr=off(addr);for(var p=addr>>8;p<=(addr+len-1)>>8;p++)set[p]=1}
+function rd(addr,len){addr=off(addr);var out=new Uint8Array(len);for(var i=0;i<len;){var p=(addr+i)>>8,pg=pages[p];if(!pg)return null;var o=(addr+i)&255,n=Math.min(256-o,len-i);out.set(pg.subarray(o,o+n),i);i+=n}return out}
+function u8(a){var b=rd(a,1);return b?b[0]:null}
+function u16(a){var b=rd(a,2);return b?b[0]|b[1]<<8:null}
+function s16(a){var v=u16(a);return v==null?null:v>32767?v-65536:v}
+function u32(a){var b=rd(a,4);return b?(b[0]|b[1]<<8|b[2]<<16)+b[3]*16777216:null}
+/* a pointer is only followed when it lands inside PS1 RAM */
+function ptr(a){var v=u32(a);return v!=null&&v>=0x80010000&&v<0x80200000?v:0}
+/* text the game keeps in RAM: printable ASCII up to a 0, '_' for a space; null if anything else is there */
+function asciiAt(a,n){var b=rd(a,n);if(!b)return null;var s='';for(var i=0;i<n;i++){var c=b[i];if(!c)break;if(c<32||c>126)return null;s+=c===95?' ':String.fromCharCode(c)}return s}
+function hexToBytes(h){var n=h.length>>1,o=new Uint8Array(n);for(var i=0;i<n;i++)o[i]=parseInt(h.substr(i*2,2),16);return o}
+window.onMem=function(r){busy=false;dbg.last=r.got+'/'+r.sent+(r.err?' '+r.err:'');var n=0;for(var k in r.ok){pages[parseInt(k,16)]=hexToBytes(r.ok[k]);n++}
+ if(n){lastOk=Date.now();if(!linkMode){linkMode=MODES[probeIdx];dbg.detected=linkMode}}else if(CFG.mode==='auto'&&Date.now()-lastOk>1500){linkMode=null;probeIdx=(probeIdx+1)%3}
+ walkTrack(S());render()};
+function poll(){var set={};plan(set);if(window.TestKit){TestKit.poll(set);render();return}if(!HAS_NATIVE)return;
+ if(busy&&Date.now()-busyAt<1500)return;busy=true;busyAt=Date.now();var m=linkMode||MODES[probeIdx];
+ var keys=Object.keys(set);if(!linkMode)keys=[String(off(ROOT.A)>>8)];
+ Native.poll(CFG.host,CFG.port,m,keys.map(function(p){return (+p).toString(16)}).join(','),++seq)}
+/* ================= game state (pointer paths: RAM-MAP.md) ================= */
+/* the page showing. 'skills' has no tab of its own (0.15): the strip under PARTY's cards opens it, PARTY's tab shuts it, and it isn't kept over a restart */
+var tab=LS.get('tab','party');if(['party','items','map','story'].indexOf(tab)<0)tab='party';
+var tick=0,ffOn=false,pop=null;
+function S(){var A=ptr(ROOT.A),G=ptr(ROOT.G),P=A?ptr(A+0x328):0,BM=A?ptr(A+0x32C):0;
+ return{A:A,G:G,P:P,BM:BM,scene:A?u32(A+0x368):null,load:A?u32(A+0x398):null,msg:A?u32(A+0x4C0):null,lead:P?u32(P+0x1A4):null,size:G?u8(G+0x1FB):null,menus:u32(ROOT.MENUS),movie:u32(ROOT.MOVIE)}}
+function chr(P,i){return P?ptr(P+0xC0+i*4):0}
+/* walking about with nothing open: scene 1, no menu, no movie, not loading (RAM-MAP "In play") */
+function inPlay(s){return s.scene===1&&s.menus===0&&s.movie!==0x00F001E0&&s.load!==1}
+/* the game holds the leader (0.14, RAM-MAP "The leader held"): P+0x1A4 is 2 or more at a door and in an event (1 is only the step to the next
+   part of the same room, half a second dark), or a message window is up (A+0x4C0, with the menus byte at 1). The game's own menu and the save
+   screens leave A+0x4C0 at 0: Link stays up in those */
+function held(s){return s.lead>=2&&s.lead<=6||s.menus===1&&!!s.msg}
+/* two polls of it before the page goes quiet, three without before it comes back (Dual Playbook 05): a value there for one poll shows nothing */
+var hushOn=false,hushN=0,hushAt=0;
+function hush(on){if(lastOk!==hushAt){hushAt=lastOk;if(on===hushOn)hushN=0;else if(++hushN>=(on?2:3)){hushOn=on;hushN=0}}return hushOn}
+function plan(set){tick++;want(set,ROOT.A,4);want(set,ROOT.G,4);want(set,ROOT.ENEMY,12);want(set,ROOT.MENUS,4);want(set,ROOT.MOVIE,4);
+ var s=S();if(s.A){want(set,s.A+0x328,0x88);want(set,s.A+0x4C0,4)}if(s.P){want(set,s.P+0xC0,12);want(set,s.P+0x14C,4);want(set,s.P+0x1A4,4)}if(s.G){want(set,s.G,4);want(set,s.G+0x1C4,4);want(set,s.G+0x1F8,4);want(set,ROOT.FRAMES,4)}
+ var i,c,e,LU=s.A&&s.scene===1?ptr(s.A+0x358):0,luOpen=!!(LU&&u32(LU+0x3E0));
+ for(i=0;i<3;i++){c=chr(s.P,i);if(!c)continue;want(set,c+0x140,0x10);want(set,c+0x400,0x1A0);
+  if(s.scene===1&&(tab==='party'||luOpen||pop!=null))for(var k=0;k<4;k++){e=ptr(c+0x550+k*4);if(e)want(set,e,0x94)}
+  if(s.scene===2){e=ptr(c+0x550);if(e)want(set,e,0x94)}
+  if(i===0&&s.scene===1){want(set,c+0x10C,1);want(set,c+0x218,4);want(set,c+0x5CC,4);want(set,c+0x1B8,4);e=ptr(c+0x1B8);if(e)want(set,e+0x2C,0x14)}}
+ if(s.scene===2){if(s.BM){want(set,s.BM+0xA0,4);want(set,s.BM+0x1B4,28)}
+  for(i=0;i<3;i++){e=ptr(ROOT.ENEMY+i*4);if(!e)continue;want(set,e+0x400,0x1A0);want(set,e+0x948,6)}}
+ if(LU){want(set,LU+0x2C4,4);want(set,LU+0x300,0x20);want(set,LU+0x3E0,4);want(set,0x800B4D5C,4)}
+ if(tab==='skills'&&!spellNames)want(set,ROOT.SPELLS,15*0x8C);
+ if(s.G)want(set,s.G+0x124,128);   /* the story flags: locks, items taken, rooms seen, NEXT and PROGRESS (0.14: always, for THE END too) */
+ if(s.P){want(set,s.P+0x54,4);want(set,s.P+0x168,4)}   /* the camera on screen (its file's first sector) */
+ /* inventory is 28 pages: read a third of it per poll while the items tab is open */
+ if(s.G&&s.scene===1&&(tab==='items'||pop!=null)){var third=tick%3;want(set,s.G+0x224+third*16*0x94,16*0x94)}}
+var STAT=['STR','VIT','AGL','DEX','PIE','MND','INT','LUC'];
+var WPN=['FIST','CLUB','KNIFE','SABER','2H SW','AXE','SPEAR','GLOVE','RIFLE','PISTL'];
+var ELEM=['Fire','Water','Earth','Wind','Light','Dark','HP Drain','MP Drain'];
+/* the three members' colours on cards, badges and the battle grid (character id 0, 1, 2) */
+var CCOL=['#6a3f86','#35618c','#7a6a32'];
+/* names, from the game: a character's at its object +0x146 (driver, 2026-12-09: all three, in every state) */
+function cname(i,c){var s=c?asciiAt(c+0x146,12):null;return s&&/^[A-Za-z][A-Za-z .'-]{1,11}$/.test(s)?s:'Member '+(i+1)}
+/* P+0xC0 lists the party in order (slot 0 leads); who each is, is the id at +0x404 (0, 1, 2). Equipment's "by" and the level-up page give ids */
+function idOf(c,i){var v=c?u8(c+0x404):null;return v!=null&&v<3?v:i}
+function charById(s,id){for(var i=0;i<3;i++){var c=chr(s.P,i);if(c&&u8(c+0x404)===id)return c}return 0}
+function nameById(s,id){return cname(id,charById(s,id))}
+/* spells: 15 records 0x8C apart from 0x800AEBFE, in the skills' order (driver: the same in the new game and both saves). Fixed once read */
+var spellNames=null;
+function spells(){if(spellNames)return spellNames;var o=[];for(var k=0;k<15;k++){var s=asciiAt(ROOT.SPELLS+k*0x8C,16);if(!s||!/^[A-Za-z][A-Za-z ]{1,15}$/.test(s))return null;o.push(s)}return spellNames=o}
+/* a short label for the skills grid: an initial and a closing run of capitals (as in a name like "AbcXYZ"), else the first five letters */
+function spellAbbr(nm){var m=/^([A-Z])[a-z]+([A-Z]{2,})$/.exec(nm);return m?m[1]+'.'+m[2]:nm.toUpperCase().replace(/ /g,'').slice(0,5)}
+/* items: the inventory holds each item's name; one seen there is remembered by its ID, so a drop can be named. The ID is the kind of
+   item: versions with an element in their name share it (driver, 2026-12-09: four differently named weapons with ID 17 in one save),
+   so an ID seen with two names keeps the words they end with in common, and keeps its first name if they share none */
+var INAME={},inameDirty=false;try{INAME=JSON.parse(LS.get('iname','{}'))||{}}catch(e){INAME={}}
+function itemName(id){var m=kitMan();return m&&m.items&&m.items[id]||INAME[id]||'Item '+id}
+function learnName(id,s){var o=INAME[id];if(o===s)return;if(!o){INAME[id]=s;inameDirty=true;return}
+ var a=o.split(' '),b=s.split(' '),k=0;while(k<a.length&&k<b.length&&a[a.length-1-k]===b[b.length-1-k])k++;
+ var c=a.slice(a.length-k).join(' ');if(k&&c!==o){INAME[id]=c;inameDirty=true}}
+function readCom(c){var b=rd(c+0x400,0x1A0);if(!b)return null;function w(o){return b[o-0x400]|b[o-0x400+1]<<8}function sw(o){var v=w(o);return v>32767?v-65536:v}
+ function B(o){return b[o-0x400]}function d(o){return (w(o)|B(o+2)<<16)+B(o+3)*16777216}
+ var o={hp:sw(0x410),mhp:sw(0x412),mp:sw(0x420),mmp:sw(0x422),lv:B(0x477),st:B(0x46D),slot:B(0x4BC),gx:sw(0x4C6),gy:sw(0x4CA),on:B(0x4C4),id:B(0x404),
+  base:[],eff:[],aff:[],exp:d(0x54C),wsk:[],msk:[],eq:[]};
+ for(var i=0;i<8;i++){o.base.push(B(0x424+i));o.eff.push(B(0x43C+i))}
+ for(i=0;i<5;i++)o.aff.push(w(0x462+i*2));
+ for(i=0;i<10;i++)o.wsk.push(w(0x560+i*2));for(i=0;i<15;i++)o.msk.push(w(0x578+i*2));
+ for(i=0;i<4;i++){var p=d(0x550+i*4);o.eq.push(p>=0x80010000&&p<0x80200000?p:0)}
+ return o}
+function itemAt(base){var b=rd(base,0x94);if(!b||!b[0x18])return null;var s='',ok=true;for(var i=0x1E;i<0x3A;i++){var c=b[i];if(!c)break;if(c<32||c>126){ok=false;break}s+=c===95?' ':String.fromCharCode(c)}
+ var id=b[0x1B];if(ok&&s)learnName(id,s);
+ var bon=[];for(i=0;i<8;i++)bon.push(b[i]>127?b[i]-256:b[i]);
+ return{type:b[0x18],by:b[0x1A],id:id,name:ok&&s?s:itemName(id),n:b[0x8C],cls:b[0x8A]&15,bon:bon}}
+/* melee weapons break at 0 uses; classes 9 and 10 are firearms, where the number is loaded rounds */
+function isGun(it){return it.cls===9||it.cls===10}
+/* the "nothing equipped" items are IDs 76 (no weapon), 77 and 78 (no armour, no accessory): no durability, never break */
+function isBare(it){return !it||it.id===76||it.id===77||it.id===78}
+function wpnWarn(it){return it&&it.type===1&&!isBare(it)&&!isGun(it)&&it.n<=5}
+/* walking ticks left before the next random battle (leader +0x218); null when the room has none */
+function encounter(s){var c=chr(s.P,0);if(!c)return null;var v=u32(c+0x218),on=s16(c+0x5CC),base=s16(c+0x5CE),hold=u8(c+0x10C);if(v==null||on==null)return null;
+ if(v>0x7FFFFFFF)v-=4294967296;return{on:on!==0,hold:!!hold,left:Math.max(0,v),max:Math.max(1,(base||0)+1067)}}
+/* ===== level-up screen (FIELD class at A+0x358; page open while S+0x3E0 != 0) =====
+   S+0x300 points left, S+0x310+2k points added this page in display order k, 0x800B4D5C character id.
+   Base stats at char+0x424 only take the added points when the page is confirmed. */
+var LU_DISP=[0,6,1,4,3,5,2,7];   /* display index k -> memory stat index (table at EXE 0x80015904) */
+/* roles, weights per memory stat STR VIT AGL DEX PIE MND INT LUC (character id 0, 1, 2) */
+var ROLE=[{n:'Attack mage',w:[0,0,0,0,3,3,4,0]},{n:'Fighter',w:[4,3,0,3,0,0,0,0]},{n:'Healer / tank',w:[0,3,0,0,3,4,0,0]}];
+function levelUp(s){if(!s.A||s.scene!==1)return null;var S=ptr(s.A+0x358);if(!S)return null;var g=u32(S+0x3E0);if(!g)return null;
+ var id=u32(0x800B4D5C),left=u32(S+0x300),b=rd(S+0x310,16);if(id==null||id>2||left==null||!b)return null;if(left>0x7FFFFFFF)left=0;
+ var added=[0,0,0,0,0,0,0,0];for(var k=0;k<8;k++){var v=b[k*2]|b[k*2+1]<<8;if(v>32767)v-=65536;added[LU_DISP[k]]+=v}
+ return{id:id,left:left,added:added,total:left+added.reduce(function(a,c){return a+c},0)}}
+/* hand out the page's points one at a time to the role stat furthest below its share of the role total, at most 2 per stat per page */
+function suggest(base,role,pts){var w=role.w,ws=w.reduce(function(a,c){return a+c},0),cur=base.slice(),out=[0,0,0,0,0,0,0,0];
+ for(var p=0;p<pts;p++){var tot=0,best=-1,bd=-1e9;for(var i=0;i<8;i++)if(w[i])tot+=cur[i];tot+=1;
+  for(i=0;i<8;i++){if(!w[i]||cur[i]>=99||out[i]>=2)continue;var d=w[i]/ws*tot-cur[i];if(d>bd+1e-9){bd=d;best=i}}
+  if(best<0)break;cur[best]++;out[best]++}return out}
+function levelUpPanel(s,lu){var c=charById(s,lu.id),o=c?readCom(c):null;if(!o)return '';var role=ROLE[lu.id],sg=suggest(o.base,role,lu.total),h='',done=true;
+ for(var i=0;i<8;i++){if(!sg[i]&&!lu.added[i])continue;var ok=lu.added[i]===sg[i];if(!ok)done=false;
+  h+='<span class="row" style="gap:2rem;min-height:0">'+T(STAT[i],'o',1)+T('+'+sg[i],ok?'n':'y')+(lu.added[i]&&!ok?T('(+'+lu.added[i]+')',lu.added[i]>sg[i]?'r':'g',1):'')+'</span><span style="width:8rem"></span>'}
+ return '<div class="pan lvup"><div class="row">'+face(lu.id,'',c)+T(cname(lu.id,c),'y')+T('LV '+o.lv,'w',1)+T(role.n,'g',1)+'<span class="sp"></span>'+T(lu.left+' LEFT',lu.left?'w':'n',1)+'</div>'+
+  '<div class="row" style="gap:0;flex-wrap:wrap">'+T('SUGGESTED','o',1)+'<span style="width:8rem"></span>'+h+(done?T('MATCHES','n',1):'')+'</div></div>'}
+function statusTxt(st){var a=[];if(st&2)a.push('KO');if(st&0x80)a.push('PARALYSIS');if(st&0x40)a.push('SILENCE');if(st&0x20)a.push('POISON');return a}
+/* ================= the walked map =================
+   Each room keeps the 128-unit squares the leader has stood on (x at transform +0x34, z at +0x3C), saved on this device; nothing of the
+   game's own maps. A step is only kept while walking about (inPlay), and the first spot after a room change is skipped until the
+   position moves (the room number can change while the old room's position still stands). Walking moves about 21 units a frame. */
+var CELL=128,WALK={},walkDirty=false,walkRoom=null,walkLast=null,walkMark=null,walkPrev=null;
+try{WALK=JSON.parse(LS.get('walk','{}'))||{}}catch(e){WALK={}}
+function roomId(s){var v=s.P?u32(s.P+0x14C):null;return v==null?null:v|0}
+function leaderPos(s){var L=chr(s.P,0),Tp=L?ptr(L+0x1B8):0;if(!Tp)return null;var x=u32(Tp+0x34),z=u32(Tp+0x3C),f=u16(Tp+0x2E);if(x==null||z==null)return null;return{x:x|0,z:z|0,f:(f||0)&0xFFF}}
+function walkTrack(s){if(!s.A||!inPlay(s))return;var id=roomId(s),p=leaderPos(s);if(id==null||!p)return;
+ if(id!==walkRoom){walkRoom=id;walkMark=walkLast;walkPrev=null}
+ walkLast=p;if(walkMark&&p.x===walkMark.x&&p.z===walkMark.z)return;walkMark=null;
+ if(walkPrev&&Math.abs(p.x-walkPrev.x)+Math.abs(p.z-walkPrev.z)<1500){var r=WALK[id]||(WALK[id]={}),k=Math.floor(p.x/CELL)+','+Math.floor(p.z/CELL);
+  if(!r[k]&&Object.keys(r).length<3000){r[k]=1;walkDirty=true}}
+ walkPrev=p}
+/* ================= the room map =================
+   From the kit's map (kit/map.json: the menu makes it from the disc's room files with kdmap.js; nothing of the game's comes with the
+   app): each room's floor (its triangles, filled, and its edge: the sides no other triangle shares), the exits (their floor zone and a
+   mark: red while the flags that open them aren't set, green when they are), the items (a diamond until its flag says taken, dashed
+   where it lies hidden; MAP ITEMS in the settings), the save point, the leader's arrow, and the walked squares faintly. Flags: bit n
+   of G+0x124 (RAM-MAP "Flags and story"), read while this tab is open. The side: the room, its caption (or the last one shown, as the
+   game shows one on entering an area), the exits with the game's own message for a shut one, the items, and rooms seen (each room's
+   "seen" flag) and items taken over the whole game. Without the kit's map, the walked squares as before (walkView). The map is read
+   every 5 s until there is one, and again when the manifest's time changes (made again). */
+var KMAP={m:null,at:0,t:-1},KGEO={},AREA=LS.get('area','');
+function kitMap(){if(!DUAL||!Native.genRead)return null;var man=kitMan(),t=man?man.t:0;
+ if(KMAP.m?KMAP.t===t:Date.now()-KMAP.at<5000)return KMAP.m;KMAP.at=Date.now();KMAP.t=t;
+ try{var m=JSON.parse(Native.genRead('kit/map.json')||'null');if(m&&(m.v===1||m.v===2)&&m.rooms){KMAP.m=m;KGEO={}}}catch(e){}
+ return KMAP.m}
+function flag(s,n){var v=s.G?u8(s.G+0x124+(n>>3)):null;return v==null?null:!!(v&(1<<(n&7)))}
+/* an exit's lock now: 1 shut, 0 open (or no lock), -1 not read yet. open: sets of [flag, value], any one whole set opens it */
+function lockState(s,l){if(!l)return 0;var unk=false,op=l.open.some(function(set){return set.every(function(c){var v=flag(s,c[0]);if(v==null)unk=true;return v===c[1]})});return op?0:unk?-1:1}
+/* a room's floor as one path (every triangle turned the same way, so where zones lie over the floor the fill stays whole), each
+   zone's own path, and the box. The edge is that path stroked thick under its own fill: only the outer half of the stroke shows */
+function roomGeo(R){var f='',zp={},x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;
+ R.tris.forEach(function(t){var c=(t[2]-t[0])*(t[5]-t[1])-(t[4]-t[0])*(t[3]-t[1]),o=c<0?[0,4,2]:[0,2,4],d='';
+  o.forEach(function(i,k){d+=(k?'L':'M')+t[i]+' '+(-t[i+1])});d+='Z';f+=d;if(t[6])zp[t[6]]=(zp[t[6]]||'')+d;
+  for(var i=0;i<6;i+=2){x0=Math.min(x0,t[i]);x1=Math.max(x1,t[i]);z0=Math.min(z0,t[i+1]);z1=Math.max(z1,t[i+1])}});
+ return{f:f,zp:zp,x0:x0,x1:x1,z0:z0,z1:z1}}
+/* words that wrap in the side column */
+function Tw(s,col){return '<div class="mw">'+String(s).split(' ').map(function(w){return T(w,col,1)}).join('')+'</div>'}
+function arrow(p,q,u){var a=p.f*Math.PI/2048,X=p.x,Y=-p.z,dx=-Math.sin(a),dy=Math.cos(a);
+ return '<path d="M'+(X+dx*q*1.5)+' '+(Y+dy*q*1.5)+'L'+(X-dy*q*.8-dx*q*.6)+' '+(Y+dx*q*.8-dy*q*.6)+'L'+(X-dx*q*.2)+' '+(Y-dy*q*.2)+'L'+(X+dy*q*.8-dx*q*.6)+' '+(Y-dx*q*.8-dy*q*.6)+'Z" fill="#6cf" stroke="#000" stroke-width="'+u+'"/>'}
+var LOCKC=['#4a8a3a','#b33','#888'];
+/* 0.6 (kit version 4): the room as Koudelka Dual 0.1 showed it. Its plan (the kit's room/<n>: kdmap.js's plan, 0.1's own picture style,
+   drawn from the floor) with the shut doors red, the save point's ring, the items and the arrow on it (picture x = (x - x0) * k,
+   y = (z0 - z) * k, the map's plan frame), and the camera's picture beside it (cam/<sector>: the sector at P+0x168, taken once it
+   equals P+0x54, the screen settled), a tap swapping the two. CAMERA VIEW and MAP ITEMS in the settings. The side as 0.1's: the
+   room, its caption, the save point, the items with their pictures (it/<id>; hidden ones not yet taken marked ?), the shut doors with
+   the game's message, and items left and rooms seen over the game. Without the plan (an older kit), the 0.5 drawing below.
+   0.14: what moves (the arrow, the line to the way out, the camera's picture, the view closer in) is maplive.js's, so walking about draws
+   none of this again; the way NEXT takes has a ring (story.js), and the corners have the map's size and what lives here. */
+var shownLba=null,mapBig=false;
+function camNow(s){var lba=s.P?u32(s.P+0x168):null,cur=s.P?u32(s.P+0x54):null;if(lba!=null&&lba===cur)shownLba=lba;return CFG.camview&&shownLba!=null?kitUrl('cam/'+shownLba):''}
+function planView(s,id,R,M){var P=R.plan,url=kitUrl('room/'+id),u=Math.max(P.w,P.h)/200,g='',side='',locks=[];
+ var X=function(x){return (x-P.x0)*P.k},Y=function(z){return (P.z0-z)*P.k};
+ var ways=KDStory.marks(s);
+ if(ways.length)g+='<g class="way"><line x1="0" y1="0" x2="0" y2="0" style="display:none" stroke="#ffd23c" stroke-width="'+1.8*u+'" stroke-linecap="round" stroke-dasharray="'+.1*u+' '+5*u+'"/>'+
+  ways.map(function(w){return '<circle class="sc" cx="'+w[0]+'" cy="'+w[1]+'" r="'+8.5*u+'" fill="none" stroke="#ffd23c" stroke-width="'+2.4*u+'"/>'}).join('')+'</g>';
+ R.exits.forEach(function(e){if(lockState(s,e.lock)!==1)return;locks.push(e);
+  if(e.at)g+='<rect class="door shut sc" x="'+(X(e.at[0])-4*u)+'" y="'+(Y(e.at[1])-4*u)+'" width="'+8*u+'" height="'+8*u+'" fill="#c33" stroke="#000" stroke-width="'+u+'"/>'});
+ if(R.save&&R.save.at)g+='<circle class="save sc" cx="'+X(R.save.at[0])+'" cy="'+Y(R.save.at[1])+'" r="'+7*u+'" fill="none" stroke="#7e7" stroke-width="'+2*u+'"/>';
+ R.items.forEach(function(it){if(!it.at||!CFG.mapitems)return;var tk=flag(s,it.f),x=X(it.at[0]),y=Y(it.at[1]),r=(tk?3:5)*u;
+  g+=tk?'<circle class="item got sc" cx="'+x+'" cy="'+y+'" r="'+r+'" fill="#555" stroke="#000" stroke-width="'+u+'"/>':
+   '<path class="item'+(it.hid?' hid':'')+' sc" d="M'+x+' '+(y-r)+'L'+(x+r)+' '+y+'L'+x+' '+(y+r)+'L'+(x-r)+' '+y+'Z" fill="'+(it.hid?'none':'#fd4')+'" stroke="'+(it.hid?'#fd4':'#000')+'" stroke-width="'+(it.hid?1.6:1)*u+'"'+(it.hid?' stroke-dasharray="'+2*u+' '+1.2*u+'"':'')+'/>'});
+ var bg=camNow(s);if(!bg)mapBig=false;
+ var m=12*u,svg='<svg class="plansvg" viewBox="'+(-m)+' '+(-m)+' '+(P.w+2*m)+' '+(P.h+2*m)+'" preserveAspectRatio="xMidYMid meet"><image class="plan" href="'+url+'" width="'+P.w+'" height="'+P.h+'"/>'+g+'<g class="me"></g></svg>';
+ if(bg)side+='<div class="thumb" role="button" aria-label="'+(mapBig?'MAP':'VIEW')+'" onclick="mapBig=!mapBig;render()">'+(mapBig?svg:'<img class="camv" alt="">')+'<span class="tag">'+T(mapBig?'MAP':'VIEW','y',1)+'</span></div>';
+ side+='<div class="row">'+T('ROOM','o',1)+T(String(id),'y')+'</div>';
+ if(R.cap||AREA)side+=Tw(R.cap||AREA,R.cap?'y':'g');
+ if(R.save)side+='<div class="mi">'+T('SAVE','n',1)+'</div>'+(R.save.name?Tw(R.save.name,'n'):'');
+ if(CFG.mapitems){R.items.forEach(function(it){var tk=flag(s,it.f),iu=kitUrl('it/'+it.item),nm=(it.name||itemName(it.item)).slice(0,24);
+   MAPNM[it.item]=nm;side+='<div class="mi mitem" onclick="openMapItem('+it.item+',event)"'+(tk?' style="opacity:.45"':'')+'>'+(iu?'<img alt="" src="'+iu+'">':'')+Tw(nm,tk?'g':'w').replace('class="mw"','class="mw" style="flex:1;min-width:0"')+(!tk&&it.hid?T('?','y',1):'')+'</div>'});
+  if(!R.items.length)side+='<div class="mi">'+T('No items here','g',1)+'</div>'}
+ locks.forEach(function(e){side+='<div class="mi">'+T('LOCKED','r',1)+T('TO '+e.to.join('/'),'w',1)+'</div>'+(e.lock.msg?Tw(e.lock.msg,'g'):'')});
+ var left=0,all=0,seen=0,rooms=0;for(var k in M.rooms){var Q=M.rooms[k];rooms++;if(Q.seen!=null&&flag(s,Q.seen))seen++;Q.items.forEach(function(it){all++;if(flag(s,it.f)===false)left++})}
+ side+='<span class="sp"></span><div class="row">'+T('ITEMS LEFT','o',1)+'<span class="sp"></span>'+T(left+'/'+all,'w',1)+'</div><div class="row">'+T('ROOMS SEEN','o',1)+'<span class="sp"></span>'+T(seen+'/'+rooms,'w',1)+'</div>';
+ return '<div class="map"><div class="pan mapbox"'+(bg?' onclick="mapBig=!mapBig;render()"':'')+'>'+(mapBig?'<img class="cam camv" alt="">':svg+KDMapLive.tag()+KDStory.corner(s,id))+'</div><div class="pan mapside'+(bg?' withcam':'')+'">'+side+'</div></div>'}
+function mapView(s){var id=roomId(s),M=kitMap(),R=M&&id!=null?M.rooms[id]:null;if(!R)return walkView(s);
+ if(R.cap&&R.cap!==AREA){AREA=R.cap;LS.set('area',AREA)}
+ if(R.plan&&kitUrl('room/'+id))return planView(s,id,R,M);
+ var G=KGEO[id]||(KGEO[id]=roomGeo(R)),p=leaderPos(s);
+ var w=G.x1-G.x0,h=G.z1-G.z0,big=Math.max(w,h,2400),u=big/200,m=big*.05,vb=[G.x0-m,-G.z1-m,w+2*m,h+2*m],g='',side='';
+ g+='<path class="edge" d="'+G.f+'" fill="#c8a46a" stroke="#c8a46a" stroke-width="'+2.4*u+'" stroke-linejoin="round"/><path class="floor" d="'+G.f+'" fill="#3a2b1c"/>';
+ var wr=WALK[id]||{};Object.keys(wr).forEach(function(k){var a=k.split(',');g+='<rect x="'+(+a[0]*CELL)+'" y="'+(-(+a[1]+1)*CELL)+'" width="'+CELL+'" height="'+CELL+'" fill="#6b5335" opacity=".45"/>'});
+ var ex=R.exits.map(function(e){var st=lockState(s,e.lock);return{e:e,st:st,c:LOCKC[st<0?2:st]}});
+ ex.forEach(function(x){if(G.zp[x.e.zone])g+='<path d="'+G.zp[x.e.zone]+'" fill="'+x.c+'" opacity=".5"/>'});
+ ex.forEach(function(x){var a=x.e.at;if(a)g+='<rect class="door'+(x.st===1?' shut':'')+'" x="'+(a[0]-4*u)+'" y="'+(-a[1]-4*u)+'" width="'+8*u+'" height="'+8*u+'" fill="'+x.c+'" stroke="#000" stroke-width="'+u+'"/>'});
+ if(R.save&&R.save.at)g+='<circle class="save" cx="'+R.save.at[0]+'" cy="'+(-R.save.at[1])+'" r="'+7*u+'" fill="none" stroke="#7e7" stroke-width="'+2*u+'"/>';
+ var got=0;R.items.forEach(function(it){var tk=flag(s,it.f);if(tk)got++;if(!it.at||!CFG.mapitems)return;var X=it.at[0],Y=-it.at[1],r=(tk?3:5)*u;
+  g+=tk?'<circle class="item got" cx="'+X+'" cy="'+Y+'" r="'+r+'" fill="#555" stroke="#000" stroke-width="'+u+'"/>':
+   '<path class="item" d="M'+X+' '+(Y-r)+'L'+(X+r)+' '+Y+'L'+X+' '+(Y+r)+'L'+(X-r)+' '+Y+'Z" fill="'+(it.hid?'none':'#fd4')+'" stroke="'+(it.hid?'#fd4':'#000')+'" stroke-width="'+(it.hid?1.6:1)*u+'"'+(it.hid?' stroke-dasharray="'+2*u+' '+1.2*u+'"':'')+'/>'});
+ if(p)g+=arrow(p,7*u,u);
+ var svg='<svg viewBox="'+vb.join(' ')+'" preserveAspectRatio="xMidYMid meet">'+g+'</svg>';
+ side+='<div class="row">'+T('ROOM','o',1)+T(String(id),'y')+'</div>';
+ if(R.cap||AREA)side+=Tw(R.cap||AREA,R.cap?'y':'g');
+ ex.forEach(function(x){var to=x.e.to.join('/');side+='<div class="mi">'+T('TO '+to,x.st===1?'r':'w',1)+(x.st===1?T('SHUT','r',1):'')+(x.e.at?'':T('BY EVENT','g',1))+'</div>';
+  if(x.st===1&&x.e.lock.msg)side+=Tw(x.e.lock.msg,'g')});
+ if(R.save)side+='<div class="mi">'+T('SAVE','n',1)+'</div>'+(R.save.name?Tw(R.save.name,'n'):'');
+ if(R.items.length){side+='<div class="mi">'+T('ITEMS','o',1)+T(got+'/'+R.items.length,got===R.items.length?'n':'w',1)+'</div>';
+  if(CFG.mapitems)R.items.forEach(function(it){var tk=flag(s,it.f);side+=Tw(it.name||itemName(it.item),tk?'g':it.at?'y':'w')})}
+ var seen=0,all=0,ig=0,ia=0;for(var k in M.rooms){var Q=M.rooms[k];all++;if(Q.seen!=null&&flag(s,Q.seen))seen++;Q.items.forEach(function(it){ia++;if(flag(s,it.f))ig++})}
+ side+='<span class="sp"></span><div class="mi">'+T('ROOMS SEEN','o',1)+T(seen+'/'+all,'w',1)+'</div><div class="mi">'+T('ITEMS TAKEN','o',1)+T(ig+'/'+ia,'w',1)+'</div>';
+ return '<div class="map"><div class="pan mapbox">'+svg+'</div><div class="pan mapside">'+side+'</div></div>'}
+function walkView(s){var id=roomId(s);
+ if(id==null)return '<div class="pan" style="flex:1">'+T('Reading the room...','g')+'</div>';
+ var r=WALK[id]||{},keys=Object.keys(r),p=leaderPos(s),x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;
+ keys.forEach(function(k){var a=k.split(','),cx=+a[0],cz=+a[1];x0=Math.min(x0,cx);x1=Math.max(x1,cx);z0=Math.min(z0,cz);z1=Math.max(z1,cz)});
+ if(p){var px=Math.floor(p.x/CELL),pz=Math.floor(p.z/CELL);x0=Math.min(x0,px);x1=Math.max(x1,px);z0=Math.min(z0,pz);z1=Math.max(z1,pz)}
+ var side='<div class="row">'+T('ROOM','o',1)+T(String(id),'y')+'</div>';
+ if(x0>x1){side+='<div class="mi">'+T('Walk to start','g',1)+'</div>';return '<div class="map"><div class="pan mapbox"></div><div class="pan mapside">'+side+'</div></div>'}
+ /* at least 16 squares each way, centred on what's there */
+ var w=x1-x0+1,h=z1-z0+1,need=16;if(w<need){x0-=Math.floor((need-w)/2);w=need}if(h<need){z0-=Math.floor((need-h)/2);h=need}
+ var m=1.5,vb=[(x0-m)*CELL,-(z0+h+m)*CELL,(w+2*m)*CELL,(h+2*m)*CELL],u=Math.max(w,h)*CELL/200,g='';
+ keys.forEach(function(k){var a=k.split(',');g+='<rect x="'+(+a[0]*CELL)+'" y="'+(-(+a[1]+1)*CELL)+'" width="'+CELL+'" height="'+CELL+'" fill="#6b5335"/>'});
+ if(p)g+=arrow(p,CELL*.9,u);
+ var svg='<svg viewBox="'+vb.join(' ')+'" preserveAspectRatio="xMidYMid meet">'+g+'</svg>';
+ side+='<div class="mi">'+T('WALKED','o',1)+T(String(keys.length),'w',1)+'</div>';
+ if(p)side+='<div class="mi">'+T('X','o',1)+T(String(p.x),'w',1)+'</div><div class="mi">'+T('Z','o',1)+T(String(p.z),'w',1)+'</div>';
+ side+='<span class="sp"></span><div class="mi">'+T('Squares you','g',1)+'</div><div class="mi">'+T('have walked','g',1)+'</div>';
+ if(DUAL&&!kitMap())side+=Tw('The rooms\' maps come with the disc pictures (menu, SYSTEM)','g');
+ side+='<div class="row">'+T('ROOMS','o',1)+T(String(Object.keys(WALK).length),'w',1)+'</div>';
+ return '<div class="map"><div class="pan mapbox">'+svg+'</div><div class="pan mapside">'+side+'</div></div>'}
+/* ================= rendering ================= */
+function bar(cls,v,m,ex){var p=m>0?Math.max(0,Math.min(100,v*100/m)):0;var c=cls;if(cls==='hp'){if(p<=25)c+=' crit';else if(p<=50)c+=' low'}return '<span class="bar '+c+(ex?' '+ex:'')+'"><i style="width:'+p+'%"></i></span>'}
+function hpCol(v,m){return v<=0?'r':m&&v*4<=m?'r':m&&v*2<=m?'y':'w'}
+var last={};
+function put(id,html){if(last[id]===html)return;last[id]=html;document.getElementById(id).innerHTML=html}
+/* a member's badge: their face from the kit (0.4: the in-game menu's; a 0.3 kit's: a head from the model) on their colour, else their initial */
+function face(i,cls,c){var id=idOf(c,i),u=kitUrl('face/'+id);
+ return '<span class="face'+(cls?' '+cls:'')+(u?' pic':'')+'" style="background:'+CCOL[id]+'">'+(u?'<img alt="" src="'+u+'">':T(cname(i,c).charAt(0),'w',cls==='sm'?1:0))+'</span>'}
+/* an item's badge: W weapon, A armour, C accessory, T tool */
+function icon(it,big){var u=it.id!=null?kitUrl('it/'+it.id):'';if(u)return '<img class="ic k'+it.type+(big?' big':'')+'" alt="" src="'+u+'">';
+ return '<span class="ic k'+(it.type||0)+(big?' big':'')+'">'+T(' WACT'.charAt(it.type||0).trim()||'?','w',big?3:1)+'</span>'}
+function portrait(c,i,o){
+ var id=idOf(c,i),cu=kitUrl('card/'+id),fu=cu||kitUrl('face/'+id);
+ return '<div class="tarot'+(o.hp<=0||o.st&2?' ko':'')+(fu?' pic':'')+(cu?' tc':'')+'" style="background:linear-gradient('+CCOL[id]+',#140d08)">'+(fu?'<img alt="" src="'+fu+'">':T(cname(i,c).charAt(0),'w',3))+'</div>'
+}
+function ruled(left,right){return '<div class="row ruled">'+left+'<i></i>'+(right||'')+'</div>'}
+function weaponLine(w){
+ var text=!w?'-':isBare(w)?'Bare hands':w.name;
+ var count=isBare(w)?'':T(isGun(w)?'ROUNDS':w.n?'USES LEFT':'BROKEN',wpnWarn(w)?'r':'o',1)+
+  (w.n||isGun(w)?N(w.n,3,wpnWarn(w)||!w.n?'r':'w'):'');
+ return '<div class="row">'+T('WPN','o',1)+(isBare(w)?'':icon(w))+T(text.slice(0,20),'w')+'<span class="sp"></span>'+count+'</div>'
+}
+function partyCard(s,i,leveling){
+ var c=chr(s.P,i),o=c?readCom(c):null;if(!o)return '<div class="pan card">'+T('...','g')+'</div>';
+ var need=100*o.lv*o.lv,prev=100*(o.lv-1)*(o.lv-1);
+ function gauge(label,type,v,m){
+  return '<div class="gauge"><div class="row">'+T(label,type==='mp'?'c':'y')+'<span class="sp"></span>'+T(v,type==='hp'?hpCol(v,m):'w')+T('/'+m,'g')+'</div>'+bar(type,v,m)+'</div>'
+ }
+ return '<div class="pan card summary'+(leveling?'" style="flex:none"':' fit"')+' onclick="openPop({member:'+i+',actor:'+c+'})">'+portrait(c,i,o)+'<div class="col">'+
+  ruled(T(cname(i,c),'y'),T('DETAILS','g',1)+'<i class="arrow"></i>')+
+  '<div class="vitals">'+gauge('HP','hp',o.hp,o.mhp)+gauge('MP','mp',o.mp,o.mmp)+'</div>'+
+  '<div class="row">'+T('NEXT','o',1)+bar('xp',o.exp-prev,need-prev)+N(Math.max(0,need-o.exp),6,'w',1)+'</div>'+
+  weaponLine(o.eq[0]?itemAt(o.eq[0]):null)+'</div></div>'
+}
+function memberSheet(s,i,actor){
+ var c=i<s.size?chr(s.P,i):0,o=c&&actor===c?readCom(c):null;if(!o)return '';
+ var eq=o.eq.map(function(p){return p?itemAt(p):null}),st=statusTxt(o.st),stats='';
+ for(var k=0;k<8;k++){
+  var v=o.eff[k]||o.base[k];
+  stats+='<div class="row">'+T(STAT[k],'o')+'<span class="sp"></span>'+T(v,v>o.base[k]?'n':v<o.base[k]?'r':'w')+'</div>'
+ }
+ function gear(label,it){return '<div class="row">'+T(label,'o',1)+'<span class="sp"></span>'+(isBare(it)?T('-','g'):T(it.name.slice(0,23),'w',1))+'</div>'}
+ return '<div class="sheet">'+ruled(T(cname(i,c),'y'),T('LV','o')+T(o.lv,'w'))+
+  '<div class="profile">'+portrait(c,i,o)+'<div class="col">'+
+  '<div class="row">'+T('EXP','o')+T(o.exp,'w')+'<span class="sp"></span>'+T('NEXT','o')+T(Math.max(0,100*o.lv*o.lv-o.exp),'w')+'</div>'+
+  '<div class="row" style="flex-wrap:wrap">'+T('STATUS','o',1)+T(st.length?st.join(' '):'Normal',st.length?'r':'w',1)+'</div>'+
+  ruled(T('ATTRIBUTES','y',1))+'<div class="attributes">'+stats+'</div></div></div>'+
+  ruled(T('EQUIPMENT','y',1))+weaponLine(eq[0])+gear('ARMOUR',eq[1])+gear('ACCESSORY 1',eq[2])+gear('ACCESSORY 2',eq[3])+
+  ruled(T('Tap to close','g',1))+'</div>'
+}
+function skillsStrip(){return '<div class="pan skbtn" role="button" onclick="setTab(\'skills\')">'+ruled(T('SKILLS','y'),T('WEAPONS AND MAGIC','g',1)+'<i class="arrow"></i>')+'</div>'}
+function skillCard(s,i){
+ var c=chr(s.P,i),o=c?readCom(c):null;if(!o)return '<div class="pan card">'+T('...','g')+'</div>';
+ var nl=s.G?(u8(s.G+0x1F9)|u8(s.G+0x1FA)<<8):0,sn=spells();
+ function cell(nm,w){return '<div class="skc'+(!w?' untrained':'')+'"><div>'+T(nm,'w',1)+'<span class="sp"></span>'+T((w>>10)+1,'y',1)+'</div>'+bar('xp',w&1023,1000)+'</div>'}
+ var h='<div class="pan card training"><div class="student">'+face(i,'',c)+T(cname(i,c),'y',1)+'</div><div class="col">'+ruled(T('WEAPONS','y',1))+'<div class="sk">';
+ for(var k=0;k<10;k++)h+=cell(WPN[k],o.wsk[k]);
+ h+='</div>'+ruled(T('MAGIC','c',1))+'<div class="sk mag">';var any=0;
+ for(k=0;k<15;k++){if(nl>>k&1)continue;any++;h+=cell(sn?spellAbbr(sn[k]):'SP'+(k+1),o.msk[k])}
+ return h+'</div>'+(any?'':T('No spells learned yet','g',1))+'</div></div>'
+}
+
+var invCache=[];
+function inventory(s){var out=[],miss=false;for(var k=0;k<48;k++){var base=s.G+0x224+k*0x94;if(!rd(base,0x94)){miss=true;break}var it=itemAt(base);if(!it)break;it.slot=k;out.push(it)}
+ if(!miss||out.length>invCache.length)invCache=out;return invCache}
+function qty(it){return it.type===1?T(pad(it.n,3),it.n<=5?'r':'g',1):it.type===4?T('x'+pad(it.n,2),'y',1):''}
+function itemsView(s){if(!s.G)return '<div class="pan">'+T('...','g')+'</div>';var inv=inventory(s);if(!inv.length)return '<div class="pan" style="flex:1">'+T('Reading items...','g')+'</div>';
+ var h='';inv.forEach(function(it){h+='<div class="it" onclick="openPop('+it.slot+')">'+icon(it)+'<span class="nm">'+T(it.name.slice(0,15),it.by?'n':'w',1)+'</span>'+(it.by?T(nameById(s,it.by-1).charAt(0),'n',1):'')+qty(it)+'</div>'});
+ return '<div class="pan list">'+h+'</div>'}
+function fieldView(s){var n=Math.max(1,Math.min(3,s.size||1)),h='';if(tab==='items')return itemsView(s);if(tab==='map')return mapView(s)+KDStory.strip(s);if(tab==='story')return KDStory.view(s);
+ for(var i=0;i<n;i++)h+=tab==='skills'?skillCard(s,i):partyCard(s,i);return tab==='skills'?h:h+skillsStrip()}
+function affLine(label,mask,col){if(!mask)return '';var a=[];for(var i=0;i<8;i++)if(mask&(0x8000>>i))a.push(ELEM[i]);return a.length?T(label,col,1)+T(a.join(' '),'w',1)+'<span style="width:6rem"></span>':''}
+/* The enemy record supplies a range, not a prediction of the exact reward. */
+// Same full type ID as the portrait. Never use a slot letter as a species ID.
+var foeNames=null;
+function foeName(type){
+ if(!foeNames){
+  foeNames={};
+  try{var data=DUAL&&Native.enemyNames&&JSON.parse(Native.enemyNames());
+   if(data&&typeof data==='object'&&!Array.isArray(data))foeNames=data
+  }catch(e){}
+ }
+ var name=foeNames[type];
+ return typeof name==='string'&&/^[A-Za-z0-9À-ÿ .()'-]{1,24}$/.test(name)?name:''
+}
+function foeLabel(type,letter,multiple){
+ var name=foeName(type);
+ return name?(multiple?letter+'  '+name:name):'ENEMY '+letter
+}
+function dropTxt(lo,hi,scripted,letter,solo,type){
+ if(!lo)return '<div class="row">'+T('DROP','o',1)+T('none','g',1)+'</div>';
+ var count=Math.max(1,hi-lo+1),pc=scripted?'100%':'40%';
+ var title=count===1?itemName(lo):'1 of '+count;
+ var h='<div class="row">'+T('DROP','o',1)+T(title,'y',1)+'<span class="sp"></span>'+T(pc,'g',1)+'</div>';
+ if(count===1)return h;
+ var range=solo&&itemName(lo).length+itemName(hi).length<=21?'<div class="row">'+T(itemName(lo),'w',1)+T('to','g',1)+T(itemName(hi),'w',1)+'</div>':'';
+ return '<div class="drops" onclick="openPop({drop:'+lo+',end:'+hi+',enemy:'+letter.charCodeAt(0)+',type:'+type+',multi:'+(!solo)+'})">'+
+  '<div class="row">'+T('DROP','o',1)+T(title,'w',1)+T(pc,'g',1)+'<span class="sp"></span>'+T('LIST','y',1)+'<i class="arrow"></i></div>'+range+'</div>'
+}
+function dropSheet(it){
+ var h=ruled(T('POSSIBLE DROPS','y'),T(foeLabel(it.type,String.fromCharCode(it.enemy),it.multi),'r',1))+
+  '<div class="row">'+T('One of '+(it.end-it.drop+1)+' items','o',1)+'</div><div class="pool">';
+ for(var id=it.drop;id<=it.end;id++){
+  var url=kitUrl('it/'+id);
+  h+='<div class="row">'+(url?'<img class="ic" alt="" src="'+url+'">':'')+T(itemName(id),'w',1)+'</div>'
+ }
+ return h+'</div>'+ruled(T('Tap to close','g',1))
+}
+function battleView(s){var en=[],i,e,o,cur=s.BM?u32(s.BM+0xA0):0,grid={},mine={},scripted=s.A?u32(s.A+0x33C):0;
+ for(i=0;i<3;i++){e=ptr(ROOT.ENEMY+i*4);if(!e)continue;o=readCom(e);if(!o)continue;o.p=e;o.i=i;o.xp=u16(e+0x546);o.boss=u8(e+0x948);o.dlo=u8(e+0x94C);o.dhi=u8(e+0x94D);en.push(o)}
+ var eh='';en.forEach(function(o){var L='ABC'[o.i];if(o.hp>0&&!(o.st&2))grid[o.gx+','+o.gy]='<div class="em'+(o.p===cur?' cur':'')+'">'+T(L,'w',1)+'</div>';
+  var type=u16(o.p+0x404)||0,label=foeLabel(type,L,en.length>1),st=statusTxt(o.st),fu=kitUrl('foe/'+type.toString(16));KDStory.met(type);   /* the enemy's picture from the kit, else its letter */
+  eh+='<div class="pan en'+(en.length===1?' solo':'')+(o.hp<=0?' dim':'')+'" style="flex-direction:row;align-items:center;gap:4rem"><div class="foe'+(fu?' pic':'')+'" data-type="'+type.toString(16)+'">'+(fu?'<img alt="" src="'+fu+'">':T(L,'r',3))+'</div><div class="col" style="gap:1rem;min-width:0"><div class="row">'+'<span class="foelabel"><span style="transform-origin:left center;transform:scaleX('+Math.min(1,(en.length===1?132:103)/(label.length*(label.length>12?7:8.75)))+')">'+T(label,'r',label.length>12?1:0)+'</span></span>'+'<span class="sp"></span>'+T('LV','y')+N(o.lv,2)+'</div>'+
+   '<div class="row">'+T('HP','y')+bar('en',o.hp,o.mhp)+N(Math.max(0,o.hp),5,hpCol(o.hp,o.mhp),1)+T('/','g',1)+N(o.mhp,5,'w',1)+'</div>'+
+   '<div class="row">'+T('EXP','o',1)+T(o.xp==null?'?':o.xp,'w',1)+(o.boss?'<span style="width:4rem"></span>'+T('BOSS','y',1):'')+'<span class="sp"></span>'+st.map(function(x){return T(x,'c',1)}).join(' ')+'</div>'+
+   (CFG.foeinfo?'<div class="row" style="gap:2rem;flex-wrap:wrap">':'<div style="display:none">')+(affLine('WEAK',o.aff[4],'n')+affLine('HALF',o.aff[3],'o')+affLine('NULL',o.aff[2],'o')+affLine('ABSORB',o.aff[1],'r')+affLine('REFLECT',o.aff[0],'r')||T('No weakness','g',1))+'</div>'+
+   (o.dlo==null||!CFG.foeinfo?'':dropTxt(o.dlo,o.dhi,scripted,L,en.length===1,type))+'</div></div>'});
+ if(!en.length)eh='<div class="pan en">'+T('No enemy data yet','g')+'</div>';
+ var n=Math.max(1,Math.min(3,s.size||3)),ph='';
+ for(i=0;i<n;i++){var c=chr(s.P,i);o=c?readCom(c):null;if(!o)continue;
+  if(o.on){grid[o.gx+','+o.gy]='<div class="pc'+(c===cur?' cur':'')+'" style="background:'+CCOL[idOf(c,i)]+'">'+T(cname(i,c).charAt(0),'w',1)+'</div>';mine[o.gx+','+o.gy]=1}
+  var sx=statusTxt(o.st),wp=o.eq[0]?itemAt(o.eq[0]):null,need=Math.max(0,100*o.lv*o.lv-o.exp),gain=0;
+  en.forEach(function(x){if(x.hp>0&&x.xp)gain+=x.xp});
+  var wrow=isBare(wp)?T('BARE HANDS','g',1):wpnWarn(wp)?T(wp.n+' USES LEFT','r',1):isGun(wp)?T('ROUNDS','o',1)+'<span class="sp"></span>'+T(wp.n,wp.n?'w':'r',1):T('USES','o',1)+'<span class="sp"></span>'+T(wp.n,'w',1);
+  var xrow=o.hp>0&&gain>=need&&need>0?T('LV UP HERE','n',1):T('NEXT','o',1)+'<span class="sp"></span>'+T(need,'w',1);
+  ph+='<div class="prow'+(o.hp<=0?' dim':'')+'">'+face(i,c===cur?'cur':'',c)+(n===1?T(cname(i,c),'y',1):'')+'<div class="col"><div class="row" style="gap:2rem">'+(o.mhp<10000?T('HP','y',1):'')+'<span class="sp"></span>'+T(Math.max(0,o.hp),hpCol(o.hp,o.mhp),1)+(fits(o.hp,o.mhp)?T('/'+o.mhp,'g',1):'')+'</div>'+bar('hp',o.hp,o.mhp,'f')+
+   '<div class="row" style="gap:2rem">'+(sx.length?T(sx[0].slice(0,4),'r',1):T('MP','c',1))+'<span class="sp"></span>'+T(o.mp,'w',1)+(fits(o.mp,o.mmp)?T('/'+o.mmp,'g',1):'')+'</div>'+bar('mp',o.mp,o.mmp,'f')+'<div class="row'+(wpnWarn(wp)?' blink':'')+'" style="gap:2rem">'+wrow+'</div><div class="row" style="gap:2rem">'+xrow+'</div></div></div>'}
+ var g='';for(var y=0;y<7;y++)for(var x=0;x<5;x++)g+='<div class="'+(mine[x+','+y]?'me':(x+y)&1?'alt':'')+'">'+(grid[x+','+y]||'')+'</div>';
+ var ord='',q=s.BM?rd(s.BM+0x1B4,28):null;
+ if(q)for(i=0;i<7;i++){var sl=q[i*4+3];if(sl===0xFF)continue;var dead=sl>=3&&sl<6&&!en.some(function(x){return x.i===sl-3&&x.hp>0&&!(x.st&2)});if(dead)continue;ord+=sl<3?face(sl,'sm',chr(s.P,sl)):sl<6?'<div class="em">'+T('ABC'[sl-3],'w',1)+'</div>':''}
+ return '<div id="bat"><div class="ecol">'+eh+'</div><div class="pan tactics'+(n===1?' lone':'')+'">'+
+  ruled(T('FORMATION','y',1),T('PARTY','y',1))+'<div class="formation"><div id="grid">'+g+'</div><div class="col" style="gap:2rem">'+ph+'</div></div>'+
+  '<div id="order">'+T('NEXT','o',1)+ord+'</div></div></div>'}
+/* the battle column has room for seven letters after HP or MP: the maximum is left off when both won't fit (the bar shows it) */
+function fits(v,m){return String(Math.max(0,v)).length+String(m).length<7}
+function p2(v){return (v<10?'0':'')+v}
+/* saved time + seconds since the game last synced it: frame counter 0x800A4540 / 60 minus the sync mark at G+0 */
+function playTime(s){if(!s.G)return null;var t=u32(s.G+0x1C4),f=u32(ROOT.FRAMES),m=u32(s.G);if(t==null)return null;
+ if(f!=null&&m!=null){var d=Math.floor(f/60)-m;if(d>0&&d<360000)t+=d}return Math.min(t,360000)}
+/* ================= start screen ================= */
+function appVersion(){try{if(window.Native&&Native.version)return String(Native.version())}catch(e){}return '?'}
+/* the last 1: only in the Dual (it needs the pictures and maps from the disc) */
+var FEATS=[['next','NEXT GUIDE','Where the story goes, and what is still open'],['nextbat','NEXT BATTLE','Steps left to the next fight'],['foeinfo','ENEMY DETAILS','Weak points and drops in battle'],['lives','WHAT LIVES HERE','The room\'s monsters, on the map',1],['lvtips','LEVEL-UP TIPS','Suggested stat points'],['mapitems','MAP ITEMS','Items not yet taken on the map'],['camview','CAMERA VIEW','The camera\'s picture beside the map',1],['dot','LINK LIGHT','Green dot while linked']].filter(function(f){return DUAL||!f[3]});
+var lastSetup='';
+function setupHTML(){var h='<div class="su-head">'+T('KOUDELKA LINK','y')+T('v'+appVersion(),'g')+'</div>';
+ h+='<div class="su-steps">'+T('USE RETROARCH NIGHTLY','o',1)+[ 'Settings, Network','Network Commands ON','Command Port '+CFG.port,'Run the game and tap START'].map(function(x,i){return '<div class="row" style="min-height:10rem">'+T((i+1)+'','y',1)+T(x,'w',1)+'</div>'}).join('')+'</div>';
+ h+='<div class="pan su-opts"><div class="su-row">'+T('SIZE','c',1)+'<span class="sp"></span>'+[70,80,90,100,110,120].map(function(x){return '<span class="chip s'+(CFG.scale===x?' on':'')+'" onclick="suSet(\'scale\','+x+')">'+T(String(x),CFG.scale===x?'y':'w',1)+'</span>'}).join('')+'</div>';
+ FEATS.forEach(function(f){var on=CFG[f[0]];h+='<div class="su-row" onclick="suSet(\''+f[0]+'\','+(on?0:1)+')"><span class="lb">'+T(f[1],'c',1)+'</span><span class="ds">'+T(f[2],'g',1)+'</span><span class="sw'+(on?' on':'')+'">'+T(on?'ON':'OFF',on?'y':'g',1)+'</span></div>'});
+ h+='</div><div class="su-bot"><div class="side"><span class="chip" onclick="openSet()">'+T('SETTINGS','w',1)+'</span></div><div class="pan btn" onclick="initGo()">'+T('START','y')+'</div><div class="side" style="justify-content:flex-end" onclick="suSet(\'showstart\','+(CFG.showstart?0:1)+')"><span class="box">'+(CFG.showstart?'<i></i>':'')+'</span>'+T('SHOW AT START','w',1)+'</div></div>';
+ return h}
+function suSet(k,v){sv(k,String(v));lastSetup='';render()}
+
+var started=DUAL,startAt=Date.now(),initDone=false,lostAt=0;
+function initGo(){if(!started){started=true;startAt=Date.now()}else{linkMode=CFG.mode==='auto'?null:CFG.mode;probeIdx=0;startAt=Date.now();busy=false}poll();drawInit()}
+/* ready = linked, root pointers valid, scene known, and on field/battle the leader's record has arrived */
+function gameReady(s,linked){if(!linked||!s.A||s.scene==null)return false;if(s.scene!==1&&s.scene!==2)return true;var c=chr(s.P,0);return !!(c&&readCom(c))}
+function drawInit(s,linked){var el=document.getElementById('init');
+ if(!started&&CFG.showstart){el.className='su';var h=setupHTML();if(h!==lastSetup){lastSetup=h;document.getElementById('setup').innerHTML=h}return}
+ if(initDone&&!linked){if(!lostAt)lostAt=Date.now();if(Date.now()-lostAt>5000){initDone=false;startAt=Date.now()}}else lostAt=0;
+ if(!initDone&&started&&gameReady(s,linked)){initDone=true;last={}}
+ /* the Dual waits on the quiet screen (render), not here: until 0.8 this said "Waiting for the game" with SET in the corner */
+ if(DUAL){el.className='hide';return}
+ el.className=initDone?'hide':'';if(initDone)return;
+ var wait=started&&Date.now()-startAt>3000,msg='';
+ if(started){if(!linked)msg=wait?T('No reply from RetroArch','r',1)+'<br>'+T('Check network commands, host and port in SET','g',1):'';
+  else if(!s.A||s.scene==null)msg=T('Linked. Waiting for the game to start','y',1);else msg=T('Reading the party...','y',1)}
+ var b=T(!started?'START':lastOk?'CONNECTING':'START AGAIN',!started||wait&&!lastOk?'y':'g');if(started&&!wait)b=T('CONNECTING','g');
+ put('initbtn',b);put('initmsg',msg);put('initset',T('SET','g',1))}
+/* what the page is doing, for the app's freeze report (0.14, Dual Playbook 15) */
+function beat(what){if(HAS_NATIVE&&Native.beat)try{Native.beat(what)}catch(e){}}
+var READY=false;   /* the files after this one are in */
+var said='',saidTill=0;   /* a word in the top bar for a moment: LOADED SLOT 2 */
+function render(){if(!fontReady||!READY)return;drawRailBtn();ffRead();var s=S(),linked=Date.now()-lastOk<2000,sc=linked?s.scene:null;drawInit(s,linked);
+ var dot=document.getElementById('dot');dot.className=linked?'ok':'';dot.style.display=CFG.dot?'':'none';
+ var app=document.getElementById('app');
+ /* THE END (0.14, ending.js) covers the page while its card is up */
+ try{if(KDEnd.tick(s,sc,linked)){beat('the ending card');KDTour.tick(s,false);return}}catch(e){beat('the ending card: '+e)}
+ /* outside the Dual, a lost link keeps the last view at 40% (the red dot says why) until the start screen comes back 5 s on */
+ var stale=!DUAL&&!linked&&initDone;app.classList.toggle('stale',stale);if(stale)return;
+ var movie=sc===3||sc===4||linked&&s.movie===0x00F001E0&&sc!==2,bt=sc===2,field=sc===1&&!movie;
+ var ffb='<div class="pan btn ff nar'+(ffOn?' on':'')+'" onclick="ff()">'+T('FF',ffOn?'n':'w')+'</div>';
+ /* the quiet screen (0.9, Dual Playbook 05): no game yet, the title and whatever isn't the field or a battle, movies, and a room
+    loading (A+0x398 is 1, RAM-MAP); the logo dimmed and FF, nothing else to tap (THIS SCREEN's arrow is the app's own). From 0.14 also
+    while the game holds the leader: a door, a message, an event (held) */
+ var away=movie||!field&&!bt||s.load===1,still=linked&&hush(away||field&&held(s)),quiet=DUAL&&!initDone||!linked||away||still;
+ app.classList.toggle('quiet',quiet);
+ /* a sheet goes with what it was about: the field's when a battle starts, a battle's when it's over, all of them when the game is at neither;
+    a door or a message leaves what's being read up (what lives here goes with its room: story.js) */
+ if(pop!=null&&(quiet?!field||pop.drop||away&&(pop.member!=null||pop.view==='lives'):bt?!pop.drop:pop.drop))closePop();
+ if(quiet){beat('the quiet screen');put('main','<div id="wait">'+logoHTML()+'</div>');put('bot',KDEnd.quiet()+'<span class="sp"></span>'+ffb);KDTour.tick(s,false);return}
+ beat(bt?'a battle':'the field, '+tab);
+ var ec=field&&CFG.nextbat?encounter(s):null,loc=T(bt?'BATTLE':'','r',1);
+ if(ec)loc=!ec.on?T('NO BATTLES HERE','g',1):ec.hold?T('NEXT BATTLE','o',1)+T('ON HOLD','g',1):
+  '<span class="row" style="display:inline-flex;gap:3rem;min-height:0">'+T('NEXT BATTLE','o',1)+bar(ec.left<=120?'en':'xp',ec.left,ec.max)+T(ec.left,ec.left<=120?'r':'w',1)+'</span>';
+ if(Date.now()<saidTill)loc=T(said,'n',1);
+ put('loc',loc);
+ var t=playTime(s);put('clock',field||bt?(t==null?'':T(Math.floor(t/3600)+':'+p2(Math.floor(t/60)%60)+':'+p2(t%60),'g',1)):'');
+ /* BACK TO GAME (0.9, Dual Playbook 05 "Single screen"): THIS SCREEN's panel slides back out of the way */
+ put('backbtn',PANEL?'<span onclick="railOpen(false)" style="padding:3rem 0 3rem 8rem;display:inline-block">'+T('BACK TO GAME','y',1)+'</span>':'');
+ put('gearbtn','<span onclick="openSet()" style="padding:3rem 0 3rem 8rem;display:inline-block">'+T('SET','g',1)+'</span>');
+ var lu=field&&CFG.lvtips?levelUp(s):null;
+ /* level-up page open: only that character's card and the suggestion panel, so both fit */
+ put('main',bt?battleView(s):lu?partyCard(s,lu.id,true)+'<span class="sp"></span>'+levelUpPanel(s,lu):fieldView(s));
+ KDMapLive.live(s,field&&!lu&&tab==='map'?KDStory.marks(s):[]);
+ var b='',lit=tab==='skills'?'party':tab;
+ if(field)[['party','PARTY'],['items','ITEMS'],['map','MAP'],['story','STORY']].forEach(function(x){var on=x[0]===lit;b+='<div class="pan btn'+(on?' on':'')+(on&&tab!==lit?' back':'')+'" onclick="setTab(\''+x[0]+'\')">'+T(x[1],on?'y':'g')+'</div>'});
+ else b+='<span class="sp"></span>';
+ put('bot',b+ffb);if(pop!=null)drawPop();
+ KDTour.tick(s,field&&!lu&&pop==null&&!document.getElementById('set').className)}
+function setTab(t){if(pop&&pop.member!=null)closePop();tab=t;LS.set('tab',t==='skills'?'party':t);poll();render()}
+/* FF (0.9): in the Dual the tab shows the game's own speed (Native.ff: -1 reads, 2 toggles), so the hotkey and the pause menu's FAST
+   FORWARD show here too; until 0.8 the page kept a state of its own that went wrong after either. Through RetroArch it can only
+   remember its own taps. */
+function ffRead(){if(DUAL&&Native.ff)try{ffOn=Native.ff(-1)===1}catch(e){}}
+function ff(){if(DUAL&&Native.ff){try{ffOn=Native.ff(2)===1}catch(e){}}else{ffOn=!ffOn;if(HAS_NATIVE)Native.send(CFG.host,CFG.port,'FAST_FORWARD')}last={};render()}
+/* ================= item popup: what the game holds for the item ================= */
+/* pop: an inventory slot (the ITEMS tab), or {id, name} (0.8: an item in the MAP's list, not necessarily held); popPage: the
+   description's page (the letters and diaries have up to 46) */
+var lastPop='',popPage=0;
+function openPop(slot){pop=slot;popPage=0;lastPop='';document.getElementById('pop').className=slot&&(slot.member!=null||slot.view)?'show member':'show';drawPop()}
+var MAPNM={};   /* the names the MAP's list shows, by item id */
+function openMapItem(id,ev){if(ev)ev.stopPropagation();openPop({id:id,name:MAPNM[id]||itemName(id)})}
+function closePop(){pop=null;document.getElementById('pop').className=''}
+function pg(d,ev){ev.stopPropagation();popPage+=d;drawPop()}
+/* the description's pages in the kit (0.8, KIT_V 5): desc/<id>-1, -2, ...; none without them. A blank page is listed {none: 1} */
+function descPages(id){var m=kitMan(),out=[];if(!m||id==null)return out;for(var k=1;m.pics['desc/'+id+'-'+k];k++)out.push('desc/'+id+'-'+k);return out}
+function descHtml(it){var pages=descPages(it.id),m=kitMan();
+ if(!pages.length)return m&&!Object.keys(m.pics).some(function(k){return k.slice(0,5)==='desc/'})?'<div class="row">'+T('The description comes with the disc pictures','g',1)+'</div>':'';
+ popPage=Math.max(0,Math.min(pages.length-1,popPage));var name=pages[popPage],p=m.pics[name],u=kitUrl(name),h='';
+ if(u)h+='<div class="desc" data-desc="'+name+'"><img alt="" src="'+u+'" style="width:'+p.w+'rem;height:'+p.h+'rem"></div>';
+ if(pages.length>1)h+='<div class="pg"><span class="chip" onclick="pg(-1,event)">'+T('PREV','w',1)+'</span>'+T((popPage+1)+' / '+pages.length,'g',1)+'<span class="chip" onclick="pg(1,event)">'+T('NEXT','w',1)+'</span></div>';
+ return h}
+function drawPop(){var held=typeof pop==='number',it=held?invCache[pop]:pop;if(!it){closePop();return}var s=S(),h;
+ /* 0.14: the hint, what's still open, progress part by part, what lives here (story.js) */
+ if(it.view){
+  h=KDStory.popup(it,s);
+  if(!h){if(flag(s,0)!=null)closePop();return}   /* nothing to say any more; while the flags are being read again it stays as it was */
+  if(h!==lastPop){lastPop=h;document.getElementById('popin').innerHTML=h}
+  return
+ }
+ if(it.drop){
+  h=dropSheet(it);
+  if(h!==lastPop){lastPop=h;document.getElementById('popin').innerHTML=h}
+  return
+ }
+ if(it.member!=null){
+  h=memberSheet(s,it.member,it.actor);
+  if(!h){closePop();return}
+  if(h!==lastPop){lastPop=h;document.getElementById('popin').innerHTML=h}
+  return
+ }
+ if(!held)h='<div class="row" style="gap:6rem;align-items:center">'+icon(it,1)+T(it.name||'','y')+'</div>';else{
+ var ty=['','Weapon','Armour','Accessory','Tool'][it.type]||'',bon='';it.bon.forEach(function(v,k){if(v)bon+=T(STAT[k],'o',1)+T((v>0?'+':'')+v,v>0?'n':'r',1)+'<span style="width:5rem"></span>'});
+ h='<div class="row" style="gap:6rem;align-items:flex-start">'+icon(it,1)+'<div class="col" style="gap:3rem"><div class="row">'+T(it.name,'y')+'</div><div class="row">'+T(ty,'g',1)+(it.type===1?T(WPN[it.cls-1]||'','g',1):'')+'</div>'+
+  '<div class="row">'+(it.type===1?T(isGun(it)?'Rounds':'Uses left','o',1)+T(it.n,'w',1):it.type===4?T('Quantity','o',1)+T(it.n,'w',1):'')+'</div>'+
+  (it.by?'<div class="row">'+T('Equipped by','o',1)+T(nameById(s,it.by-1),'n',1)+'</div>':'')+'<div class="row" style="flex-wrap:wrap;gap:0">'+bon+'</div></div></div>';}
+ h+=descHtml(it);
+ h+='<div class="row">'+T('Tap to close','g',1)+'</div>';if(h!==lastPop){lastPop=h;document.getElementById('popin').innerHTML=h}}
+/* ================= settings ================= */
+var lastSet='';
+function chip(label,on,js){return '<span class="chip'+(on?' on':'')+'" onclick="'+js+'">'+T(label,on?'y':'w',1)+'</span>'}
+function kb(on){if(HAS_NATIVE&&Native.focusable)Native.focusable(!!on)}
+function openSet(){lastSet='';if(DUAL){stRead();stDrop();stSay('')}document.getElementById('set').className='show';drawSet()}
+function closeSet(){if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();kb(0);document.getElementById('set').className='';last={};fit();render()}
+function hx(v){return v?v.toString(16):'-'}
+/* CLOSE first clears an armed SAVE or LOAD, as BACK does in the pause menu */
+function setBack(){if(stArm){stDrop();stSay('');lastSet='';drawSet()}else closeSet()}
+function drawSet(){var s=S(),h='<div class="opt">'+T('SETTINGS','y')+'<span class="sp"></span>'+chip('CLOSE',false,'setBack()')+'</div>';
+ if(DUAL)h+=dualSet();else{
+ h+='<div class="opt">'+T('HOST','c',1)+'<input ontouchstart="kb(1)" onmousedown="kb(1)" value="'+String(CFG.host).replace(/["<>&]/g,'')+'" onchange="sv(\'host\',this.value)">'+T('PORT','c',1)+'<input ontouchstart="kb(1)" onmousedown="kb(1)" style="width:50rem" value="'+CFG.port+'" onchange="sv(\'port\',this.value)"></div>';
+ h+='<div class="opt">'+T('LINK','c',1)+['auto','m80','m00','ram'].map(function(m){return chip(m.toUpperCase(),CFG.mode===m,"sv('mode','"+m+"')")}).join('')+'</div>';
+ h+='<div class="opt">'+T('SIZE','c',1)+[70,80,90,100,110,120].map(function(x){return chip(String(x),CFG.scale===x,"sv('scale',"+x+")")}).join('')+'</div>';
+ h+='<div class="opt">'+T('START SCREEN','c',1)+chip('SHOW',CFG.showstart,"sv('showstart','1')")+chip('HIDE',!CFG.showstart,"sv('showstart','0')")+'</div>';
+ h+='<div class="opt">'+T('STATUS DOT','c',1)+chip('SHOW',CFG.dot,"sv('dot','1')")+chip('HIDE',!CFG.dot,"sv('dot','0')")+'</div>';}
+ h+=walkSet();
+ /* the raw pointers (0.9): in the Dual only with the playtest codes shown (the Konami code in the app's menu), Dual Playbook 05 */
+ if(!DUAL||devOn()){
+ var e=[0,1,2].map(function(i){var p=ptr(ROOT.ENEMY+i*4);return p?hx(p)+' type '+hx(u16(p+0x404))+' drop '+u8(p+0x94C)+'-'+u8(p+0x94D):'-'}).join(' | ');
+ h+='<pre>'+['v'+appVersion()+'  native '+HAS_NATIVE+'  link '+(linkMode||'probing '+MODES[probeIdx])+'  replies '+(dbg.last||'-'),'A '+hx(s.A)+'  P '+hx(s.P)+'  BM '+hx(s.BM)+'  G '+hx(s.G),
+  'scene '+s.scene+'  loading '+s.load+'  menus '+s.menus+'  movie '+hx(s.movie)+'  party size '+s.size,'chars '+[0,1,2].map(function(i){return hx(chr(s.P,i))}).join(' '),'enemies '+e,
+  'battle type '+(s.A?u32(s.A+0x33C):'-')+'  room '+roomId(s)+'  pos '+JSON.stringify(leaderPos(s)),'encounter '+JSON.stringify(encounter(s))].join('\n')+'</pre>';}
+ if(h!==lastSet){lastSet=h;document.getElementById('setin').innerHTML=h}}
+/* the walked map's squares, all rooms: forgotten on a second tap */
+var walkArm=false;
+function walkSet(){var n=Object.keys(WALK).length;return '<div class="opt">'+T('WALKED MAP','c',1)+T(n+(n===1?' room':' rooms'),'g',1)+'<span class="sp"></span>'+
+ (walkArm?T('FORGET EVERY ROOM?','o',1)+chip('YES',true,'walkClear()')+chip('NO',false,"walkArm=false;lastSet='';drawSet()"):n?chip('FORGET',false,"walkArm=true;lastSet='';drawSet()"):'')+'</div>'}
+function walkClear(){WALK={};walkDirty=true;walkArm=false;walkSave();lastSet='';last={};drawSet()}
+function walkSave(){if(walkDirty){walkDirty=false;LS.set('walk',JSON.stringify(WALK))}if(inameDirty){inameDirty=false;LS.set('iname',JSON.stringify(INAME))}}
+/* ---- Koudelka Dual: save states (the same 4 slots as the pause menu) and feature switches ----
+   0.14, Dual Playbook 12: the pause menu's four cards here too, each with its picture. SAVE on an empty slot saves at once; SAVE on a used
+   one, and LOAD, arm first (red, SURE?) and a second tap does it; another button or 3 s clears it. After a save the page stays, after a load
+   it closes and the top bar says LOADED SLOT n. */
+var stSlots=[0,0,0,0],stPics=['','','',''],stArm='',stArmAt=0,stT=0,stMsg='',stCol='n';
+function stRead(){try{stSlots=JSON.parse(Native.stateInfo())}catch(e){}
+ for(var i=0;i<4;i++)try{stPics[i]=stSlots[i]&&Native.stateThumb?String(Native.stateThumb(i+1)||''):''}catch(e){stPics[i]=''}}
+/* "TODAY", "14:05"; "YESTERDAY"; "NOV 3" */
+var MONTHS=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+function stWhen(t){var d=new Date(t),n=new Date(),day=function(x){return new Date(x.getFullYear(),x.getMonth(),x.getDate()).getTime()},ago=Math.round((day(n)-day(d))/864e5);
+ return [ago===0?'TODAY':ago===1?'YESTERDAY':MONTHS[d.getMonth()]+' '+d.getDate(),d.getHours()+':'+p2(d.getMinutes())]}
+function stDrop(){clearTimeout(stT);stArm=''}
+function stSay(m,col){stMsg=m;stCol=col||'n'}
+function stDo(k,i){var used=!!stSlots[i-1],again=stArm===k+i;if(k==='L'&&!used)return;
+ if(again&&performance.now()-stArmAt<350)return;   /* a double tap isn't an answer */
+ stDrop();
+ if(used&&!again){stArm=k+i;stArmAt=performance.now();stSay(k==='L'?'Tap again to load slot '+i+'. Play since then is lost.':'Tap again to save over slot '+i+'.','y');
+  stT=setTimeout(function(){stDrop();stSay('');lastSet='';if(document.getElementById('set').className)drawSet()},3000)}
+ else{stSay('');if(k==='L')Native.stateLoad(i);else Native.stateSave(i)}
+ lastSet='';drawSet()}
+window.onStateDone=function(slot,ok,what,why){var ld=what==='load';stDrop();stSay(ok?(ld?'':'SAVED TO SLOT '+slot):ld?why||'LOAD FAILED':'SAVE FAILED',ok?'n':'r');
+ if(ok&&ld){pages={};last={};initDone=false;walkRoom=null;walkLast=null;walkPrev=null;walkMark=null;said='LOADED SLOT '+slot;saidTill=Date.now()+3500}
+ stRead();lastSet='';if(ok&&ld){if(document.getElementById('set').className)closeSet()}else if(document.getElementById('set').className)drawSet();poll()};
+function stCard(i){var t=stSlots[i-1],w=t?stWhen(t):null,u=t?stPics[i-1]:'',tu=kitTitle(),L=stArm==='L'+i,V=stArm==='S'+i;
+ var b=function(label,arm,js,dim){return '<span class="chip'+(arm?' warn':'')+(dim?' dim':'')+'" role="button" aria-label="'+label+' SLOT '+i+'" onclick="'+js+'">'+T(arm?'SURE?':label,arm?'y':'w',1)+'</span>'};
+ return '<div class="stc" data-slot="'+i+'"><div class="stp'+(u?'':' none')+'">'+(u?'<img alt="" src="'+u+'">':!t?T('EMPTY','g',1):tu?'<img alt="" src="'+tu+'">':T('KOUDELKA','g',1))+'</div><div class="col">'+T('SLOT '+i,'y')+
+  (w?T(w[0],'c',1)+T(w[1],'c',1):T('EMPTY','g',1)+T(' ','g',1))+'<div class="stb">'+b('SAVE',V,"stDo('S',"+i+")")+b('LOAD',L,"stDo('L',"+i+")",!t)+'</div></div></div>'}
+function dualSet(){var h='<div class="opt">'+T('SAVE STATES','c',1)+'</div><div class="stgrid">'+stCard(1)+stCard(2)+stCard(3)+stCard(4)+'</div><div class="opt stmsg">'+(stMsg?T(stMsg,stCol,1):'')+'</div>';
+ /* PAUSE GAME (0.9, Dual Playbook 05 "Link page"): the app's pause menu, as the controller opens it. APP TOUR (0.14): tour.js */
+ h+='<div class="opt">'+(Native.pauseGame&&Date.now()-lastOk<2000?chip('PAUSE GAME',false,'pauseGame()'):'')+chip('APP TOUR',false,'KDTour.again()')+'</div>'+KDEnd.row();
+ if(!PANEL)h+='<div class="opt">'+T('SIZE','c',1)+[70,80,90,100,110,120].map(function(x){return chip(String(x),CFG.scale===x,"sv('scale',"+x+")")}).join('')+'</div>';
+ FEATS.forEach(function(f){var on=CFG[f[0]];h+='<div class="opt fopt"><div class="col">'+T(f[1],'c',1)+T(f[2],'g',1)+'</div>'+chip('ON',on,"sv('"+f[0]+"','1')")+chip('OFF',!on,"sv('"+f[0]+"','0')")+'</div>'});
+ return h}
+function pauseGame(){closeSet();try{Native.pauseGame()}catch(e){}}
+function devOn(){try{return !!(Native.devUnlocked&&Native.devUnlocked())}catch(e){return false}}
+function sv(k,v){if(k==='port'&&!(+v>0&&+v<65536)){lastSet='';drawSet();return}LS.set(k,v);if(k==='port'||k==='scale')v=+v;if(['dot','next','lives','nextbat','foeinfo','lvtips','mapitems','camview','showstart'].indexOf(k)>=0)v=v==='1';CFG[k]=v;
+ if(k==='mode'){linkMode=v==='auto'?null:v;probeIdx=0}if(k==='scale'){fit();lookIs(lookV)}drawSet()}
+/* SCREEN LOOK (0.14, Dual Playbook 05; menu/screen.js): the app tells the page of a change; over the panel only on one screen, as the game has
+   its own there */
+var lookV=0;
+window.lookIs=function(v){lookV=v|0;if(window.screenLook)try{screenLook(lookV,PANEL?document.getElementById('app'):document.body)}catch(e){}};
+/* ---- Koudelka Dual on one screen: the panel slides in and out (the arrow, or the app's Link panel hotkey) ---- */
+var railIsOpen=false;
+function drawRailBtn(){if(PANEL)put('railBtn','<svg viewBox="0 0 12 12"><path d="'+(railIsOpen?'M4 1L9 6L4 11Z':'M8 1L3 6L8 11Z')+'" fill="#e8c88a"/></svg>')}
+/* now (0.9): no slide, for the app's pause menu opening over it (Dual Playbook 05: "shuts it without the slide") */
+function railOpen(on,now){on=!!on;if(!PANEL||on===railIsOpen)return;KDEnd.rail(on);railIsOpen=on;var de=document.documentElement;
+ if(now){de.classList.add('noslide');setTimeout(function(){de.classList.remove('noslide')},300)}
+ de.classList.toggle('railopen',on);if(window.Native&&Native.railDrawer)try{Native.railDrawer(on)}catch(e){}
+ KDTour.rail();if(!on){closePop();if(document.getElementById('set').className)closeSet()}last={};poll();render()}
+function railToggle(){railOpen(!railIsOpen)}
+if(PANEL)setTimeout(fit,0);
+if(DUAL)document.getElementById('init').className='hide';
+setInterval(function(){if(started)poll();if(fontReady&&(!started||!initDone))render();if(document.getElementById('set').className&&!(document.activeElement&&document.activeElement.tagName==='INPUT'))drawSet()},DUAL?Math.min(CFG.poll,150):CFG.poll);
+setInterval(walkSave,5000);addEventListener('pagehide',walkSave);
+drawRailBtn();
+</script>
+<script src="story.js"></script>
+<script src="maplive.js"></script>
+<script src="ending.js"></script>
+<script src="tour.js"></script>
+<script>
+KDMapLive.start();KDTour.start();KDEnd.start();READY=true;
+try{if(DUAL&&Native.screenLook)lookIs(Native.screenLook())}catch(e){}
+fit();
+</script></body></html>

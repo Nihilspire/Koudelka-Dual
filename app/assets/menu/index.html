@@ -1,0 +1,1333 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Koudelka Dual</title>
+<style>
+/* Koudelka Dual's menu, forked from Xenogears Dual 0.51's; from 0.3 in the standard layout (Xenogears Dual 0.53's, Dual Playbook 05).
+   Nothing here ships from the game: the window frame is drawn in CSS (a gold bevel), the letters are menufont.js's own pixel font,
+   and the game's title picture and wordmark are made from the player's own disc on the device (the kit, kdart.js), with KOUDELKA in
+   the menu's letters until then. 1rem = one game pixel; fit() scales a 320-wide screen to the pane. */
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{height:100%;background:#000;overflow:hidden}
+body{font-size:1rem;color:#efefef;font-family:monospace}
+.screen{position:absolute;inset:0;display:none;flex-direction:column;padding:3rem;gap:2rem;
+  background:radial-gradient(ellipse at 50% 30%,#1a1a3a 0%,#0b0b1c 55%,#050509 100%)}
+.screen.on{display:flex}
+.win{border:10rem solid transparent;position:relative;z-index:0}
+/* the frame: a dark-edged gold band 4rem wide, 2rem in from the window's edge, over a dark blue panel (BezelView draws the same) */
+.win::before{content:'';position:absolute;inset:-8rem;z-index:-1;border:4rem solid;border-color:#ecd394 #a08458 #7a6238 #d9bf7c;
+  border-radius:3rem;box-shadow:0 0 0 1rem #2a1d08,inset 0 0 0 1rem #2a1d08;background:linear-gradient(#1a1838,#0c0a1c) padding-box}
+.win>.in{margin:-2rem;position:relative}
+.g{display:inline-block;width:8rem;height:8rem;background-size:128rem 120rem;image-rendering:pixelated;vertical-align:top}
+.t{display:inline-block;white-space:nowrap;height:8rem;line-height:0;vertical-align:top}
+.row{display:flex;align-items:center;min-height:13rem;gap:4rem}
+.row>.t{min-width:0;overflow:hidden}
+.sp{flex:1}
+.scroll{flex:1;min-height:0}
+.scroll>.in{height:calc(100% + 4rem);overflow-y:auto;display:flex;flex-direction:column;gap:1rem;padding-left:9rem}
+.hd{height:12rem;display:flex;align-items:center;flex:none}
+.sep{height:1rem;margin:3rem 0;background:#524a31;flex:none}
+/* tappable things; the focused one gets the game's red arrow */
+.nav{position:relative;cursor:pointer;outline:none}
+.nav:focus::before{content:'';position:absolute;left:-10rem;top:50%;margin-top:-4rem;width:0;height:0;
+  border-top:4rem solid transparent;border-bottom:4rem solid transparent;border-left:8rem solid #e8352a;filter:drop-shadow(1rem 1rem 0 #300)}
+.chip{border:1rem solid #8c7352;padding:2rem 4rem;background:#211810;display:inline-flex;align-items:center;flex:none}
+.chip.on{background:#635a39;border-color:#efefef}
+.chip.off{opacity:.35;pointer-events:none}
+.chip.warn{background:#4a1410;border-color:#e8352a}
+/* a one-of choice (every ON / OFF pair, Bezel, the option rows) as one control, like Material's segmented button: the choices sit in
+   one frame, the chosen one filled gold with dark letters and a tick, the others plain (tap one to pick it). The state shows by shape
+   and fill as well as colour (WCAG 1.4.1); until 0.48 the choices were loose chips, the chosen one only tinted. */
+.seg{display:inline-flex;flex:none;border:1rem solid #8c7352;background:#100808}
+.seg>.chip{border:0;background:none;padding:3rem 5rem}   /* 3rem: each choice keeps the old chip's 14rem height to tap */
+.seg>.chip+.chip{border-left:1rem solid #8c7352}
+.seg>.chip.on{background:#ffd866;padding-left:3rem}
+.tick{display:inline-block;flex:none;width:3rem;height:6rem;margin:-1rem 3rem 0 1rem;border:solid #2a1d08;border-width:0 2rem 2rem 0;transform:rotate(45deg)}
+/* the controller's focus on a choice is a red ring around it, in the arrow's red: an arrow beside a choice would point into its
+   neighbour, and one above it into the row above */
+.seg>.chip:focus::before{display:none}
+.seg>.chip:focus{outline:2rem solid #e8352a;outline-offset:-2rem}
+.box{width:10rem;height:10rem;border:1rem solid #8c7352;background:#100808;position:relative;flex:none;display:block}
+.box.on:after{content:'';position:absolute;inset:2rem;background:#ffd866}
+input[type=text]{background:#100808;color:#efefef;border:1rem solid #8c7352;font:8rem monospace;padding:2rem;min-width:0;flex:1;user-select:text;-webkit-user-select:text}
+/* save-state pictures (192-pixel JPEGs from the app) */
+.thumb{width:48rem;height:36rem;border:1rem solid #8c7352;background:#100808 center/cover no-repeat;flex:none}
+.thumb.none{border-color:#524a31}
+.thumb.big{width:80rem;height:60rem}
+.info{display:flex;flex-direction:column;gap:3rem;min-width:0}
+/* the pages with a title bar of their own (MODS, the file picker, SAVE STATES, ACHIEVEMENTS) */
+.top{display:flex;align-items:center;gap:6rem;flex:none}
+/* LOGO8 and the old kit's word.png say Sacnoth Presents. Frame the lettering
+   in the upper part of the 291 x 220 title painting, including on existing kits. */
+.crest{display:block;overflow:hidden;flex:none;width:156rem;height:62rem;position:relative;
+ -webkit-mask-image:linear-gradient(transparent,#000 16%,#000 84%,transparent)}
+.crest .logo{position:absolute;width:100%;height:auto;top:-6%;image-rendering:pixelated;filter:brightness(2.55) sepia(.25);-webkit-mask-image:linear-gradient(90deg,transparent,#000 6%,#000 91%,transparent)}
+.std.small .crest{width:103rem;height:41rem}
+.tlogo{height:16rem;display:flex;align-items:center;justify-content:center;flex:none}
+.tlogo .t{transform:scale(2)}
+/* the launcher's backdrop (0.3): the game's title picture, cut from the player's disc, dimmed and centred on its ink behind every
+   page; until it has been made, the plain night gradient */
+#kitbg{position:fixed;inset:0;z-index:0;display:grid;place-items:center;pointer-events:none;overflow:hidden}
+#kitbg .kb{height:min(86vh,calc(86vw * var(--kar,1)));width:calc(min(86vh,calc(86vw * var(--kar,1))) / var(--kar,1));display:flex;flex-direction:column;align-items:center;justify-content:space-between}
+#kitbg img{display:block;height:auto;image-rendering:pixelated;opacity:.4;mix-blend-mode:screen;-webkit-mask-image:linear-gradient(transparent 44%,black 56%,black 78%,transparent 89%)}
+/* with the picture in, the night gradient moves behind it (the picture's black ground screened away) and the pages go see-through */
+body.kit #kitbg{background:radial-gradient(ellipse at 50% 30%,#1a1a3a 0%,#0b0b1c 55%,#050509 100%)}
+body.kit .screen{background:transparent}
+.screen{z-index:1}
+/* 0.7 (Dual Playbook 05 "the pixel-scene backdrop"): scene.js draws Nemeton
+   Monastery over the sea at night in PlayStation pixels behind every page, and sceneLook() puts class kscene on <html>. The pages go
+   see-through and the dimmed title picture steps aside (SYSTEM > MENU BACKDROP: TITLE PICTURE brings it back); the buttons keep their
+   warm dark ground; the title, line and foot get a black edge so they read over the scene (as Xenogears Dual's do) */
+html.kscene .screen{background:transparent}
+html.kscene #kitbg{display:none}
+html.kscene .std .hdr,html.kscene .top{filter:drop-shadow(1rem 1rem 0 #000)}
+html.kscene .std .line,html.kscene .std .foot{filter:drop-shadow(1rem 0 0 #000) drop-shadow(-1rem 0 0 #000) drop-shadow(0 1rem 0 #000) drop-shadow(0 -1rem 0 #000)}
+.big .t{transform:scale(2);transform-origin:left center}
+.big{height:16rem;display:flex;align-items:center}
+/* the standard layout, which all the Duals share (0.3; Dual Playbook 05, from Portrait of Ruin Dual 0.35):
+   the logo with DUAL under it, one centred column of buttons all the same width (--bw), a line under them and a
+   foot line. Koudelka's own parts go on it: the menu's pixel font, the gold frame's colours and the red cursor. fitStd() makes the logo smaller, then puts the
+   buttons in two columns, then lets them scroll, until the page fits with every button 48 px apart. */
+.screen.std{padding:3rem 4rem 2rem;gap:2rem}
+.std .hdr{display:flex;flex-direction:column;align-items:center;gap:2rem;flex:none}
+.std.small .tlogo .t{transform:scale(1.5)}
+.std.small .tlogo{height:12rem}
+.std .hdr .big .t{transform:scale(1.5);transform-origin:center}
+.std .dual{height:12rem;display:flex;align-items:center}
+.std .dual .t{transform:scale(1.5)}
+.std .body{flex:1;min-height:0;overflow-y:auto;display:flex}
+.mcol{margin:auto;display:grid;grid-auto-flow:column;grid-template-rows:repeat(var(--rows,99),auto);column-gap:16rem;row-gap:max(4rem,6px);padding:0 2rem}
+.mb{display:flex;align-items:center;justify-content:center;width:var(--bw,120rem);min-height:max(15rem,42px);padding:0 4rem;
+  border:1rem solid #8c7352;background:rgba(20,14,10,.92)}
+.mb:focus{border-color:#ffd866;background:#3a3020}
+.mb.off{opacity:.4;pointer-events:none}
+.mb.warn{background:#4a1410;border-color:#e8352a}
+.std .line{flex:none;display:flex;flex-direction:column;align-items:center;gap:2rem;min-height:var(--lh,9rem)}   /* --lh: stdPage */
+.kitst{display:flex;flex-direction:column;align-items:center;gap:2rem}
+.kitst:empty{display:none}
+.std .foot{flex:none;display:flex;justify-content:center;height:9rem}
+/* CONTROLLER BUTTONS: the buttons and hotkeys in columns, each its name and key; the one waiting for a key in gold */
+.mcol.keys{row-gap:max(2rem,6px)}
+.kb{display:flex;align-items:center;gap:6rem;width:var(--bw);min-height:max(12rem,42px);padding:0 4rem;border:1rem solid #524a31;background:rgba(12,10,20,.92)}
+.kb:focus{border-color:#ffd866;background:#1c1830}
+.kb:focus::before{display:none}   /* the cells fill the width: the gold frame marks the focus, as on SAVE STATES' buttons */
+.kb.wait{border-color:#e8352a;background:#4a1410}
+.khd{display:flex;align-items:flex-end;min-height:max(12rem,42px);padding:0 1rem 2rem}
+.kcol{display:flex;flex-direction:column;gap:max(2rem,6px)}
+.kbar{flex:none;display:flex;justify-content:center;gap:8rem;margin-top:max(0px,6px - 2rem)}   /* 6 px at least under the last row above it */
+.kbar .mb{width:auto}
+.bot{display:flex;align-items:center;justify-content:space-between;flex:none;height:30rem}
+.side{display:flex;align-items:center;gap:4rem;padding:6rem 0;min-width:80rem}
+.side:last-child{justify-content:flex-end}
+.btn{display:flex;align-items:center;justify-content:center}
+.btn>.in{display:flex;align-items:center;justify-content:center;margin:-6rem -2rem}
+.boot{flex:none;width:120rem;height:30rem;cursor:pointer}
+.boot .t{transform:scale(1.5)}
+.files .nav{padding:2rem 0}
+.boot .nav:focus::before{left:-26rem}
+/* touch targets as large as the usual guidelines ask (0.48): Material's 48 dp, and CSS px are dp
+   in Android's WebView (Apple asks 44 pt; WCAG 2.5.8 at least 24). Every control is at least 48 px wide and can be tapped anywhere in
+   a band at least 48 px tall through its middle (an invisible ::after, so the controls keep the game's look); every row or bar that
+   holds controls is at least 48 px tall, so no two bands overlap; a file in the picker is its whole row. Before, controls were 18-28
+   px tall on the Duo's top screen and rows 17-24 px apart, so a tap just off one could land on the next. tests/scripts/menu_touch_test.py */
+.nav{min-width:48px}
+.chip{justify-content:center}
+.nav::after{content:'';position:absolute;left:0;right:0;top:50%;height:max(100%,48px);transform:translateY(-50%);z-index:1}   /* above plain text beside it */
+.chip::after{left:-1rem;right:-1rem}   /* over the frame too (::after starts inside the border; chips stand at least 2rem apart) */
+.seg>.chip::after{left:0;right:0}   /* choices touch: each band is its own choice's box (the divider drawn is a hairline, often under 1rem) */
+.top,.bot{min-height:48px}
+.row:has(.nav){min-height:48px}   /* a rule of its own: a WebView older than :has() (Chrome 105) drops the whole rule it's in */
+.files .row>.nav{flex:1}
+.fld{display:flex;align-items:center;align-self:stretch;flex:1;min-width:0;min-height:48px}   /* a text field takes taps in its row's whole height (a tap on a label focuses its field) */
+.fld>input{flex:1}
+/* SAVE STATES (0.48, Dual Playbook 12): four cards, 2 x 2 (one row on a pane over 3:1, one column on a narrow portrait one), each the
+   slot's picture in the game's own shape (4:3) beside SLOT n, the date and SAVE / LOAD. No scrolling. */
+.stwin{flex:1;min-height:0}
+.stwin>.in{height:calc(100% + 4rem);display:flex;flex-direction:column;gap:2rem;padding:1rem 2rem}
+.cards{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(0,1fr);gap:4rem}
+@media (min-aspect-ratio:3/1){ .cards{grid-template-columns:repeat(4,1fr)} }
+@media (max-aspect-ratio:3/4){ .cards{grid-template-columns:1fr} }
+.card{display:flex;align-items:center;gap:5rem;padding:3rem 4rem;border:1rem solid #524a31;background:#0c0a14;min-height:0;min-width:0;container-type:size}
+/* as tall as the card, unless that would leave the words and buttons too little room (95rem, or two 48 px buttons and the gaps, which
+   is more on a small screen of many pixels: the Thor's lower one, 0.14): then as wide as there is room for.
+   Either way in the picture's own shape (--ar, its width / height) */
+.pic{position:relative;flex:none;height:min(100cqh, calc((100cqw - max(95rem, 96px + 10rem)) / var(--ar)));aspect-ratio:var(--ar);
+  border:1rem solid #8c7352;background:#100808;display:grid;place-items:center}
+.pic>img{display:block;width:100%;height:100%;object-fit:contain}
+.pic.empty{border-color:#524a31}
+/* a used slot whose picture couldn't be made: the logo, dimmed, never a blank box */
+.pic.nopic::before{content:'';position:absolute;inset:3rem;background:repeating-linear-gradient(45deg,#2a2450 0 2rem,transparent 2rem 6rem);opacity:.5}
+.card .col{display:flex;flex-direction:column;gap:3rem;min-width:0}
+.card .btns{display:flex;gap:3rem;margin-top:2rem}
+.card .chip:focus::before{display:none}   /* SAVE and LOAD sit close: the controller's focus is a red ring, as on the ON / OFF pairs */
+.card .chip:focus{outline:2rem solid #e8352a;outline-offset:-1rem}
+.stmsg{height:9rem;flex:none;display:flex;align-items:center}
+/* ACHIEVEMENTS (0.49, Dual Playbook 13; Parasite Eve Dual 0.30's page in this menu's look): the loaded set's whole list,
+   grouped as rc_client groups it, one row an achievement (its badge, title and points, description, status, a bar for a
+   counted one). RA's badges are drawn smooth (not pixel art), dark and grey while locked, a gold edge once won, a plain
+   square until fetched; the game's icon by the heading. The focused row gets a gold frame (an arrow would sit outside the list). */
+.scroll.al>.in{padding-left:3rem;padding-right:4rem;gap:2rem}
+.ahd{height:13rem;display:flex;align-items:flex-end;flex:none;gap:4rem;border-bottom:1rem solid #524a31;padding-bottom:2rem;margin-top:3rem}
+.ahd:first-child{margin-top:0}
+.arow{display:flex;gap:4rem;align-items:flex-start;padding:3rem;flex:none;border:1rem solid #524a31;background:#0c0a14}
+.arow:focus{border-color:#ffd866;background:#1c1830}
+.arow:focus::before{display:none}
+.arow .ab{flex:none;width:24rem;height:24rem;border:1rem solid #524a31;background:#100808;display:block;object-fit:cover;image-rendering:auto}
+.arow:not(.won) img.ab{filter:grayscale(1) brightness(.6)}
+.arow.won .ab{border-color:#ffd866}
+.arow.unsup{opacity:.55}
+.arow .at{flex:1;min-width:0;display:flex;flex-direction:column;gap:1rem}
+.arow .ln{display:flex;align-items:center;height:9rem;gap:4rem}
+.arow .bar{height:2rem;margin-top:2rem;background:#2a2450}
+.arow .bar i{display:block;height:100%;background:#7fd8ff}
+.aicon{width:18rem;height:18rem;border:1rem solid #ffd866;flex:none;object-fit:cover;image-rendering:auto}
+.asum{flex:none;display:flex;flex-direction:column;padding-left:2rem}
+.big.sm .t{transform:scale(1.5)}   /* RETROACHIEVEMENTS: 17 letters at twice the size would run off a 320-pixel screen */
+/* 0.14: where a page is, under the logo in DUAL's place (Dual Playbook 05, Portrait of Ruin Dual 0.58): SETTINGS > PICTURE */
+.std .place{height:12rem;display:flex;align-items:center}
+/* LICENCES: the licences' own words, to read (up and down scroll them) */
+.lic{white-space:pre-wrap;font:7rem/10rem monospace;color:#e2dccb;padding:2rem 4rem;overflow-wrap:anywhere}
+/* APP TOUR (0.14, Dual Playbook 14): the part a step is about in a gold frame, the rest dimmed (the frame's shadow), and a card that never
+   covers it. #tour takes every tap while it's up; only the card's two buttons answer. */
+#tour{position:fixed;inset:0;z-index:50;display:none}
+#tour.on{display:block}
+#tour .tdim{position:absolute;inset:0;background:rgba(0,0,0,.62)}
+#tour .tfr{position:absolute;border:2px solid #ffd23c;box-shadow:0 0 0 9999px rgba(0,0,0,.62);pointer-events:none}
+#tour .tcard{position:absolute;display:flex;flex-direction:column;gap:4rem;padding:5rem 8rem 6rem;border:2rem solid #a08458;outline:1rem solid #2a1d08;background:#151228}
+#tour .thd{display:flex;align-items:center;min-height:9rem;gap:4rem}
+#tour .twd{display:flex;flex-wrap:wrap;gap:2rem 8rem;align-items:flex-start}
+#tour .tbtns{display:flex;justify-content:space-between;gap:6rem;margin-top:2rem}
+#tour .tbn{display:flex;align-items:center;justify-content:center;min-width:max(44rem,48px);min-height:max(15rem,48px);padding:0 6rem;border:1rem solid #8c7352;background:#211810;cursor:pointer}
+#tour .tbn.go{background:#4a3a18;border-color:#ffd866}
+/* SIGNED CARDS (0.14): one signed end card at a time, drawn by link/endcard.js as Link's page draws it */
+.scwrap{display:flex;align-items:center;justify-content:center;gap:6rem;width:var(--bw)}
+.scwrap .kdcard{flex:1;min-width:0}
+.scwrap .mb{width:auto;min-width:max(20rem,48px);flex:none}
+</style>
+<script src="menufont.js"></script>
+<script src="../link/zstd.js"></script>
+<script src="../link/chd.js"></script>
+<script src="rahash.js"></script>
+<script src="kdmusic.js"></script>
+<script src="../link/kdmonster.js"></script>
+<script src="../link/kdstr.js"></script>
+<script src="../link/kdart.js"></script>
+<script src="../link/kdmap.js"></script>
+<script src="../link/endcard.js"></script>
+<script src="screen.js"></script>
+</head>
+<body>
+<div id="kitbg"></div>
+<section class="screen on" id="s-launch"></section>
+<section class="screen" id="s-settings"></section>
+<section class="screen" id="s-discs"></section>
+<section class="screen" id="s-picture"></section>
+<section class="screen" id="s-game"></section>
+<section class="screen" id="s-link"></section>
+<section class="screen" id="s-controls"></section>
+<section class="screen" id="s-buttons"></section>
+<section class="screen" id="s-card"></section>
+<section class="screen" id="s-system"></section>
+<section class="screen" id="s-mods"></section>
+<section class="screen" id="s-files"></section>
+<section class="screen" id="s-pause"></section>
+<section class="screen" id="s-states"></section>
+<section class="screen" id="s-ra"></section>
+<section class="screen" id="s-ach"></section>
+<section class="screen" id="s-dev"></section>
+<section class="screen" id="s-lic"></section>
+<section class="screen" id="s-cards"></section>
+<div id="tour" role="dialog" aria-label="App tour"></div>
+
+<script>
+/* 1rem = one game pixel, snapped to whole device pixels like Link does */
+function fit(){var u=Math.min(innerWidth/320,innerHeight/240),d=window.devicePixelRatio||1,n=Math.floor(u*d+0.001);if(n>=2)u=n/d;document.documentElement.style.fontSize=u+'px'}
+addEventListener('resize',function(){fit();render()});fit();
+
+/* ---------------- page state ----------------
+   S is everything the app reports (App.state(), re-read by refresh()). The rest is this page's own: the button that is asking (SURE?),
+   a save state's armed SAVE or LOAD, the screen stack and the row each page was opened from, the file picker. */
+let armed = '', armAt = 0, armT = 0, insPick = -1;
+let stArm = null, stTimer = 0, stMsg = '', stCol = 'c';
+let S = {opts:{}}, stack = ['s-launch'], pickSlot = 0, pickMode = 'disc', cwd = '', parentDir = '', fileItems = [];
+const cameFrom = {};
+let impAsk = 0, devMsg = '', licText = null, cardAt = 0;
+
+/* ---------------- helpers: building the screens ----------------
+   T(text, colour) draws text in the menu's pixel font (menufont.js). Every tappable thing is a .nav with a stable
+   data-key, so focus survives a redraw and the controller can reach it. */
+const $ = id => document.getElementById(id);
+function win(inner, cls, attr){ return '<div class="win '+(cls||'')+'" '+(attr||'')+'><div class="in">'+inner+'</div></div>'; }
+let navSeq = 0;
+/* lab: the button's words for TalkBack, the letters being pictures (Dual Playbook 05) */
+function nav(inner, js, cls, key, lab){ return '<span class="nav '+(cls||'')+'" tabindex="0" role="button"'+(lab ? ' aria-label="'+ha(lab)+'"' : '')+' data-nav data-key="'+(key||('k'+(navSeq++)))+'" onclick="'+js+'">'+inner+'</span>'; }
+function chip(label, on, js, dis, key, cls, lab){ return nav(T(label, on ? 'y' : 'w'), js, 'chip'+(on?' on':'')+(dis?' off':'')+(cls?' '+cls:''), key, lab || (label === '<' ? 'BACK' : label)); }
+function cut(s, n){ s = String(s); return s.length > n ? s.slice(0, n-2) + '..' : s; }
+function hd(s, col){ return '<div class="hd">'+T(s, col||'c')+'</div>'; }
+function jsq(s){ return String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;'); }
+/* a one-of choice as one control (see .seg): items are [label, chosen, js, key]; the chosen one does nothing when tapped */
+function choice(items){ return '<span class="seg">'+items.map(([label, on, js, key]) => nav((on ? '<i class="tick"></i>' : '')+T(label, on ? 'k' : 'w'), on ? '' : js, 'chip'+(on ? ' on' : ''), key, label)).join('')+'</span>'; }
+/* a settings row: name, then ON / OFF as one control. The name stays white either way (until 0.48 it went grey when off, which read
+   as "can't be used") */
+function sw(label, key, val, js){ const on = val !== undefined ? val : !!S.opts[key];
+  js = js || ("flip('"+key+"')");
+  return '<div class="row">'+T(cut(label,24))+'<span class="sp"></span>'+choice([['ON', on, js, 'on-'+key], ['OFF', !on, js, 'off-'+key]])+'</div>'; }
+function wrapLines(t, n){ var out=[], l=''; String(t).split(' ').forEach(function(w){ if(l && (l+' '+w).length>n){ out.push(l); l=w } else l = l ? l+' '+w : w }); if(l) out.push(l); return out; }
+function note(s, col){ return wrapLines(s, 34).map(l => '<div class="row" style="min-height:9rem">'+T(l,col||'g')+'</div>').join(''); }
+/* "TODAY 14:05", "YESTERDAY 9:12", "OCT 21 14:05" */
+const MON = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+function when(t){ if (!t) return 'EMPTY';
+  const d = new Date(t), now = new Date(), hm = d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');
+  const day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const ago = Math.round((day(now) - day(d)) / 864e5);
+  return ago === 0 ? 'TODAY '+hm : ago === 1 ? 'YESTERDAY '+hm : MON[d.getMonth()]+' '+d.getDate()+' '+hm; }
+function thumb(img, cls){ return '<span class="thumb'+(img?'':' none')+(cls?' '+cls:'')+'"'+(img?' style="background-image:url(\''+img+'\')"':'')+'></span>'; }
+
+/* ---------------- screens: which one is showing, and the calls the app makes ----------------
+   The app calls back(), openPause(), openLauncher(), refresh() and layoutChanged() (MainActivity.menuJs). */
+function load(){ try { S = JSON.parse(App.state()); } catch(e){ S = {opts:{}}; } S.opts = S.opts || {}; }
+function cur(){ return document.querySelector('.screen.on').id; }
+function show(id){ document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); if (tour.on && id !== 's-launch') tourEnd(false); fitStd(); sceneFit(); if (id === 's-cards') cardInk(); setTimeout(focusFirst, 0); }
+/* the backdrop (0.7): scene.js's night scene unless SYSTEM > MENU BACKDROP is TITLE PICTURE (the app's "scene" setting off). The scene
+   is laid out round the launcher's column, title and foot line, so it measures them whenever the launcher is drawn or shown */
+function sceneOn(){ return S.opts.scene !== false; }
+function sceneLook(){ document.documentElement.classList.toggle('kscene', sceneOn() && !!window.KScene); if (window.KScene) KScene.enable(sceneOn()); }
+function sceneFit(){ if (window.KScene && sceneOn() && cur() === 's-launch') KScene.relayout(); }
+function sceneNext(){ const v = !sceneOn(); App.setBool('scene', v); S.opts.scene = v; sceneLook(); setTimeout(refresh, 50); }
+/* SCREEN LOOK (0.14, Dual Playbook 05): an old screen's look over this page too, as the game and Link have it (screen.js) */
+function lookNow(){ if (window.screenLook) screenLook(S.opts.screen || 0, document.body); }
+/* a page remembers the row it was opened from, and BACK comes back onto that row (0.14) */
+function go(id){ const a = document.activeElement; cameFrom[id] = a && a.getAttribute && a.closest('.screen.on') ? a.getAttribute('data-key') : null; stack.push(id); render(); show(id); }
+window.back = function(){
+  if (tour.on) { tourBack(); return; }                                               /* the tour first: a step back, or out on its first */
+  if (impAsk) { importNo(); return; }                                                /* REPLACE SAVE AND STATES?: BACK is NO */
+  if (cur() === 's-states' && stArm) { stDisarm(); stMsg = ''; render(); return; }   /* BACK first clears an armed SAVE or LOAD */
+  const lst = cur() === 's-cards' && document.querySelector('#s-cards .kdcard.list .kdback'); if (lst) { KDCard.flip(lst); return; }   /* a signed card's PART BY PART: back to the card */
+  if (armed) { disarm(); render(); return; }                                          /* and a button that is asking (SURE?) */
+  if (cur() === 's-buttons' && S.bindWait >= 0) { App.bindCancel(); setTimeout(refresh, 40); return; }   /* and a button waiting for its key */
+  stDisarm(); devMsg = '';
+  const from = cameFrom[cur()];
+  if (stack.length > 1) { stack.pop(); refresh(); show(stack[stack.length-1]); if (from) refocus(from); return; }
+  if (cur() === 's-pause' || (cur() === 's-launch' && S.running)) App.resume();
+};
+function refocus(key){ setTimeout(function(){ const e = document.querySelector('.screen.on [data-key="'+key+'"]:not(.off)'); if (e) { e.focus({preventScroll:true}); e.scrollIntoView({block:'nearest'}); } }, 0); }
+window.openPause = function(){ stack = ['s-pause']; disarm(); impAsk = 0; stDisarm(); refresh(); show('s-pause'); };
+window.openLauncher = function(){ stack = ['s-launch']; disarm(); refresh(); show('s-launch'); };
+window.layoutChanged = function(){ fit(); };
+/* raHashCheck: a disc not read for RetroAchievements yet; the ACHIEVEMENTS list is read again while it's showing (an unlock,
+   its pictures arriving) */
+window.refresh = function(){ load(); kitCheck(); musicCheck(); raHashCheck(); if (cur() === 's-ach') loadAch(); kitLook(); sceneLook(); lookNow(); render(); music(); };
+/* redraws every screen, keeping the focused item and each list's scroll position */
+function render(){
+  const fk = document.activeElement && document.activeElement.getAttribute ? document.activeElement.getAttribute('data-key') : null;
+  const sc = [...document.querySelectorAll('.scroll>.in')].map(e => e.scrollTop);
+  const bs = [...document.querySelectorAll('.std .body')].map(e => e.scrollTop);
+  navSeq = 0;
+  renderLaunch(); renderPause(); renderStates(); renderSettings(); renderDiscs(); renderPicture(); renderGame(); renderLink(); renderControls();
+  renderButtons(); renderCard(); renderSystem(); renderMods(); renderFiles(); renderRa(); renderAch(); renderDev(); renderLic(); renderCards();
+  fitStd();
+  document.querySelectorAll('.scroll>.in').forEach((e,i) => { if (sc[i]) e.scrollTop = sc[i]; });
+  document.querySelectorAll('.std .body').forEach((e,i) => { if (bs[i]) e.scrollTop = bs[i]; });
+  if (fk && !tour.on) { const e = document.querySelector('.screen.on [data-key="'+fk+'"]'); if (e) e.focus({preventScroll:true}); }
+  sceneFit();
+  tourCheck();   /* the launcher's tour: starts by itself once, and is drawn again over the new rows */
+}
+/* the caret in a text box (MODS): the app leaves a keyboard's keys to it (0.14). A box taken away with its page doesn't always say so,
+   so this looks at what has the focus */
+let typingNow = false;
+function typingCheck(){ const a = document.activeElement, on = !!(a && a.tagName === 'INPUT'); if (on !== typingNow) { typingNow = on; try { if (App.typing) App.typing(on); } catch(e){} } }
+document.addEventListener('focusin', typingCheck); document.addEventListener('focusout', () => setTimeout(typingCheck, 0));
+
+/* ---------------- the standard layout (0.3) ----------------
+   Every menu page as Portrait of Ruin Dual 0.35 lays it out, which all the Duals share (Dual Playbook 05):
+   the game's logo with DUAL under it, one centred column of buttons the same width, a line under them (what's
+   chosen, or what the next press will do) and a foot line (version, core, screens). A setting is one button reading NAME: VALUE, and a
+   press moves it to the next value; a group of settings is a page of its own. While a button with a note is focused, the line shows
+   its note; an armed button (SURE?) says what the next press does there instead. */
+const lineDef = {}, lineMsg = {}, lineKeep = {};
+function ha(s){ return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
+function onoff(v){ return v ? 'ON' : 'OFF'; }
+function chars(i){ return (i.label + (i.val !== undefined ? ': ' + i.val : '')).length; }
+/* one button: {label, val (shown as LABEL: VAL), js (what a press does), key, off (greyed out), warn (armed, red), note} */
+function mbHtml(i){
+  const txt = i.val !== undefined ? T(i.label + ': ', i.warn ? 'w' : 'w') + T(i.val, 'c') : T(i.label, 'w');
+  /* aria-label: the game font's letters are pictures, so this is the button's text for TalkBack (and the tests) */
+  return '<span class="nav mb'+(i.off?' off':'')+(i.warn?' warn':'')+'" tabindex="0" role="button" data-nav data-key="'+(i.key||('b-'+i.label))+'"'
+    + ' aria-label="'+ha(i.label + (i.val !== undefined ? ': ' + i.val : ''))+'"' + (i.first ? ' data-first' : '')
+    + (i.note ? ' data-note="'+ha(i.note)+'"' : '') + (i.nc ? ' data-nc="'+i.nc+'"' : '') + ' onclick="'+(i.off ? '' : i.js)+'">'+txt+'</span>';
+}
+/* the lines under the column: [[text, colour], ...], each wrapped to the screen's width (at most 3 lines a text) */
+function perLine(){ return Math.max(24, Math.floor((remW() - 16) / 8)); }
+/* how many lines that takes */
+function lineN(a){ return !a ? 0 : (Array.isArray(a) ? a : [[a]]).reduce((k, x) => k + wrapC(x[0], perLine(), 3).length, 0); }
+function lines(a){ if (!a) return ''; if (!Array.isArray(a)) a = [[a, 'c']];
+  const n = perLine();
+  return a.map(([t, c]) => wrapC(t, n, 3).map(l => '<div>'+T(l, c || 'c')+'</div>').join('')).join(''); }
+/* as much of it as fits on one line: a 4:3 screen is 320 of the page's pixels wide, 38 letters (0.14; to 0.13 it ran off both sides there) */
+function foot(){ const v = 'v' + (S.version || ''), core = v + ' - PCSX ReARMed core (GPL-2.0)', n = Math.floor((remW() - 8) / 8), all = core + ' - ' + (S.spanned || S.secondScreen ? 'TWO SCREENS' : 'ONE SCREEN');
+  return all.length <= n ? all : core.length <= n ? core : v; }
+/* a page: items (buttons) or o.raw (CONTROLLER BUTTONS' grid), o.line (the line under them), o.msg (instead of it: what an armed
+   button's next press does) or o.ask ({which: the question}, for asks()), o.keep (lines that stay above a row's note), o.at (where the page is, under the logo: SETTINGS > PICTURE), o.title (a title in place of the logo),
+   o.cols (a fixed number of columns), o.bar (buttons under the grid) */
+function stdPage(id, items, o){ o = o || {};
+  const w = o.bw || Math.max(120, Math.max(0, ...items.map(chars)) * 8 + 10);
+  const head = o.title ? '<div class="hdr"><div class="big">'+T(o.title, 'y')+'</div></div>'
+    : '<div class="hdr">' + (kitUrl('title') ? '<span class="crest"><img class="logo" src="'+kitUrl('title')+'" alt="KOUDELKA"></span>'
+      : '<div class="tlogo">'+T('KOUDELKA', 'y')+'</div>') + (o.at ? '<div class="place">'+T(o.at, 'y')+'</div>' : '<div class="dual">'+T('D U A L', 'y')+'</div>') + '</div>';
+  const q = o.ask && o.ask[armed] ? [[o.ask[armed], 'y']] : o.msg;
+  lineDef[id] = lines(o.line) + (o.extra || ''); lineMsg[id] = q ? lines(q) : ''; lineKeep[id] = o.keep ? lines(o.keep) : '';
+  const el = $(id); el.classList.add('std');
+
+  /* room for the page's longest line, note or question, so no button moves when the cursor does or when one asks SURE? (0.14) */
+  const most = Math.max(1, lineN(o.line) + (o.more || 0), lineN(o.msg), ...Object.values(o.ask || {}).map(lineN), ...items.concat(o.bar || [], o.notes || []).map(i => i.note ? lineN(o.keep) + lineN(i.note) : 0));
+  el.style.setProperty('--lh', most * 10 - 2 + 'rem');
+  el.innerHTML = head + '<div class="body"><div class="mcol'+(o.raw ? ' keys' : '')+'"'+(o.cols ? ' data-cols="'+o.cols+'"' : '')+' style="--bw:'+w+'rem">'
+    + (o.raw || items.map(mbHtml).join('')) + '</div></div>' + (o.bar ? '<div class="kbar">'+o.bar.map(mbHtml).join('')+'</div>' : '')
+    + '<div class="line">'+(lineMsg[id] || lineDef[id])+'</div><div class="foot">'+T(foot(), 'g')+'</div>';
+}
+/* the showing page made to fit: the logo full size, then smaller; one column, then two (when two fit across); the first that needs
+   no scrolling, else the last that fits across, scrolling */
+function fitStd(){
+  const s = document.querySelector('.screen.on.std'); if (!s) return;
+  const col = s.querySelector('.mcol'), body = s.querySelector('.body'); if (!col) return;
+  const n = col.children.length, fixed = +col.dataset.cols || 0;
+  const tries = fixed ? [[false, fixed], [true, fixed]] : [[false, 1], [true, 1], [false, 2], [true, 2]];
+  let last = null;
+  for (const [small, c] of tries) {
+    s.classList.toggle('small', small); col.style.setProperty('--rows', Math.ceil(n / c));
+    if (col.scrollWidth > body.clientWidth + 1) continue;   /* two columns too wide for this screen */
+    last = [small, c];
+    if (body.scrollHeight <= body.clientHeight + 1) return;
+  }
+  if (!last) last = [true, 1];
+  s.classList.toggle('small', last[0]); col.style.setProperty('--rows', Math.ceil(n / last[1]));
+}
+/* the line under the column follows the focus: an armed button's question, else the focused button's note, else the page's line */
+document.addEventListener('focusin', function(e){
+  const s = e.target.closest && e.target.closest('.screen.std'); if (!s) return;
+  const l = s.querySelector('.line'); if (!l) return;
+  const n = e.target.getAttribute && e.target.getAttribute('data-note');
+  l.innerHTML = lineMsg[s.id] || (n ? lineKeep[s.id] + lines([[n, e.target.getAttribute('data-nc') || 'c']]) : lineDef[s.id]);
+  kitShow();   /* the launcher's line holds the disc pictures' count: as it is now, not as it was when the page was drawn */
+});
+/* asking first, the one way this menu does it (0.14, Dual Playbook 05, Portrait of Ruin Dual 0.58): the button turns red and reads SURE?,
+   the line says what the next press does, and a second press within 5 s does it. A double tap isn't an answer (350 ms, nor is a held
+   button: the app sends its first press only). BACK, any other button or 5 s takes the question away. To 0.13 RESET and FORMAT, 3 s. */
+const SURE_MS = 5000, TAP_MS = 350;
+const SURE = { start: () => App.start(), reset: () => App.reset(), fmt: () => { App.formatCard(); setTimeout(refresh, 300); }, card: () => cardDelete(), music: () => musicMake(true) };
+function disarm(){ clearTimeout(armT); armed = ''; }
+function sure(k){
+  if (armed === k) { if (performance.now() - armAt < TAP_MS) return; disarm(); render(); SURE[k](); return; }
+  disarm(); armed = k; armAt = performance.now(); armT = setTimeout(() => { disarm(); render(); }, SURE_MS); render(); }
+document.addEventListener('click', function(e){ const b = e.target.closest && e.target.closest('[data-nav]');
+  if (armed && b && !/sure\('/.test(b.getAttribute('onclick') || '')) { disarm(); setTimeout(render, 0); } }, true);
+/* one button that asks first */
+function asks(k, label, key, more){ return Object.assign({label: armed === k ? 'SURE?' : label, js:"sure('"+k+"')", key: key, warn: armed === k}, more || {}); }
+
+/* ---------------- launcher (0.3: the standard layout; 0.14: Portrait of Ruin Dual 0.58's six rows) ----------------
+   CONTINUE (when there's a place to pick up), START GAME (dimmed until the disc it boots is chosen; asks first when there's a place to
+   continue), SAVE STATES, PICK DISCS or CHANGE DISCS, SETTINGS, EXIT, and ALLOW FILE ACCESS or DISC PICTURES: TRY AGAIN only while they're
+   needed. ACHIEVEMENTS is in the pause menu and under SETTINGS > RETROACHIEVEMENTS. */
+function renderLaunch(){
+  const d = S.discs || [{},{},{},{}], boot = S.bootDisc || 0, r = S.running ? null : S.resume, it = [], im = !!S.importing;
+  [0,1,2,3].forEach(i => { d[i] = d[i] || {}; });
+  const any = d.some(x => x.name);
+  if (!S.storage) it.push({label:'ALLOW FILE ACCESS', js:'App.requestStorage()', key:'allow', note:'The app needs it to read your discs.'});
+  if (S.running) it.push({label:'RESUME', js:'App.resume()', key:'resume'});
+  else {
+    if (r) it.push({label:'CONTINUE', js:'App.continueGame()', key:'cont', off: im || !(d[r.disc]||{}).ok});
+    if (r && (d[boot]||{}).ok && !im) it.push(asks('start', 'START GAME', 'start'));
+    else it.push({label:'START GAME', js:'App.start()', key:'start', off: im || !(d[boot]||{}).ok});
+  }
+  /* with no game on, the page can only load: dimmed while no slot is saved (as LOAD STATE was until 0.2) */
+  it.push({label:'SAVE STATES', js:'openStates()', key:'states', off: im || !S.running && !stUsed()});
+  /* before any disc is chosen, PICK DISCS is the one focused (as Portrait of Ruin's PICK ROM) */
+  if (!S.running) it.push({label: any ? 'CHANGE DISCS' : 'PICK DISCS', js:"go('s-discs')", key:'discs', first: !any});
+  if (kitDue() && kit.err) it.push({label:'DISC PICTURES: TRY AGAIN', js:'kitRetry()', key:'kitretry', note: kit.err + ' The game still plays.'});
+  it.push({label:'SETTINGS', js:"go('s-settings')", key:'settings'});
+  it.push({label:'EXIT', js:'App.exitApp()', key:'exit'});
+  const ln = [];
+  if (im) ln.push(['PUTTING THE IMPORTED SAVE IN PLACE...', 'y']);
+  else if (r) ln.push((d[r.disc]||{}).ok ? ['LEFT OFF ON DISC '+(r.disc+1)+', '+when(r.t), 'c'] : ['CHOOSE DISC '+(r.disc+1)+' AGAIN TO CONTINUE', 'r']);
+  else if (!any) ln.push(['PICK YOUR OWN KOUDELKA DISC IMAGES', 'c']);
+  else ln.push(discsReady(d));
+  /* where the last run's crash report went (0.14, Dual Playbook 15), until a game starts */
+  if (S.crash) ln.push([S.crash, 'r']);
+  /* the disc pictures' count shows here while they're being made (kitShow) */
+  stdPage('s-launch', it, {line: ln, extra: '<div class="kitst">'+kitStatus()+'</div>', more: kitDue() ? lineN([[KIT_READS]]) : 0,
+    ask: r ? {start: 'PRESS AGAIN TO START THE DISC FROM THE BEGINNING. WHERE YOU LEFT OFF IS KEPT UNTIL YOU HAVE PLAYED TWO MINUTES.'} : null});
+}
+/* "ALL FOUR DISCS READY", "DISCS 1, 2 AND 3 READY", "DISC 1 READY" */
+function discsReady(d){
+  const ok = [0,1,2,3].filter(i => (d[i]||{}).ok).map(i => String(i+1));
+  if (!ok.length) return ['CHOOSE THE DISCS AGAIN', 'r'];
+  if (ok.length === 4) return ['ALL FOUR DISCS READY', 'c'];
+  return [(ok.length > 1 ? 'DISCS ' + ok.slice(0, -1).join(', ') + ' AND ' + ok[ok.length-1] : 'DISC ' + ok[0]) + ' READY', 'c'];
+}
+
+/* PICK DISCS / CHANGE DISCS: a disc image for each of the four discs, and which one START GAME boots (each of Koudelka's discs boots;
+   a new game wants Disc 1, a save on a later disc starts quickest from that disc). What came of the last pick is the first line (checkDisc) */
+function renderDiscs(){
+  const d = S.discs || [{},{},{},{}], boot = S.bootDisc || 0, it = [];
+  [0,1,2,3].forEach(i => { d[i] = d[i] || {}; it.push({label: (d[i].name ? 'CHANGE' : 'PICK') + ' DISC ' + (i+1), js:'pickDisc('+i+')', key:'pick'+i, off: pk.busy}); });
+  const ok = [0,1,2,3].filter(i => d[i].ok);
+  if (ok.length > 1) { const nx = ok[(ok.indexOf(boot) + 1) % ok.length];
+    it.push({label:'START GAME BOOTS', val:'DISC '+(boot+1), js:'App.setBootDisc('+(ok.indexOf(boot) < 0 ? ok[0] : nx)+');refresh()', key:'boot'}); }
+  it.push({label:'BACK', js:'back()', key:'dback'});
+  stdPage('s-discs', it, {at:'DISCS', line: (pk.msg ? [[pk.msg, pk.col]] : []).concat([0,1,2,3].map(i => ['DISC '+(i+1)+': '+cut(d[i].name || 'NOT CHOSEN', 30), d[i].ok ? 'c' : d[i].name ? 'r' : 'g']))});
+}
+
+/* what MODS has on, for its button's note */
+function modsSum(){
+  const on = (S.mods || []).filter(m => m.on).length;
+  return on ? on + ' GameShark code' + (on > 1 ? 's' : '') + ' on.' : 'No GameShark codes on.';
+}
+
+/* ---------------- mods ---------------- */
+function renderMods(){
+  const extra = S.mods || [], n0 = $('mod-name'), c0 = $('mod-code'), keep = [n0 ? n0.value : '', c0 ? c0.value : ''];   /* a refresh doesn't take what's typed */
+  const box = (id, ph, v) => '<input type="text" id="'+id+'" data-key="'+id+'" placeholder="'+ph+'" value="'+ha(v)+'">';
+  let m = hd('GAMESHARK CODES');
+  m += extra.length ? extra.map(x =>
+      '<div class="row">'+T(cut(x.name,16))+'<span class="sp"></span>'
+      + (x.removable ? chip('DEL', false, "App.removeMod('"+jsq(x.name)+"');setTimeout(refresh,40)", false, 'del-'+x.id, '', 'DELETE '+x.name) : '')
+      + choice([['ON', x.on, modJs(x.id,true), 'on-'+x.id], ['OFF', !x.on, modJs(x.id,false), 'off-'+x.id]]) + '</div>').join('')
+    : note('None yet. Add one below, or put them in mods.txt in the Koudelka folder.');
+  m += '<div class="row" style="gap:3rem"><label class="fld" style="flex:.7">'+box('mod-name', 'Name', keep[0])+'</label><label class="fld">'+box('mod-code', '80012345 0001', keep[1])+'</label>'+chip('ADD', false, 'addMod()', false, 'addmod')+'</div>';
+  if (extra.some(x => x.on)) m += note('With a code on, the end card says CODES OR MODS USED.');
+  $('s-mods').innerHTML = '<div class="top">'+chip('<', false, 'back()', false, 'mback')+'<div class="big">'+T('MODS','y')+'</div></div>' + win(m, 'scroll');
+}
+function modJs(id, on){ return "App.setMod('"+jsq(id)+"',"+on+");setTimeout(refresh,40)"; }
+function addMod(){
+  const n = $('mod-name').value.trim(), c = $('mod-code').value.trim();
+  if (!n || !c) { App.toast('Give the mod a name and a code'); return; }
+  if (App.addMod(n, c)) { $('mod-name').value = ''; $('mod-code').value = ''; refresh(); }
+}
+
+/* ---------------- settings (0.14: Portrait of Ruin Dual 0.58's tree, Dual Playbook 05) ----------------
+   Eight rows, each a page of its own; on a page a setting is one button, NAME: VALUE, and a press moves it to the next value. To 0.13 the
+   screens' rows, MODS and two more pages were on SETTINGS itself. */
+function renderSettings(){
+  const pg = (label, id, key, nt, val) => ({label: label, val: val, js: id === 's-ra' ? 'openRa()' : "go('"+id+"')", key: key, note: nt});
+  stdPage('s-settings', [
+    pg('PICTURE', 's-picture', 'picture', 'Which screen Link is on, SCREEN LOOK, high-res 3D, borders, FPS.'),
+    pg('GAMEPLAY', 's-game', 'game', 'Sound, your place, rewind, mods' + (stack[0] === 's-launch' && !S.running ? ', the app tour.' : '.')),
+    pg('LINK PANEL', 's-link', 'link', 'Koudelka Link on or off' + (S.cards ? ', and the end cards you signed.' : '.')),
+    pg('CONTROLS', 's-controls', 'controls', 'The pad the game sees, and the touch controls.'),
+    pg('CONTROLLER BUTTONS', 's-buttons', 'buttons', 'Every button, the hotkeys and the combos.'),
+    pg('MEMORY CARD', 's-card', 'card', 'Import, export or format the memory card.'),
+    pg('RETROACHIEVEMENTS', 's-ra', 'ra', 'Achievements from RetroAchievements.org, softcore.', onoff((S.ra || {}).on)),
+    pg('SYSTEM', 's-system', 'system', 'BIOS, disc pictures, the menu\'s backdrop, licences.'),
+    {label:'BACK', js:'back()', key:'sback'}], {at:'SETTINGS'});
+}
+/* SCREEN LAYOUT (0.14, Dual Playbook 05): AUTO gives Link a screen of its own when there is one, else the panel over the game; SINGLE SCREEN
+   and SECOND SCREEN fix it. The note says what was found. */
+const LAYOUTS = {'-1':'AUTO', '0':'SECOND SCREEN', '1':'SINGLE SCREEN'}, LOOKS = ['OFF', 'LCD GRID', 'CRT CURVED', 'CRT FLAT'];
+function layNow(){ const v = S.opts.layout; return v === 0 || v === 1 ? v : -1; }
+function layNote(){
+  const over = 'Link slides in over the game: the see-through arrow on its right edge, or LINK PANEL in the pause menu.';
+  const has = S.spanned ? 'Link has the other half of the Duo.' : S.secondScreen ? 'Link has the second display.' : '';
+  return layNow() === 1 ? over : layNow() === 0 ? has || 'No second screen found: span the app across both screens, or connect a display, to see Link.'
+    : has || 'One screen here. ' + over;
+}
+function layNext(){ const v = {'-1': 1, '1': 0, '0': -1}[layNow()]; App.setInt('layout', v); S.opts.layout = v; setTimeout(refresh, 80); }
+function renderPicture(){
+  const o = S.opts, bz = S.bezel || 'off', list = ['off', 'window'].concat(S.bezels || []), it = [];
+  const name = b => b === 'off' ? 'OFF' : b === 'window' ? 'GAME WINDOW' : cut(b.replace(/\.png$/i, ''), 16);
+  const nx = list[(list.indexOf(bz) + 1) % list.length], lk = o.screen || 0;
+  if (o.link) it.push({label:'SCREEN LAYOUT', val: LAYOUTS[layNow()], js:'layNext()', key:'layout', note: layNote()});
+  if (S.canSwap) it.push({label:'SWAP SCREENS', val: onoff(o.swapScreens), js:"flip('swapScreens')", key:'swap', note:'The game and Link trade places.'});
+  it.push({label:'SCREEN LOOK', val: LOOKS[lk], js:"setInt('screen',"+((lk + 1) % 4)+")", key:'look', note: ['The picture as it is.',
+    'An LCD\'s stripes and grid over the game, Link and this menu.', 'A tube TV\'s lines, glass and dark corners over the game, Link and this menu.', 'A tube TV\'s lines over the game, Link and this menu, without the curve.'][lk]});
+  it.push({label:'HIGH-RES 3D', val: onoff(o.hires), js:"flip('hires')", key:'hires', note:'High-res 3D applies the next time the game starts.'});
+  it.push({label:'SMOOTH PICTURE', val: onoff(o.smooth), js:"flip('smooth')", key:'smooth'});
+  it.push({label:'INTEGER SCALING', val: onoff(o.integer), js:"flip('integer')", key:'integer'});
+  it.push({label:'BORDER', val: name(bz), js:"App.setBezel('"+jsq(nx)+"')", key:'bezel', note:'Your own borders: PNGs with a see-through middle in the bezels folder.'});
+  it.push({label:'SHOW FPS', val: onoff(o.showFps), js:"flip('showFps')", key:'fps', note:'The game\'s frames a second, top left while you play.'});
+  it.push({label:'BACK', js:'back()', key:'pback'});
+  stdPage('s-picture', it, {at:'SETTINGS > PICTURE'});
+}
+/* GAMEPLAY (0.14): what isn't the picture or the buttons */
+function renderGame(){
+  const o = S.opts, rw = ((S.combos || []).find(x => x.i === 3) || {}).key, rk = ((S.hotkeys || []).find(x => /^rewind/i.test(x.name)) || {}).key;
+  const it = [
+    {label:'SOUND', val: onoff(!o.muted), js:"flip('muted')", key:'mute'},
+    {label:'MENU MUSIC', val: o.music !== false ? 'TITLE THEME' : 'OFF', js:"flip('music')", key:'music', note: musicNote()},
+    {label:'REMEMBER MY PLACE', val: onoff(o.resume), js:"flip('resume')", key:'res', note: o.resume ? 'Leaving the game keeps your place, and so does a quiet save every 5 minutes. CONTINUE goes back to it.' : 'Off: START GAME always boots the disc.'},
+    {label:'REWIND', val: onoff(o.rewind), js:"flip('rewind')", key:'rewind', note: o.rewind ? 'Hold ' + (rk || rw || 'the REWIND button') + ' while you play to go back in time. CONTROLLER BUTTONS changes it.' : 'Off: nothing is kept to go back to.'},
+    {label:'NO SLOWDOWN', val: onoff(o.overclock), js:"flip('overclock')", key:'fast', note: o.overclock ? 'Fights keep a steadier pace than on the PlayStation.' : 'Off: fights slow down where they did on the PlayStation.'},
+    {label:'SHOW LAUNCHER AT START', val: onoff(o.showAtStart), js:"flip('showAtStart')", key:'sas', note: o.showAtStart ? '' : 'The game starts straight away. QUIT TO TITLE in the pause menu comes back here.'},
+    {label:'MODS', js:"go('s-mods')", key:'mods', note: modsSum()}];
+  if (stack[0] === 's-launch' && !S.running) it.push({label:'APP TOUR', js:'tourAgain()', key:'apptour', note:'The launcher\'s tour again. Link has its own, in its settings.'});
+  if (o.devUnlock) it.push({label:'PLAYTEST CODES', js:"go('s-dev')", key:'dev'});
+  it.push({label:'BACK', js:'back()', key:'gback'});
+  stdPage('s-game', it, {at:'SETTINGS > GAMEPLAY'});
+}
+/* LINK PANEL (0.14): Koudelka Link itself; its own settings are on its page */
+function renderLink(){
+  const o = S.opts, it = [{label:'KOUDELKA LINK', val: onoff(o.link), js:"flip('link')", key:'linkon', note: o.link ? layNote() : 'Off: the game on its own.'}];
+  if (o.link && !S.panel && !S.spanned && !S.secondScreen) it.push({label:'LINK ON THIS SCREEN', val: onoff(S.linkOnPhone), js:'App.toggleLinkOnPhone();setTimeout(refresh,80)', key:'lop', note:'With no second screen: the game on one half of this one, Link on the other.'});
+  if (S.cards) it.push({label:'SIGNED CARDS', val: String(S.cards), js:'openCards()', key:'cards', note:'The end cards you signed on Link\'s screen.'});
+  it.push({label:'BACK', js:'back()', key:'lback'});
+  stdPage('s-link', it, {at:'SETTINGS > LINK PANEL', line: [['LINK HAS SETTINGS OF ITS OWN: TAP SET ON ITS PAGE.', 'c']]});
+}
+function renderControls(){
+  const o = S.opts, modes = ['AUTO', 'ON', 'OFF'], nx = k => ((o[k] || 0) + 1) % 3, it = [];
+  /* AUTO (the default, 0.49): the touch controls show only while no controller is connected; a handheld's own buttons count */
+  const tn = 'AUTO shows them only when no controller is connected. ' + (S.controller ? 'A controller is connected, so they are hidden.' : 'No controller now, so they show.');
+  it.push({label:'CONTROLLER', val: ['DIGITAL', 'ANALOG', 'DUALSHOCK'][o.padType || 0], js:"setInt('padType',"+nx('padType')+")", key:'pad'});
+  it.push({label:'STICK MOVES D-PAD', val: onoff(o.stickDpad), js:"flip('stickDpad')", key:'sdp'});
+  const sp = o.stickThreshold || 40, op = o.opacity || 70;
+  it.push({label:'STICK PUSH NEEDED', val: sp+'%', js:"setInt('stickThreshold',"+(sp >= 80 ? 15 : sp + 5)+")", key:'spn', note:'15% to 80%, 5 at a press.'});
+  it.push({label:'TOUCH CONTROLS', val: modes[o.touchMode || 0], js:"setInt('touchMode',"+nx('touchMode')+")", key:'touch', note: tn});
+  it.push({label:'ON-SCREEN STICK', val: modes[o.stickMode || 0], js:"setInt('stickMode',"+nx('stickMode')+")", key:'stick', note: tn});
+  /* 0.9 (Dual Playbook 05): 70% to start with, 20% to 100% (until 0.8 55%, from 15%) */
+  it.push({label:'TOUCH OPACITY', val: op+'%', js:"setInt('opacity',"+(op >= 100 ? 20 : op + 5)+")", key:'op', note:'20% to 100%, 5 at a press.'});
+  it.push({label:'BACK', js:'back()', key:'cback'});
+  stdPage('s-controls', it, {at:'SETTINGS > CONTROLS'});
+}
+/* CONTROLLER BUTTONS (0.14: Dual Playbook 05's whole page): the PlayStation buttons in one column; the hotkeys and the combos in the other.
+   Each cell is a function and its keys ("START / ENTER") or NONE. Pick one and press its new button; BACK cancels; a key in use swaps. A combo
+   is the COMBO KEY (L3) held with a second button. */
+const PAD_ORDER = ['Up', 'Down', 'Left', 'Right', 'Cross', 'Circle', 'Square', 'Triangle', 'Start', 'Select', 'L1', 'R1', 'L2', 'R2', 'L3', 'R3'];
+const HOT_NOTES = [[/^quick/i, 'A save of its own, not slots 1 to 4.'], [/^link/i, 'Slides Link in over the game.'], [/^pause/i, 'SELECT and START together open it too.'],
+  [/^swap/i, 'The game and Link trade places.'], [/^rewind/i, 'Hold it to go back.'], [/^fast/i, 'Fast forward on and off.']];
+let waited = -1;   /* the cell that last waited for a key: what came of it takes the place of its note */
+function renderButtons(){
+  const b = S.binds || [], h = S.hotkeys || [], cb = S.combos || [], w = S.bindWait;
+  if (w >= 0) waited = w;
+  const why = c => S.bindMsg && c === waited ? S.bindMsg : '';
+  const bs = PAD_ORDER.map(n => b.find(x => x.name === n)).filter(Boolean).concat(b.filter(x => PAD_ORDER.indexOf(x.name) < 0));
+  const cell = (name, key, wait, js, k, nt, bad) => '<span class="nav kb'+(wait ? ' wait' : '')+'" tabindex="0" role="button" data-nav data-key="'+k+'"'
+    + ' aria-label="'+ha(name.toUpperCase() + ': ' + (wait ? 'PRESS A BUTTON' : key || 'NONE'))+'"' + (bad || nt ? ' data-note="'+ha(bad || nt)+'"' : '') + (bad ? ' data-nc="r"' : '') + ' onclick="'+js+'">'
+    + T(name.toUpperCase(), wait ? 'y' : 'w') + '<span class="sp"></span>' + T(wait ? 'PRESS A BUTTON' : cut(key || 'NONE', 14), wait ? 'y' : key ? 'c' : 'g') + '</span>';
+  const go1 = (call, wait) => (wait ? 'App.bindCancel()' : call) + ';setTimeout(refresh,40)';
+  const ck = (cb.find(x => x.i < 0) || {}).key || 'L3';
+  const g = '<div class="kcol">' + bs.map(x => cell(x.name, x.key, w === x.bit, go1('App.bindStart('+x.bit+')', w === x.bit), 'bind'+x.bit)).join('') + '</div><div class="kcol">'
+    + '<div class="khd">'+T('HOTKEYS', 'y')+'</div>' + h.map(x => cell(x.name, x.key, w === 100 + x.i, go1('App.hotStart('+x.i+')', w === 100 + x.i), 'hot'+x.i,
+        ((HOT_NOTES.find(n => n[0].test(x.name)) || [0, ''])[1] + ' Works while you play, in place of that button\'s PlayStation one.').trim(), why(100 + x.i))).join('')
+    + '<div class="khd">'+T('COMBOS', 'y')+'</div>' + cb.map(x => cell(x.name, x.key, w === 201 + x.i, go1('App.comboStart('+x.i+')', w === 201 + x.i), 'combo'+(x.i + 1),
+        x.i < 0 ? 'Hold it and press a second button for the combos below. The game still gets its own PlayStation button.' : 'Hold '+ck+' and press the second button while you play.', why(201 + x.i))).join('') + '</div>';
+  const cw = cb.find(x => 201 + x.i === w), hw = h.find(x => 100 + x.i === w), bw1 = b.find(x => x.bit === w);
+  const ask = w === 200 ? 'PRESS THE BUTTON TO HOLD FOR THE COMBOS. BACK CANCELS.' : cw ? 'PRESS THE BUTTON TO USE WITH ' + ck + ' FOR ' + cw.name.toUpperCase() + '. BACK CANCELS.'
+    : hw || bw1 ? 'PRESS THE BUTTON FOR ' + (hw || bw1).name.toUpperCase() + '. BACK CANCELS.' : '';
+  /* a cell: the longest name and 14 letters of keys, with its padding, gap and frame (16 game pixels) */
+  const bw = (Math.max(8, ...b.concat(h, cb).map(x => x.name.length)) + 14) * 8 + 16;
+  stdPage('s-buttons', [], {raw: g, cols: 2, bw: bw, title: 'CONTROLLER BUTTONS',
+    bar: [{label:'BACK TO DEFAULTS', js:'buttonsReset()', key:'bindreset', note:'The buttons, the hotkeys and the combos as they came.'}, {label:'BACK', js:'back()', key:'bback'}],
+    /* one line, so the Thor's top screen keeps room for the buttons; the hotkeys' own notes say what they do */
+    line: [['PICK ONE, THEN PRESS ITS NEW BUTTON. ONE IN USE SWAPS.', 'c']], msg: ask ? [[ask, 'y']] : null});
+}
+function buttonsReset(){ App.bindReset(); setTimeout(refresh, 40); }
+/* MEMORY CARD (0.14, Dual Playbook 16): FORMAT, IMPORT SAVE (from the launcher) and EXPORT SAVE. A picked card is checked by the app, which
+   then has this page ask REPLACE SAVE AND STATES?, NO under the cursor (importAsk) */
+window.importAsk = function(){ disarm(); impAsk = performance.now(); if (cur() !== 's-card') stack = ['s-launch', 's-settings', 's-card']; refresh(); show('s-card'); refocus('impno'); };
+function importNo(){ impAsk = 0; App.importCancel(); render(); refocus('imp'); }
+function importYes(){ if (performance.now() - impAsk < TAP_MS) return; impAsk = 0; App.importConfirm(); setTimeout(refresh, 60); refocus('imp'); }
+function renderCard(){
+  const cd = S.card || {}, sv = cd.saves || [], at = 'SETTINGS > MEMORY CARD';
+  if (impAsk) {
+    stdPage('s-card', [{label:'NO, KEEP MY SAVE', js:'importNo()', key:'impno', first: true}, {label:'YES, REPLACE IT', js:'importYes()', key:'impyes', warn: true}],
+      {at: at, line: [['REPLACE SAVE AND STATES?', 'y'], ['The card there now and every save state are set aside together first.', 'c']]});
+    return;
+  }
+  const st = !cd.exists ? ['NO CARD YET: IT IS MADE THE FIRST TIME THE GAME STARTS', 'g'] : cd.formatted ? ['CARD 1: FORMATTED, ' + (cd.blocksUsed || 0) + ' OF 15 BLOCKS USED', 'c'] : ['CARD 1: NOT FORMATTED', 'r'];
+  const ln = [st].concat(sv.slice(0, 3).map(n => [cut(n, perLine()), 'g']));
+  if (sv.length > 3) ln.push(['AND ' + (sv.length - 3) + ' MORE', 'g']);
+  if (S.importing) ln.unshift(['PUTTING THE IMPORTED SAVE IN PLACE...', 'y']);
+  stdPage('s-card', [
+    {label:'IMPORT SAVE', js:'pickCard()', key:'imp', off: S.running || S.importing, note:'A memory card file with a Koudelka (USA) save. Your card and your save states are set aside first.'},
+    {label:'EXPORT SAVE', js:'App.exportSave()', key:'expc', off: !cd.exists, note:'The card as a .srm under your disc\'s name, for RetroArch, DuckStation or a backup.'},
+    asks('fmt', 'FORMAT', 'fmt', {note:'An empty card. The old one goes to saves/backup.'}),
+    {label:'BACK', js:'back()', key:'cdback'}], {at: at, keep: S.importing ? [ln[0]] : [st], line: (S.running ? [['QUIT TO TITLE FIRST TO IMPORT A SAVE.', 'g']] : []).concat(ln),
+    ask: {fmt: 'PRESS AGAIN TO FORMAT THE CARD. THE OLD ONE GOES TO SAVES/BACKUP.'}});
+}
+function renderSystem(){
+  const o = S.opts, bios = S.bios || [], rec = launcherUp() ? [musicRow()] : [];
+  stdPage('s-system', [
+    {label:'BIOS', val: bios.length ? cut(bios[0], 16) : 'BUILT-IN', js:'pickBios()', key:'bios', note:'Press to add a 512 KB PlayStation BIOS file.'},
+    {label:'BUILT-IN BIOS ONLY', val: onoff(o.hleBios), js:"flip('hleBios')", key:'hle'},
+    {label:'DISC PICTURES', val: kitVal(), js: kit.busy ? '' : 'kitAgain()', key:'kit', note: kitNote()}].concat(rec, [
+    {label:'MENU BACKDROP', val: sceneOn() ? 'NIGHT SCENE' : 'TITLE PICTURE', js:'sceneNext()', key:'scene', note: sceneOn()
+      ? 'Nemeton Monastery by night, drawn by the app. TITLE PICTURE is the game\'s own title, dimmed.'
+      : 'The game\'s title picture from your disc, dimmed. NIGHT SCENE is the drawn monastery.'},
+    {label:'LICENCES', js:"go('s-lic')", key:'lic', note:'The PlayStation core (GPL-2.0), rcheevos (MIT) and the rest of the free software inside.'},
+    {label:'BACK', js:'back()', key:'syback'}]), {at:'SETTINGS > SYSTEM', line: [['FILES: ' + (S.folder || ''), 'g']], ask: {music: 'PRESS AGAIN TO RECORD THE MUSIC FROM YOUR DISC AGAIN.'}});}
+/* LICENCES (0.14, Dual Playbook 05): who made the free software inside the app, then the licences' own words from the APK
+   (assets/licence, App.licence), the core's GPL first. Up and down scroll them. Drawn once: a refresh doesn't lose the place. */
+function renderLic(){
+  const el = $('s-lic'); if (stack[stack.length-1] !== 's-lic' || el.querySelector('.lic')) return;
+  if (licText === null) { try { licText = String(App.licence() || ''); } catch(e){ licText = ''; } }
+  const head = 'Koudelka Dual ' + (S.version || '') + ' has nothing from the game in it: pictures, maps, names and the menu music are read from your own discs.\n\n'
+    + 'PCSX-ReARMed, the PlayStation emulator in this app, is free software under the GNU General Public License, version 2. Its source: '
+    + 'github.com/libretro/pcsx_rearmed (commit c881679). One part is changed in the build: the GPU\'s list walker (plugins/gpulib/gpu.c) is this family of apps\' core/ws/gpu_ws.c, marked as changed, with dates, and core/ws/dual_core.c is added. Those files and the core\'s build script are in this app\'s source zip. Also inside: '
+    + 'libchdr (BSD) with zstd, miniz and the LZMA SDK, for reading .chd discs, and rcheevos (MIT) for RetroAchievements. Their licences follow.\n\n';
+  el.innerHTML = '<div class="top">'+chip('<', false, 'back()', false, 'licback')+'<div class="big">'+T('LICENCES','y')+'</div></div>'
+    + win('<div class="lic">'+(head + (licText || 'The licence texts are in the app\'s assets/licence folder.')).replace(/[&<>]/g, x => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[x]))+'</div>', 'scroll');
+}
+function licScroll(d){ const s = document.querySelector('#s-lic .scroll>.in'); if (s) s.scrollTop += d * Math.max(40, s.clientHeight * 0.8); }
+/* PLAYTEST CODES (0.14; up up down down left right left right B A on a controller with the menu up shows the row in GAMEPLAY, and hides it, switched
+   off): PlayCodes.java holds the values while they're on. The first three put CODES OR MODS USED on the end card. */
+let devFor = '';
+function dev(w){ let r = ''; try { r = App.dev(w) || ''; } catch(e){} devMsg = r; devFor = w; setTimeout(refresh, 80); }
+function renderDev(){
+  const cd = S.codes || {}, g = !S.running, say = (w, nt) => devMsg && devFor === w ? {note: devMsg, nc: 'y'} : {note: nt};
+  const one = (label, w, nt) => Object.assign({label: label, val: onoff(cd[w]), js:"dev('"+w+"')", key:'dev-'+w, off: g}, say(w, nt));
+  stdPage('s-dev', [one('PARTY HP AND MP KEPT FULL', 'hp', 'Someone who is down stays down.'), one('ENEMIES AT 1 HP', 'foes', 'Every enemy in a battle falls at the next hit.'),
+    one('NO RANDOM FIGHTS', 'steps', 'The fights the story starts still come.'), Object.assign({label:'SHOW THE END CARD', js:"dev('end')", key:'dev-end', off: g}, say('end', 'On Link\'s screen, as an ending shows it. It changes nothing in the game.')),
+    {label:'BACK', js:'back()', key:'devback'}],
+    {at:'SETTINGS > GAMEPLAY > CODES', line: [[g ? 'START A GAME FIRST.' : 'THE FIRST THREE PUT CODES OR MODS USED ON THE END CARD.', S.devUsed ? 'r' : 'c']]});
+}
+/* SIGNED CARDS (0.14, Dual Playbook 05 "Signed cards get no tab"): the end cards signed on Link's page, one at a time, newest first, left and right
+   for another. The app keeps them (SignedCards.java, App.cards()); link/endcard.js draws one the same on both pages. */
+let cardList = [];
+function loadCards(){ try { cardList = JSON.parse(App.cards()); } catch(e){ cardList = []; } if (!Array.isArray(cardList)) cardList = []; }
+function openCards(){ cardAt = 0; loadCards(); go('s-cards'); refocus('cdsback'); }
+function cardStep(d){ const n = cardList.length; if (n > 1) { disarm(); cardAt = (cardAt + d + n) % n; render(); } }
+function cardDelete(){ const c = cardList[cardAt]; if (!c) return; App.cardDelete(+c.ts); loadCards(); cardAt = Math.max(0, Math.min(cardAt, cardList.length - 1)); refresh(); if (!cardList.length) back(); }
+function renderCards(){
+  if (stack[stack.length-1] !== 's-cards') { $('s-cards').innerHTML = ''; return; }
+  const n = cardList.length, c = cardList[cardAt], arrow = (ch, d, key) => n > 1 ? '<span class="nav mb" tabindex="-1" role="button" data-key="'+key+'" aria-label="'+(d < 0 ? 'NEWER' : 'OLDER')+'" onclick="cardStep('+d+')">'+T(ch, 'w')+'</span>' : '';
+  stdPage('s-cards', [], {raw: '<div class="scwrap">'+arrow('<', -1, 'cdprev')+(c && window.KDCard ? KDCard.html(c, T, 'menu') : T('NO SIGNED CARDS', 'g'))+arrow('>', 1, 'cdnext')+'</div>', cols: 1, bw: Math.min(376, Math.floor(remW()) - 12), title: 'SIGNED CARDS',
+    bar: (n ? [asks('card', 'DELETE', 'cddel')] : []).concat([{label:'BACK', js:'back()', key:'cdsback'}]),
+    line: [[n > 1 ? (cardAt + 1) + ' OF ' + n + ', NEWEST FIRST. LEFT AND RIGHT FOR ANOTHER.' : ' ', 'c']], ask: {card: 'PRESS AGAIN TO DELETE THIS CARD. IT CAN\'T BE BROUGHT BACK.'}});
+  cardInk();
+}
+/* the signature: drawn once its box has a size, so again as the page is shown (opened, it was drawn before that, one pixel wide) */
+function cardInk(){ const c = cardList[cardAt]; if (c && window.KDCard) KDCard.ink($('s-cards'), c); }
+
+/* ---------------- pause (0.3: the standard layout) ----------------
+   RESUME, LINK PANEL (while Link is over the game), SAVE STATES, ACHIEVEMENTS (while a set is loaded), then Koudelka's own: FAST
+   FORWARD and INSERT DISC (the next disc chosen), then SETTINGS, RESET (asks) and QUIT TO TITLE. Until 0.2: a window of rows
+   with RESUME along the foot, and LAUNCHER for QUIT TO TITLE. */
+function renderPause(){
+  const d = S.discs || [{},{},{},{}], ins = S.inserted, it = [{label:'RESUME', js:'App.resume()', key:'resume'}];
+  if (S.panel) it.push({label:'LINK PANEL', js:'App.linkPanel()', key:'panel'});
+  /* no notes here: the line stays one line, so the column fits the Pocket Duo's top screen with its 48 px buttons */
+  it.push({label:'SAVE STATES', js:'openStates()', key:'states'});
+  if (raSet()) it.push({label:'ACHIEVEMENTS', val: achVal(), js:'openAch()', key:'pach'});
+  if (S.cards) it.push({label:'SIGNED CARDS', js:'openCards()', key:'pcards'});
+  it.push({label:'FAST FORWARD', val: onoff(S.fastForward), js:'toggleFF()', key:'ff'});
+  /* INSERT DISC n: the next of Koudelka's four discs that's chosen (the game asks for them in order); a press on the value steps it on
+     to the next chosen disc first, for a save that wants another one */
+  const ok = [0,1,2,3].filter(i => (d[i]||{}).ok && i !== ins);
+  if (ins >= 0 && ok.length) { if (ok.indexOf(insPick) < 0) insPick = ok.find(i => i > ins) !== undefined ? ok.find(i => i > ins) : ok[0];
+    it.push({label:'INSERT DISC '+(insPick+1), js:'insDisc('+insPick+')', key:'disc'});
+    if (ok.length > 1) it.push({label:'OTHER DISC', val:'DISC '+(ok[(ok.indexOf(insPick)+1) % ok.length]+1), js:'insPick='+ok[(ok.indexOf(insPick)+1) % ok.length]+';render()', key:'discnext'}); }
+  it.push({label:'SETTINGS', js:"go('s-settings')", key:'psettings'});
+  it.push(asks('reset', 'RESET', 'reset'));
+  it.push({label:'QUIT TO TITLE', js:'App.toLauncher()', key:'tolaunch'});
+  stdPage('s-pause', it, {line: [[ins >= 0 ? 'PAUSED ON DISC ' + (ins+1) : 'PAUSED', 'c']],
+    ask: {reset: 'PRESS AGAIN TO RESET. ANYTHING NOT SAVED IS LOST.'}});}
+
+/* ---------------- save states: one page of four cards (0.48, Dual Playbook 12) ----------------
+   From the pause menu and the launcher (SAVE STATES both; LOAD STATE in the launcher until 0.2: with no game on, SAVE is dim and a load starts the game from
+   that slot). Tap, then tap again: SAVE on an empty slot saves at once; SAVE on a used slot, and LOAD, arm first (the button goes
+   red and reads SURE?) and a second tap acts. One armed button at a time: another button disarms it and counts as its own first
+   tap; BACK or 3 s clears it. The line under the cards says what the second tap will do. No pop-ups or toasts as prompts.
+   The same four files are behind Link's page (stateInfo / stateSave / stateLoad). */
+const ST_N = 4;
+function stSlots(){ const a = S.slots || []; return Array.from({length: ST_N}, (_, i) => a[i] || {t:0, img:''}); }
+function stUsed(){ return stSlots().some(s => s.t); }
+function stNewest(){ let b = 0; stSlots().forEach((s, i) => { if (s.t && (!b || s.t > stSlots()[b-1].t)) b = i + 1; });
+  return b ? 'SLOT '+b+', '+when(stSlots()[b-1].t) : 'None yet'; }
+window.openStates = function(){ stDisarm(); stMsg = ''; go('s-states'); };
+function stDisarm(){ clearTimeout(stTimer); stArm = null; }
+function stSay(s, col){ stMsg = s; stCol = col || 'c'; }
+function stTap(n, op){
+  const s = stSlots()[n-1];
+  if (!s || (op === 'load' && !s.t) || (op === 'save' && !S.running)) return;   /* dim buttons */
+  const again = stArm && stArm.n === n && stArm.op === op;
+  if (again && performance.now() - stArm.at < TAP_MS) return;                                /* a double tap isn't an answer (0.14) */
+  if (again || (op === 'save' && !s.t)) { stDisarm(); stDo(n, op); return; }
+  stDisarm(); stArm = {n: n, op: op, at: performance.now()};
+  stSay(op === 'save' ? 'Tap again to save over slot '+n+'.' : 'Tap again to load slot '+n+'.' + (S.running ? ' Play since then is lost.' : ''), 'y');
+  stTimer = setTimeout(() => { stArm = null; stMsg = ''; render(); }, 3000);
+  render();
+}
+function stDo(n, op){
+  stSay(''); render();
+  if (op === 'save') App.saveState(n);
+  else if (S.running) App.loadState(n);
+  else App.startFromSlot(n);
+}
+/* the app's answer. After a save the page stays, with the new picture. After a load the menu closes and the app says
+   LOADED SLOT n; this only hears about a load that failed, with the reason when there is one (0.14: PICK DISC 3 FIRST). */
+window.stateDone = function(n, ok, op, why){
+  stDisarm();
+  stSay(ok ? (op === 'save' ? 'SAVED TO SLOT '+n : 'LOADED SLOT '+n) : (op === 'save' ? 'SAVE FAILED' : why || 'LOAD FAILED'), ok ? 'c' : 'r');
+  refresh();
+};
+function renderStates(){
+  const run = !!S.running, shape = 4/3;
+  const card = (s, i) => {
+    const n = i + 1, armed = op => !!(stArm && stArm.n === n && stArm.op === op);
+    /* the picture keeps its own shape (w/h from the app); an empty slot is a dim frame in the game's shape now */
+    const ar = 'style="--ar:'+(s.t && s.w && s.h ? (s.w / s.h).toFixed(4) : shape.toFixed(4))+'"';
+    const pic = !s.t ? '<div class="pic empty" '+ar+'>'+T('EMPTY','g')+'</div>'
+      : s.img ? '<div class="pic" '+ar+'><img src="'+s.img+'" alt="" onerror="this.parentNode.classList.add(\'nopic\');this.remove()"></div>'
+      : '<div class="pic nopic" '+ar+'></div>';
+    const tm = when(s.t), sp = tm.lastIndexOf(' ');
+    return '<div class="card">' + pic + '<div class="col">' + T('SLOT '+n, 'y')
+      + (s.t ? T(tm.slice(0, sp), 'c') + T(tm.slice(sp + 1), 'c') : T('EMPTY', 'g'))
+      + '<div class="btns">'
+      + chip(armed('save') ? 'SURE?' : 'SAVE', false, "stTap("+n+",'save')", !run, 'ss'+n, armed('save') ? 'warn' : '', (armed('save') ? 'SURE? ' : '')+'SAVE SLOT '+n)
+      + chip(armed('load') ? 'SURE?' : 'LOAD', false, "stTap("+n+",'load')", !s.t, 'sl'+n, armed('load') ? 'warn' : '', (armed('load') ? 'SURE? ' : '')+'LOAD SLOT '+n)
+      + '</div></div></div>';
+  };
+  const m = '<div class="cards">' + stSlots().map(card).join('') + '</div><div class="stmsg">' + (stMsg ? T(stMsg, stCol) : '') + '</div>';
+  $('s-states').innerHTML = '<div class="top"><div class="big">'+T('SAVE STATES','y')+'</div></div>' + win(m, 'stwin')
+    + '<div class="bot"><span class="side"></span>' + win(nav(T('BACK','y'), 'back()', '', 'stback', 'BACK'), 'btn boot', 'onclick="if(event.target===this)back()"')
+    + '<span class="side"></span></div>';
+}
+
+/* ---------------- RetroAchievements (0.49, softcore only; Dual Playbook 13, from Parasite Eve Dual 0.30) ----------------
+   SETTINGS > SYSTEM > RetroAchievements: on / off, LOG IN (the app's own box for the name and password: the password never
+   comes to this page; only the token RetroAchievements gives back is kept) or LOG OUT, ACHIEVEMENTS while a set is
+   loaded, and lines saying who's logged in, the set and what's sent. ACHIEVEMENTS: the loaded set's every achievement
+   (App.raList, Ra.achievementsJson), grouped as rc_client groups them for a player; from the launcher, the pause menu and
+   the RetroAchievements page. RA's words come in the game's letters (Ra.plain); this page's own use only those too. */
+let raMsg = '', ach = null;
+const BUCKETS = {6:'ACTIVE CHALLENGES', 5:'RECENTLY UNLOCKED', 7:'ALMOST THERE', 8:'UNLOCKED, NOT SENT YET', 1:'LOCKED',
+  4:'UNOFFICIAL', 3:'NOT CHECKED BY THIS APP', 2:'UNLOCKED'};
+function raSet(){ const r = S.ra; return !!(r && r.on && r.game); }
+/* the ACHIEVEMENTS buttons' value: how many of the set are unlocked (as the rows showed it until 0.2) */
+function achVal(){ const r = S.ra || {}; return r.total ? r.unlocked + '/' + r.total : undefined; }
+/* lines of at most n letters (the font is 8 game pixels a letter), at most max of them, the last cut with ".."; a word
+   longer than a line is split */
+function wrapC(s, n, max){
+  const out = []; let l = '';
+  String(s || '').split(' ').forEach(function(x){ if (!x) return;
+    while (x.length > n) { if (l) { out.push(l); l = ''; } out.push(x.slice(0, n)); x = x.slice(n); }
+    if (!x) return;
+    const t = l ? l + ' ' + x : x; if (t.length <= n) l = t; else { out.push(l); l = x; } });
+  if (l) out.push(l);
+  if (max && out.length > max) { const c = out.slice(0, max); c[max-1] = c[max-1].slice(0, n - 2).trim() + '..'; return c; }
+  return out;
+}
+function openRa(){ raMsg = ''; go('s-ra'); }
+function loadAch(){ try { ach = JSON.parse(App.raList()); } catch(e) { ach = null; } if (ach && !Array.isArray(ach.list)) ach = null; }
+function openAch(){
+  loadAch(); go('s-ach');
+  const s = document.querySelector('#s-ach .scroll>.in'); if (s) s.scrollTop = 0;
+  setTimeout(function(){ const r = document.querySelector('#s-ach .arow') || document.querySelector('#s-ach [data-nav]'); if (r) r.focus({preventScroll:true}); }, 0);
+}
+/* Ra.say (MainActivity's raUi): on the RetroAchievements page its first line; elsewhere a toast. Ra's refresh: refresh() */
+window.raSay = function(m){ if (cur() === 's-ra') { raMsg = String(m || ''); render(); } else if (m) App.toast(String(m)); };
+window.raRefresh = function(){ refresh(); };
+/* the RetroAchievements page's lines under its buttons: who's logged in, the set, what's sent */
+function raLines(){
+  const r = S.ra || {}, a = [];
+  if (raMsg) a.push([raMsg, 'c']);
+  if (r.user) a.push(['Logged in as ' + r.user + ', ' + r.points + ' points', 'w']);
+  else if (r.state === 'busy') a.push(['Logging in' + (r.saved ? ' as ' + r.saved : '') + '...', 'w']);
+  else if (r.state === 'failed') { if (!raMsg || raMsg.indexOf(r.err) < 0) a.push(['Could not log in: ' + r.err, 'r']); if (r.kept) a.push(['Your log-in is kept. It is tried again when a game starts.', 'w']); }
+  else a.push([r.kept ? 'Your log-in is kept: ' + r.saved : 'Not logged in', 'w']);
+  if (r.on) {
+    if (r.game) a.push([r.game + ': ' + r.unlocked + ' of ' + r.total + ' unlocked', 'y']);
+    else if (r.hashErr) a.push(['Could not read the disc: ' + r.hashErr, 'r']);
+    else if (r.reading) a.push(['Reading the disc...', 'w']);
+    else if (r.loading) a.push(['Fetching the achievements...', 'w']);
+    else if (r.noSet) a.push([r.noSetWhy || 'RetroAchievements has no set for this disc.', 'r']);
+    else if (r.gameErr) a.push(['No achievements this game: ' + r.gameErr, 'r']);
+    a.push(['Softcore only. Your name, unlocks and the game you play go to retroachievements.org.', 'c']);
+  } else a.push(['Off: nothing is sent to retroachievements.org.', 'c']);
+  a.push(['Through rcheevos (MIT licence). Not affiliated with RetroAchievements.org.', 'g']);
+  return a;
+}
+function raFlip(){ const on = !(S.ra || {}).on; App.raOn(on); if (on) rh.done = {}; setTimeout(refresh, 80); }
+/* RETROACHIEVEMENTS (0.3: the standard layout, as Portrait of Ruin's): on or off, LOG IN or LOG OUT, ACHIEVEMENTS, BACK. A log-in kept
+   from before that RetroAchievements couldn't be asked about (no network) has TRY AGAIN and LOG OUT, not the password once more (0.14) */
+function renderRa(){
+  const r = S.ra || {}, busy = r.state === 'busy', it = [{label:'RETROACHIEVEMENTS', val: onoff(r.on), js:'raFlip()', key:'raon'}];
+  if (r.kept && !r.user && r.on && !busy) it.push({label:'TRY AGAIN', js:'App.raOn(true);setTimeout(refresh,80)', key:'raagain'});
+  if (r.user || (r.kept && !busy)) it.push({label:'LOG OUT', js:'App.raLogout();setTimeout(refresh,80)', key:'ralogout'});
+  else it.push({label: busy ? 'LOGGING IN...' : 'LOG IN', js:'App.raLogin()', key:'ralogin', off: busy});
+  if (raSet()) it.push({label:'ACHIEVEMENTS', val: achVal(), js:'openAch()', key:'raach'});
+  it.push({label:'BACK', js:'back()', key:'raback'});
+  stdPage('s-ra', it, {at:'SETTINGS > RETROACHIEVEMENTS', line: raLines()});
+}
+/* an achievement's status: when it was unlocked or how far along, its kind, and (once unlocked) how many have it */
+function achStatus(a){
+  const s = [];
+  if (a.time > 0) { const d = new Date(a.time * 1000); s.push(['UNLOCKED ' + d.getDate() + ' ' + MON[d.getMonth()] + ' ' + d.getFullYear(), 'g']); }
+  else if (a.b === 3) s.push(['THIS APP CAN\'T CHECK IT', 'g']);
+  else if (a.prog) s.push(['PROGRESS ' + a.prog, 'g']);
+  else s.push(['LOCKED', 'g']);
+  if (a.type === 1) s.push(['MISSABLE', 'r']);
+  else if (a.type === 2) s.push(['PROGRESSION', 'g']);
+  else if (a.type === 3) s.push(['WIN CONDITION', 'g']);
+  if (a.time > 0 && a.rarity > 0) s.push([(a.rarity >= 10 ? Math.round(a.rarity) : (+a.rarity).toFixed(1)) + '% OF PLAYERS HAVE IT', 'g']);
+  return s;
+}
+/* only the app's own kept pictures */
+function pic(u){ return /^file:\/\/\//.test(u || '') ? u : ''; }
+/* the screen's width in game pixels (fit(): at least 320) */
+function remW(){ return innerWidth / (parseFloat(document.documentElement.style.fontSize) || 1); }
+function renderAch(){
+  /* letters in a row's words, right of its badge: the screen less the window's frame and padding, the row's, the badge and
+     gaps (72 game pixels; 31 letters on a 320-pixel screen) */
+  const ACH_C = Math.max(24, Math.floor((remW() - 72) / 8));
+  const n = ach ? ach.list.length : 0;
+  let top = '<div class="top">'+chip('<', false, 'back()', false, 'achback') + (ach && pic(ach.icon) ? '<img class="aicon" src="'+pic(ach.icon)+'" alt="">' : '')
+     + '<div class="big">'+T('ACHIEVEMENTS','y')+'</div></div>';
+  if (ach) top += '<div class="asum">' + wrapC(ach.title + ': ' + ach.unlocked + ' of ' + ach.total + ' unlocked, ' + ach.points + ' of '
+     + ach.pointsTotal + ' points, softcore', Math.floor((remW() - 12) / 8), 2).map(l => '<div class="row" style="min-height:10rem">'+T(l, 'c')+'</div>').join('') + '</div>';
+  let m = '';
+  if (n) {
+    const count = {}; ach.list.forEach(a => { count[a.b] = (count[a.b] || 0) + 1; });
+    let g = -1;
+    ach.list.forEach(function(a, i){
+      if (!i || a.b !== ach.list[i-1].b) { g++; m += '<div class="ahd">'+T(BUCKETS[a.b] || 'OTHER', 'c')+T(String(count[a.b]), 'g')+'</div>'; }
+      const won = a.time > 0, pts = (+a.pts || 0) + (a.pts === 1 ? ' POINT' : ' POINTS');
+      const tl = wrapC(a.title, ACH_C - pts.length - 1, 2), dl = wrapC(a.desc, ACH_C, 3);
+      let t = tl.map((l, k) => '<div class="ln">'+T(l, won ? 'y' : 'w')+(k === 0 ? '<span class="sp"></span>'+T(pts, 'c') : '')+'</div>').join('');
+      t += dl.map(l => '<div class="ln">'+T(l, 'w')+'</div>').join('');
+      /* the status words, wrapped as one line of parts */
+      const st = achStatus(a), parts = st.map((x, k) => [x[0] + (k < st.length - 1 ? ',' : ''), x[1]]);
+      let line = [], lw = 0; const sl = [];
+      parts.forEach(function(p){ const w = p[0].length + 1;
+        if (line.length && lw + w > ACH_C + 1) { sl.push(line); line = []; lw = 0; } line.push(p); lw += w; });
+      if (line.length) sl.push(line);
+      t += sl.map(ps => '<div class="ln">'+ps.map(p => T(p[0], p[1])).join('')+'</div>').join('');
+      if (a.prog && !won) t += '<div class="bar"><i style="width:'+Math.max(0, Math.min(100, +a.pct || 0))+'%"></i></div>';
+      m += '<div class="arow nav'+(won ? ' won' : '')+(a.b === 3 ? ' unsup' : '')+'" tabindex="0" data-nav data-key="ach'+a.id+'" data-g="'+g+'">'
+         + (pic(a.badge) ? '<img class="ab" src="'+pic(a.badge)+'" alt="">' : '<span class="ab"></span>') + '<div class="at">' + t + '</div></div>';
+    });
+  } else m = note('No achievements loaded: start a game with RetroAchievements on.', 'w');
+  $('s-ach').innerHTML = top + win('<div style="display:flex;flex-direction:column;gap:2rem">' + m + '</div>', 'scroll al');
+}
+/* left / right on the ACHIEVEMENTS page: the first row of the next or previous group (BACK after the last) */
+function achGroup(d){
+  const rows = [...document.querySelectorAll('#s-ach .arow')], bk = document.querySelector('#s-ach [data-key="achback"]');
+  if (!rows.length) return;
+  const a = document.activeElement, i = rows.indexOf(a), g = i >= 0 ? +a.dataset.g : d > 0 ? -1 : 1e9;
+  const firsts = rows.filter((r, k) => !k || r.dataset.g !== rows[k-1].dataset.g);
+  let to = d > 0 ? firsts.find(r => +r.dataset.g > g) : (i >= 0 && rows[i] !== firsts.find(r => +r.dataset.g === g) ? firsts.find(r => +r.dataset.g === g) : [...firsts].reverse().find(r => +r.dataset.g < g));
+  if (!to) to = d > 0 ? bk : (i < 0 ? firsts[firsts.length-1] : rows[0]);
+  achShow(to);
+}
+/* the row picked brought into view, with its group's heading when it's the group's first */
+function achShow(e){
+  if (!e) return;
+  e.focus({preventScroll:true});
+  const h = e.previousElementSibling && e.previousElementSibling.classList.contains('ahd') ? e.previousElementSibling : null;
+  (h || e).scrollIntoView({block:'nearest'}); e.scrollIntoView({block:'nearest'});
+}
+
+/* ---- the disc's hash: RetroAchievements finds the set by it (rahash.js, rcheevos' own way for the PlayStation). The app
+   keeps one per disc file (raKey: its path, size and date; raHash: kept yet?). While RA is on, a disc without one is read
+   here, one at a time, once a file (rh.done; again after RA is turned off and on). MainActivity.startGame calls raHashNow
+   when the disc it boots hasn't been read. */
+const rh = { busy: false, done: {} };
+function raHashCheck(){
+  if (!(S.ra || {}).on || rh.busy) return;
+  const d = S.discs || [];
+  for (let i = 0; i < d.length; i++) { const x = d[i] || {};
+    if (x.ok && x.raKey && !x.raHash && !rh.done[x.raKey]) { raHashRun(i, x.raKey); return; } }
+}
+window.raHashNow = function(){ load(); raHashCheck(); };
+async function raHashRun(slot, key){
+  rh.busy = true; rh.done[key] = true;
+  try {
+    const h = await RH.psx(async (off, len) => {
+      const b = App.raDiscRead(slot, off, len);
+      if (b.slice(0,4) === 'ERR:') throw new Error(b.slice(4));
+      return b64u8(b);
+    }, +App.raDiscSize(slot));
+    App.raHashDone(slot, key, h);   /* the app keeps it and refreshes this page */
+  } catch(e) {
+    App.raHashFailed(slot, key, String(e && e.message || e));
+  }
+  rh.busy = false;
+  setTimeout(raHashCheck, 0);   /* the next disc */
+}
+
+/* ---------------- file picker (discs, BIOS and memory cards only) ---------------- */
+function pickDisc(i){ pickMode = 'disc'; pickSlot = i; openPicker(localStorage.discDir || ''); }
+function pickBios(){ pickMode = 'bios'; openPicker(localStorage.biosDir || ''); }
+function pickCard(){ pickMode = 'card'; openPicker(localStorage.cardDir || ''); }
+function openPicker(dir){ if (!S.storage) { App.requestStorage(); return; } listDir(dir); go('s-files'); }
+function listDir(p){
+  let r; try { r = JSON.parse(App.listDir(p)); } catch(e){ r = {entries:[]}; }
+  cwd = r.path || ''; parentDir = r.parent || '';
+  fileItems = (r.entries||[]).filter(e => e.dir || (pickMode === 'bios' ? e.bios : pickMode === 'card' ? e.card : e.disc));
+}
+function openDir(p){ listDir(p); render(); const s = document.querySelector('#s-files .scroll>.in'); if (s) s.scrollTop = 0; document.activeElement && document.activeElement.blur && document.activeElement.blur(); setTimeout(focusFirst, 0); }
+function renderFiles(){
+  const size = n => n > 1e9 ? (n/1e9).toFixed(1)+'GB' : n > 1e6 ? Math.round(n/1e6)+'MB' : Math.round(n/1e3)+'KB';
+  let m = '<div class="row">'+T(cut(cwd, 34), 'g')+'</div><div class="sep"></div><div class="files">';
+  m += fileItems.length ? fileItems.map((e,i) => '<div class="row">'+nav(T(cut((e.dir?'> ':'')+e.name, 28), e.dir?'c':'w'), 'pickFile('+i+')', '', 'f'+i, e.name)+'<span class="sp"></span>'+(e.dir?'':T(size(e.size),'g'))+'</div>').join('')
+      : note(pickMode === 'bios' ? 'No 512 KB BIOS files here.' : pickMode === 'card' ? 'No memory card files here.' : 'No disc images here.');
+  m += '</div>';
+  $('s-files').innerHTML = '<div class="top">'+chip('<', false, 'back()', false, 'fback')+'<div class="big">'+T(pickMode==='bios'?'BIOS':pickMode==='card'?'MEMORY CARD':'DISC '+(pickSlot+1),'y')+'</div><span class="sp"></span>'+chip('UP', false, 'up()', !parentDir, 'up')+'</div>' + win(m, 'scroll');
+}
+function up(){ if (parentDir) openDir(parentDir); }
+function pickFile(i){
+  const e = fileItems[i]; if (!e) return;
+  if (e.dir) { openDir(e.path); return; }
+  if (pickMode === 'card') { localStorage.cardDir = cwd; App.importSave(e.path); back(); return; }
+  if (pickMode === 'bios') { localStorage.biosDir = cwd; App.toast(App.importBios(e.path) ? 'BIOS added' : 'That isn\u2019t a 512 KB BIOS file'); }
+  else { localStorage.discDir = cwd; checkDisc(pickSlot, e); }
+  back();
+}
+/* The wrong-disc guard (0.14, Dual Playbook 05): a picked file is looked at before it's chosen. Its own ID is the name of the program SYSTEM.CNF
+   boots (rahash.js, RH.id). Another game, a disc that can't be read, or a disc that's already chosen never replaces the one there, and the
+   line says what it is; another of Koudelka's four goes to its own place while that is empty. Kinds of file this page can't read
+   (.pbp, .ecm, .m3u...) go through: the app itself refuses another game's disc when it starts (psxlink.c). */
+const DISC_IDS = ['SLUS01051', 'SLUS01100', 'SLUS01101', 'SLUS01102'];
+const pk = {busy: false, msg: '', col: 'c', run: 0};
+function pkSay(m, col){ pk.msg = m; pk.col = col || 'c'; }
+async function checkDisc(slot, e){
+  const run = ++pk.run, name = cut(e.name, 24), n = 'DISC ' + (slot + 1);
+  const put = i => { App.setDisc(i, e.path); };
+  if (!/\.(chd|bin|img|iso|cue)$/i.test(e.name)) { put(slot); pkSay(''); setTimeout(refresh, 40); return; }
+  pk.busy = true; pkSay('LOOKING AT ' + name + '...', 'y'); render();
+  let id = '', err = '';
+  try {
+    await new Promise(r => setTimeout(r, 0));
+    const size = +App.pickSize(e.path);
+    if (!(size > 0)) throw new Error('The file can\'t be opened.');
+    id = await RH.id(async (off, len) => { const b = App.pickRead(e.path, off, len); if (b.slice(0,4) === 'ERR:') throw new Error(b.slice(4)); return b64u8(b); }, size);
+  } catch(x) { err = String(x && x.message || x); }
+  try { App.pickDone(); } catch(x) {}
+  if (run !== pk.run) return;
+  pk.busy = false;
+  const is = DISC_IDS.indexOf(id), d = S.discs || [], kept = (d[slot]||{}).name ? ' ' + n + ' IS AS IT WAS.' : ' ' + n + ' IS STILL TO PICK.';
+  if (is === slot) { put(slot); pkSay(''); }
+  else if (is >= 0 && !(d[is]||{}).ok) { put(is); pkSay('THAT IS DISC ' + (is+1) + ', SO IT WENT IN DISC ' + (is+1) + '\'S PLACE.' + kept, 'y'); }
+  else if (is >= 0) pkSay('THAT IS DISC ' + (is+1) + ', WHICH IS CHOSEN ALREADY.' + kept, 'r');
+  else if (id) pkSay('NOT KOUDELKA (USA): THAT DISC IS ' + cut(id, 12) + '.' + kept, 'r');
+  else pkSay('NOT CHOSEN: ' + err + kept, 'r');
+  setTimeout(refresh, 40);
+}
+
+/* ---------------- small actions: switches, numbers, fast forward, the big button ---------------- */
+function flip(k){ const v = !S.opts[k]; App.setBool(k, v); S.opts[k] = v; setTimeout(refresh, 50); }
+function setInt(k, v){ App.setInt(k, v); S.opts[k] = v; setTimeout(refresh, 50); }
+function toggleFF(){ S.fastForward = !S.fastForward; App.setFastForward(S.fastForward); render(); }
+let insAt = -1e9;   /* INSERT DISC: once a disc is in, the row names the next one, so a double tap put that one in as well (0.14) */
+function insDisc(i){ const t = performance.now(); if (t - insAt < TAP_MS) return; insAt = t; App.insertDisc(i); }
+/* START on a controller in the launcher: the top button (RESUME, CONTINUE or START GAME), or the disc page while the disc it needs
+   isn't chosen */
+function primary(){ const d = S.discs || [{},{},{},{}], r = S.resume;
+  if (S.running) App.resume();
+  else if (r) { if ((d[r.disc]||{}).ok) App.continueGame(); else go('s-discs'); }
+  else if ((d[S.bootDisc||0]||{}).ok) App.start(); else go('s-discs'); }
+
+/* the app's base64 to bytes */
+function b64u8(s){ const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+
+/* ---------------- pictures from the player's disc (0.3, 0.4): the kit ----------------
+   Nothing from the game ships in the app (Dual Playbook rule 3). The first time the launcher has a disc, it reads the game's own
+   pictures from it (kdart.js, kdstr.js and kdmonster.js: the title screen's picture, SACNOTH's card from the opening movie,
+   the party's tarot cards and menu faces, and the 121 enemy types; KDArt.steps lists them; the four discs hold the same files, so any
+   one will do) and keeps them as PNGs in the app's own files (gen/kit, App.kitWrite, a .part file renamed when whole), with
+   kit/manifest.json last. The launcher and Link use the title painting. KIT_V 2 (0.4): the card, tarot cards and menu faces; 1 had heads drawn from
+   the models. KIT_V 3 (0.5): also the rooms' maps (kdmap.js: floors, exits and their locks, items, save points, from the room files'
+   floors and scripts) as kit/map.json, made first (it takes a second or two), for the Link page's MAP. KIT_V 4 (0.6): with the map, each
+   room's plan as Koudelka Dual 0.1 drew them (room/<n>, kdmap.js's plan); then the items' pictures (it/1-136) and each camera's picture
+   (cam/<sector>, 288, kept as JPEG: .jpg, f: 'jpg' in the manifest), so the MAP looks as 0.1's did. KIT_V 5 (0.8): also the items'
+   descriptions (desc/<id>-<page>, 230 pages, for Link's item popup); a version 4 kit keeps its pictures and map (KIT_KEEPS) and only
+   the descriptions are made. KIT_V 6 (0.10 to 0.13): the items' names, in the manifest. KIT_V 7 (0.14): what lives in each room
+   (kdmap.js's foes: kit/foes.json, for Link's map), read in a second or two; no picture is made again for it. A kit made by an older
+   version (manifest v, KIT_V) is made again by itself (Tomb Raider's way, Dual Playbook 03). Like Xenogears' 3D-map copy it runs only
+   while the menu is up, gives the page a break every 30 ms, and carries on the next time if the game starts first (the pictures made
+   so far are kept while the app runs: kit.done). */
+const KIT_V = 7, KIT_STOP = {};
+/* older kit versions whose pictures and map are still right (only pictures were added since): their manifest's pictures count as made */
+const KIT_KEEPS = [4,5,6];
+/* and those that lack no picture at all: only the small lists are made */
+const KIT_WHOLE = [5,6];
+/* busy: running now. n / of: pictures done. err: why it stopped, errFor: the disc file it was with (another file gets a fresh try).
+   run: bumped to call a run off. man: the manifest (read once). again: a whole kit is being made anew because the player asked */
+const kit = { busy:false, again:false, n:0, of:0, err:'', errFor:null, run:0, t:0, man:undefined, done:{}, map:false, donePath:null };
+/* the app reports the kit in its state: {dir: where gen/ is, man: kit/manifest.json's text or ''} (none in a browser preview: no kit) */
+function kitMan(){ if (kit.man === undefined && S.kit) { try { kit.man = JSON.parse(S.kit.man || 'null'); } catch(e){ kit.man = null; } } return kit.man || null; }
+function kitReady(){ const m = kitMan(); return !!(m && m.v === KIT_V) && !kit.again; }
+/* the disc to read: Disc 1 if it's chosen, else the first that is (every file the kit reads is the same on all four) */
+function kitDisc(){ const d = S.discs || []; for (const i of [0,1,2,3]) if ((d[i]||{}).ok) return i; return -1; }
+function kitDue(){ return !!S.kit && kitDisc() >= 0 && !kitReady(); }
+function kitCheck(){ const i = kitDisc(); if (kitDue() && !kit.busy && kit.errFor !== (S.discs[i]||{}).path && App.menuUp()) kitBuild(i); }
+async function kitRest(){ if (performance.now() - kit.t > 30) { await new Promise(r => setTimeout(r, 0)); kit.t = performance.now(); } }
+function kitShow(){ const h = kitStatus(); document.querySelectorAll('.kitst').forEach(e => { e.innerHTML = h; }); }
+/* Kit 6 adds base item names. The two bytes before the name are not text.
+   Keep the manifest ASCII and skip the unused records on the USA discs. */
+function discItems(bytes){
+  const out = {};
+  if (!bytes || bytes.length < 136 * 160) return out;
+  for (let id = 1; id <= 136; id++) {
+    const start = (id - 1) * 160;
+    if (bytes[start] !== id) continue;
+    let name = '', i = start + 42;
+    for (; i < start + 62 && bytes[i] >= 32 && bytes[i] <= 126; i++) name += String.fromCharCode(bytes[i]);
+    if (!bytes[i] && name && name !== 'enpty') out[id] = name.replace(/_/g, ' ');
+  }
+  return out;
+}
+/* the disc file in a slot, read through the app. A read that goes on from the one before brings the next 256 KB along, so the monsters'
+   archive or a movie isn't thousands of small calls. rest: awaited before each. */
+const AHEAD = 262144;
+function discReader(slot, rest){
+  const all = +App.raDiscSize(slot); let buf = null, at = 0, last = -1;
+  const get = (o, n) => { const b = App.raDiscRead(slot, o, n); if (b.slice(0,4) === 'ERR:') throw new Error(b.slice(4)); return b64u8(b); };
+  return async (o, n) => { await rest(); const on = last >= 0 && o >= last && o - last < 65536; last = o + n;
+    if (buf && o >= at && o + n <= at + buf.length) return buf.slice(o - at, o - at + n);
+    const m = Math.min(AHEAD, all - o); if (!on || n >= m) return get(o, n);
+    buf = get(o, m); at = o; return buf.slice(0, n); };
+}
+async function kitBuild(slot){
+  const path = S.discs[slot].path, run = ++kit.run;
+  const alive = () => { if (kit.run !== run || ((S.discs||[])[slot]||{}).path !== path) throw KIT_STOP; };   /* asked again, or another file chosen */
+  kit.busy = true; kit.err = ''; kit.errFor = null; kit.n = 0; kit.of = 0; kitShow();
+  if (kit.donePath !== path) { kit.done = {}; kit.map = false; kit.donePath = path;
+    /* 0.8: a version 4 kit keeps what it has (the files are still there); SYSTEM > DISC PICTURES (kitAgain) makes them all */
+    const old = kitMan(); if (old && !kit.again && KIT_KEEPS.indexOf(old.v) >= 0 && old.pics && old.map) { Object.assign(kit.done, old.pics); kit.map = true; } }
+  try {
+    const sec = (await RH.open(discReader(slot, async () => { await kitRest(); alive(); }), +App.raDiscSize(slot))).sec;
+    const d = await KDArt.iso(sec);
+    if (!KDArt.discNo(d)) throw new Error('That disc isn\'t Koudelka (USA).');
+    if (!kit.map) {   /* the rooms' maps first: 92 rooms, two small parts of one file each, and each room's plan */
+      const map = await KDMap.build(d, async () => { await kitRest(); alive(); }, async (name, p) => {
+        const r = App.kitWrite('kit/' + name + '.png', KDArt.png64(p));
+        if (r !== 'ok') throw new Error('Could not save a room\'s plan. ' + String(r).replace(/^ERR:/, ''));
+        kit.done[name] = {w: p.w, h: p.h}; });
+      const r = App.kitWrite('kit/map.json', KDMap.json64(map));
+      if (r !== 'ok') throw new Error('Could not save the map. ' + String(r).replace(/^ERR:/, ''));
+      kit.map = true; alive();
+    }
+    const items = discItems(await d.read('MENU/ITEMS/ITMTBL.ITM')); alive();
+    /* what lives in each room (0.14): the rooms' own numbers from the map just made, or from the one an older kit left */
+    let map; try { map = JSON.parse(App.kitRead('kit/map.json')); } catch(e) {}
+    if (!map || !map.rooms) throw new Error('The rooms\' map can\'t be read back.');
+    { const f = await KDMap.foes(d, map.rooms, async () => { await kitRest(); alive(); });
+      const r = App.kitWrite('kit/foes.json', KDMap.json64(f));
+      if (r !== 'ok') throw new Error('Could not save the monsters\' list. ' + String(r).replace(/^ERR:/, '')); }
+    const was = kitMan(), names = was && KIT_WHOLE.indexOf(was.v) >= 0 && was.map && was.pics && Object.keys(was.pics).every(x => kit.done[x]) ? [] : await KDArt.steps(d); alive();   /* reads the monsters' archive through once (43 MB) to list the enemy types */
+    kit.of = names.length; kit.n = names.filter(x => kit.done[x]).length; kitShow();   /* the plans are done already and aren't counted */
+    for (const name of names) {
+      if (kit.done[name]) continue;
+      const p = await KDArt.make(d, name), jpg = /^cam\//.test(name); alive();
+      if (KDArt.blank(p)) { kit.done[name] = {w: p.w, h: p.h, none: 1}; kit.n++; kitShow(); continue; }   /* nothing to see: no file */
+      const r = App.kitWrite('kit/' + name + (jpg ? '.jpg' : '.png'), jpg ? KDArt.jpg64(p, 0.88) : KDArt.png64(p));
+      if (r !== 'ok') throw new Error('Could not save a picture. ' + String(r).replace(/^ERR:/, ''));
+      kit.done[name] = jpg ? {w: p.w, h: p.h, f: 'jpg'} : {w: p.w, h: p.h};
+      kit.n++; kitShow(); await kitRest(); alive();
+      if (!App.menuUp()) throw KIT_STOP;   /* the game is on: carries on the next time the menu is up */
+    }
+    const man = {v: KIT_V, t: Date.now(), disc: KDArt.discNo(d), map: 1, foes: 1, items, pics: Object.assign({}, kit.done)};
+    const r = App.kitWrite('kit/manifest.json', btoa(JSON.stringify(man)));
+    if (r !== 'ok') throw new Error('Could not save the pictures\' list. ' + String(r).replace(/^ERR:/, ''));
+    kit.man = man; kit.again = false; kit.done = {}; kit.map = false;
+  } catch(e) {
+    if (e !== KIT_STOP) { kit.errFor = path; kit.err = String(e && e.message || e);
+      if (/\.cue/.test(kit.err)) kit.err = 'Disc pictures need the .bin or .chd, not the .cue.'; }
+  }
+  if (kit.run !== run) return;   /* a newer run took over */
+  kit.busy = false;
+  kitLook(); refresh();
+}
+function kitRetry(){ kit.errFor = null; kit.err = ''; refresh(); }
+/* SYSTEM > DISC PICTURES: make them again (the old ones stay up until the new are whole) */
+function kitAgain(){ if (kit.busy || kitDisc() < 0) return; kit.again = true; kit.done = {}; kit.map = false; kit.errFor = null; kit.err = ''; refresh(); }
+function kitVal(){ return kit.busy ? (kit.of ? kit.n + '/' + kit.of : 'READING') : kitReady() ? 'MADE' : kitDisc() < 0 ? 'NO DISC YET' : kit.err ? 'NOT MADE' : 'WAITING'; }
+function kitNote(){ return kit.err ? kit.err : kitReady() ? 'The pictures, names and maps that the menu and Link show, made from your Disc ' + (kitMan().disc || 1) + '. Press to make them again.'
+  : 'Made from your own disc the first time one is chosen. Nothing from the game comes with the app.'; }
+/* on the launcher's line: the count while making them, and a note that the game can start meanwhile */
+const KIT_READS = 'READING THE DISC FOR ITS PICTURES: YOU CAN START NOW';   /* the longest it says: the line keeps room for it from the start */
+function kitStatus(){ return !kitDue() ? '' : kit.err ? lines([['DISC PICTURES NOT MADE','r']]) : kit.busy ? lines([[kit.of ? 'DISC PICTURES '+kit.n+'/'+kit.of+': YOU CAN START NOW' : KIT_READS,'g']]) : ''; }
+function kitUrl(name){ const m = kitMan(), p = m && m.pics && m.pics[name]; return p && !p.none && (m.v === KIT_V || KIT_KEEPS.indexOf(m.v) >= 0) && S.kit ? 'file://' + S.kit.dir + '/kit/' + name + '.png?' + m.t : ''; }   /* 0.8: a version 4 kit's pictures stay up while the descriptions are added */
+
+/* ---------------- menu music (0.14, Dual Playbook 05 "Launcher: menu music") ----------------
+   The music of the game's opening, on the launcher only: never over the game or the pause menu. This page reads it from the player's
+   disc and decodes it (kdmusic.js: which piece, and why), once, after the disc's pictures, and hands it to the app in pieces; the app
+   keeps the file, counts the tries and plays it (TitleMusic.java). Nothing waits for it: START, leaving the app or another disc calls it
+   off within a break (30 ms), and it's made the next time the launcher is up. S.titleMusic: none, working, ready or failed. */
+const mus = { busy: false, t: 0, err: '' };
+function launcherUp(){ return !S.running && stack[0] === 's-launch'; }
+/* asked at every refresh; the app changes nothing when it's already so, and stays silent whatever this says while a game is on or the app is away */
+function music(){ try { App.titleMusic(launcherUp() && S.opts.music !== false && !S.opts.muted && S.titleMusic === 'ready'); } catch(e){} }
+function musicCheck(){ if (launcherUp() && S.opts.music !== false && S.titleMusic === 'none' && !mus.busy && !kit.busy && kitDisc() >= 0 && App.menuUp()) musicMake(false); }
+window.musicWake = function(){ load(); musicCheck(); music(); };   /* the app is back in front */
+async function musicMake(again){
+  const slot = kitDisc(); if (slot < 0 || mus.busy) return;
+  const path = S.discs[slot].path, run = +App.musicBegin(!!again); if (!run) return;
+  const rest = async () => { if (performance.now() - mus.t <= 30) return;
+    await new Promise(r => setTimeout(r, 0)); mus.t = performance.now();
+    if (!App.musicLive(run) || ((S.discs||[])[slot]||{}).path !== path) throw KIT_STOP; };
+  mus.busy = true; mus.err = ''; let off = false;
+  try {
+    const disc = await RH.open(discReader(slot, rest), +App.raDiscSize(slot));
+    const f = (await KDArt.iso(disc.sec)).files[KDMusic.FILE]; if (!f) throw new Error('That disc has no opening movie.');
+    await KDMusic.make(disc.raw, f, rest, u => { const r = App.musicPut(run, u8b64(u));
+      if (r !== 'ok') throw r === 'ERR:stopped' ? KIT_STOP : new Error('Could not save the music. ' + String(r).replace(/^ERR:/, '')); });
+  } catch(e) { if (e === KIT_STOP) off = true; else mus.err = String(e && e.message || e) || 'It can\'t be read.'; }
+  mus.busy = false;
+  if (off) App.musicStopped(run); else App.musicEnd(run, mus.err);   /* the app refreshes this page */
+}
+function u8b64(u){ let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); }
+/* GAMEPLAY > MENU MUSIC's note, and SYSTEM > RECORD TITLE MUSIC (on the launcher only) */
+function musicNote(){ const s = S.titleMusic; return S.opts.music === false ? 'Off: the launcher is silent.' : S.opts.muted ? 'SOUND is off, so the launcher is silent too.'
+  : s === 'working' ? 'Being recorded from your disc.' : s === 'failed' ? 'Not recorded.' + (S.running ? '' : ' SYSTEM > RECORD TITLE MUSIC tries again.') : s === 'ready' ? 'The music of the game\'s opening, on the launcher only.'
+  : kitDisc() < 0 ? 'Recorded from your own disc once one is chosen.' : 'Recorded from your disc after its pictures.'; }
+function musicRow(){ const s = S.titleMusic; return s === 'working' ? {label:'RECORD TITLE MUSIC', val:'RECORDING', key:'recmus', off:true}
+  : asks('music', 'RECORD TITLE MUSIC', 'recmus', {off: kitDisc() < 0 || kit.busy, note: s === 'failed' ? 'Not recorded. ' + (mus.err || 'Press to try again.') : 'Records the menu music from your disc again.'}); }
+function kitLook(){
+  const u = kitUrl('title'), bg = $('kitbg');
+  document.body.classList.toggle('kit', !!u);
+  if (!u) { bg.innerHTML = ''; bg.removeAttribute('data-u'); return; }
+  const t = kitMan().pics.title;
+  bg.style.setProperty('--kar', (t.h / t.w).toFixed(4));
+  if (bg.getAttribute('data-u') !== u) {
+    bg.setAttribute('data-u', u);
+    bg.innerHTML = '<div class="kb"><img class="title" alt="" src="'+u+'" style="width:100%"></div>';
+  }
+}
+/* ---------------- controller navigation ----------------
+   The app sends navKey('up'|'down'|'left'|'right'|'ok'|'back'|'start') for controller buttons while the menu is up.
+   On the standard-layout pages (and SAVE STATES) the d-pad goes to the nearest button that way, on to the next column at a
+   column's foot; elsewhere up/down and left/right both step through the screen's items in order. */
+function navItems(){ return [...document.querySelector('.screen.on').querySelectorAll('[data-nav]:not(.off), input')].filter(e => e.offsetParent); }
+function focusFirst(){ if (tour.on) return; const it = navItems(); if (!it.length || document.querySelector('.screen.on').contains(document.activeElement)) return;
+  const st = document.querySelector('.screen.on [data-first], .screen.on [data-key="resume"]'); (st || it[0]).focus({preventScroll:true}); }
+window.navKey = function(k){
+  if (tour.on) { tourKey(k); return; }   /* the pad works the tour: OK or right NEXT, left and BACK a step back */
+  if (cur() === 's-lic' && (k === 'up' || k === 'down')) { licScroll(k === 'down' ? 1 : -1); return; }
+  if (cur() === 's-cards' && (k === 'left' || k === 'right')) { cardStep(k === 'right' ? 1 : -1); return; }
+  if (cur() === 's-cards' && (k === 'up' || k === 'down') && KDCard.scroll($('s-cards'), k === 'down' ? 1 : -1)) return;   /* its list, while that's open */
+  const it = navItems(); if (!it.length) return;
+  const a = document.activeElement; let i = it.indexOf(a);
+  if (k === 'ok') { if (i >= 0) a.click(); else it[0].focus(); return; }
+  if (k === 'back') { back(); return; }
+  /* START: back to the game, or the launcher's top button; on the launcher's other pages it does nothing (0.14: it started the game from SETTINGS) */
+  if (k === 'start') { if (S.running) App.resume(); else if (cur() === 's-launch') primary(); return; }
+  /* SAVE STATES is a grid: the d-pad goes to the nearest button that way (down from the bottom cards reaches BACK) */
+  if (cur() === 's-states' && i >= 0) { const j = nearest(it, a, k); if (j) { j.focus(); j.scrollIntoView({block:'nearest'}); } return; }
+  if (document.querySelector('.screen.on.std') && i >= 0) {
+    /* past the bottom of a column, down goes on to the top of the next (the buttons' reading order), and from the last to the
+       first; up the other way */
+    let j = nearest(it, a, k);
+    if (!j && (k === 'up' || k === 'down')) j = it[(i + (k === 'down' ? 1 : -1) + it.length) % it.length];
+    if (j) { j.focus(); j.scrollIntoView({block:'nearest'}); }
+    return;
+  }
+  /* ACHIEVEMENTS: up and down a row (BACK, at the top, after the last), left and right a group; the mark moves, the
+     rows aren't built again (their pictures stay) */
+  if (cur() === 's-ach' && (k === 'left' || k === 'right')) { achGroup(k === 'right' ? 1 : -1); return; }
+  const d = (k === 'down' || k === 'right') ? 1 : -1;
+  i = i < 0 ? 0 : (i + d + it.length) % it.length;
+  if (cur() === 's-ach') { achShow(it[i]); return; }
+  it[i].focus(); it[i].scrollIntoView({block:'nearest'});
+};
+function nearest(it, a, k){
+  const c = e => { const r = e.getBoundingClientRect(); return [r.left + r.width/2, r.top + r.height/2]; }, [ax, ay] = c(a);
+  const dx = k === 'right' ? 1 : k === 'left' ? -1 : 0, dy = k === 'down' ? 1 : k === 'up' ? -1 : 0;
+  let best = null, bd = 1e9;
+  it.forEach(e => { if (e === a) return; const [x, y] = c(e), along = (x - ax) * dx + (y - ay) * dy, off = Math.abs(dx ? y - ay : x - ax);
+    if (along > 1) { const s = along + 2 * off; if (s < bd) { bd = s; best = e; } } });
+  return best;
+}
+document.addEventListener('keydown', e => { if (e.key !== 'Enter' || e.repeat) return; if (tour.on) { e.preventDefault(); tourKey('ok'); return; }
+  if (document.activeElement && document.activeElement.classList.contains('nav')) document.activeElement.click(); });
+
+/* ---------------- APP TOUR: the launcher's (0.14, Dual Playbook 14; Mega Man Legends Dual's, in this menu's look) ----------------
+   One step at a time: a gold frame round the part the step is about (a button, or the line under them), the rest dimmed, and a card saying what
+   it does. The steps are built at each draw from the rows the launcher has and the discs' state. It starts by itself the first time the
+   launcher shows with no game running; DONE or SKIP marks it seen (localStorage kd.menuTour; Link's own is kd_tour). SETTINGS > GAMEPLAY > APP
+   TOUR shows it again. Taps reach only the card's two buttons; the pad works it (navKey). */
+const TOUR_KEY = 'kd.menuTour';
+const tour = {on: false, i: 0, asked: false, steps: [], last: null};
+function tourSeen(){ try { return localStorage[TOUR_KEY] === '1'; } catch(e) { return false; } }
+/* [title, words, what it frames: a row's data-key, 'line' or null] */
+function tourSteps(){
+  const d = S.discs || [], r = S.resume, s = [], any = d.some(x => x && x.name), ok = d.filter(x => x && x.ok).length;
+  const has = k => !!document.querySelector('#s-launch [data-key="'+k+'"]');
+  s.push(['WELCOME', 'Koudelka Dual plays your own Koudelka discs, with Koudelka Link beside the game: the party, their skills and items, every room\'s map, where to go next and each battle, read live from the game.', null]);
+  if (!S.storage) s.push(['ALLOW FILE ACCESS', 'The app needs to read your files to find your discs and keep your saves. ALLOW FILE ACCESS asks for it.', 'allow']);
+  else if (!any) s.push(['YOUR DISCS', 'The app needs your own four Koudelka (USA) discs: .chd files, or .bin with .cue. Nothing from the game comes with the app.', 'line']);
+  else if (!ok) s.push(['DISCS NOT FOUND', 'The discs you picked are not where they were. CHANGE DISCS picks them again.', 'line']);
+  else s.push(['THIS LINE', 'Where you left off, or which discs are ready. The first time, the app also makes its pictures and maps from your disc here; you can play meanwhile.', 'line']);
+  const lit = ok ? '' : ' It lights up once a disc is chosen.';
+  if (has('cont')) s.push(['CONTINUE', 'Picks up where you left off. The app keeps your place when you leave a game, and every 5 minutes while you play.' + lit, 'cont']);
+  if (has('start')) s.push(['START GAME', 'Starts the disc from the beginning. A save on the memory card loads from the game\'s own CONTINUE.' + (r ? ' It asks first: press it again.' : '') + lit, 'start']);
+  if (has('states')) s.push(['SAVE STATES', 'Four slots, each with a picture of where it was made. From here a slot starts the game; in the pause menu it saves too.' + (stUsed() ? '' : ' It lights up once you have saved one.'), 'states']);
+  if (has('discs')) s.push([any ? 'CHANGE DISCS' : 'PICK DISCS', 'Choose the image of each disc once: the app remembers them, and checks that each is the right one. INSERT DISC in the pause menu swaps them when the game asks.', 'discs']);
+  s.push(['SETTINGS', 'The picture and SCREEN LOOK, rewind and mods, Link, the buttons, the memory card, RetroAchievements and the BIOS. APP TOUR in GAMEPLAY shows this again.', 'settings']);
+  if (has('exit')) s.push(['EXIT', 'Closes the app.', 'exit']);
+  s.push(['IN PLAY', 'Back, a controller\'s Home button, SELECT and START together, or the button with three lines among the touch controls opens the pause menu. Hold L3 and press another button for save slot 1, fast forward and rewind.', null]);
+  s.push(['THE LINK SCREEN', 'Link has a tour of its own. It starts by itself the first time you play, once the game is calm.', null]);
+  return s;
+}
+function tourEl(part){ return !part ? null : part === 'line' ? document.querySelector('#s-launch .line') : document.querySelector('#s-launch [data-key="'+part+'"]'); }
+function tourStart(){ tour.on = true; tour.i = 0; tour.asked = true; disarm(); tourDraw(); }
+function tourEnd(seen){ tour.on = false; if (seen) { try { localStorage[TOUR_KEY] = '1'; } catch(e) {} } const el = $('tour'); el.classList.remove('on'); el.innerHTML = ''; tour.last = null; setTimeout(focusFirst, 0); }
+function tourNext(){ if (tour.i >= tour.steps.length - 1) tourEnd(true); else { tour.i++; tourDraw(); } }
+function tourBack(){ if (tour.i === 0) tourEnd(true); else { tour.i--; tourDraw(); } }
+function tourKey(k){ if (k === 'ok' || k === 'right') tourNext(); else if (k === 'left') { if (tour.i > 0) tourBack(); } else if (k === 'back') tourBack(); }
+function tourAgain(){ stack = ['s-launch']; disarm(); refresh(); show('s-launch'); setTimeout(tourStart, 0); }
+/* at each draw: starts by itself on the launcher (no game running, the app's report in, not seen, not yet this run); drawn again while it's up */
+function tourCheck(){
+  if (tour.on) { if (cur() !== 's-launch' || S.running) tourEnd(false); else tourDraw(); return; }
+  if (tour.asked || tourSeen() || cur() !== 's-launch' || S.running || !S.version) return;
+  setTimeout(function(){ if (!tour.on && !tour.asked && cur() === 's-launch' && !S.running) tourStart(); }, 0);
+}
+function tourDraw(){
+  const el = $('tour'); tour.steps = tourSteps(); tour.i = Math.max(0, Math.min(tour.i, tour.steps.length - 1));
+  const [title, words, part] = tour.steps[tour.i], n = tour.steps.length, rem = parseFloat(document.documentElement.style.fontSize) || 1;
+  /* the cursor goes to the row the step is about; on any other step no row keeps it */
+  const pe = tourEl(part);
+  if (pe && pe.hasAttribute('data-nav') && !pe.classList.contains('off')) { pe.focus({preventScroll: true}); }
+  else if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  if (pe) pe.scrollIntoView({block: 'nearest'});
+  const btn = (label, js, cls) => '<span class="tbn'+cls+'" role="button" aria-label="'+label+'" onclick="'+js+'">'+T(label, cls ? 'y' : 'w')+'</span>';
+  el.innerHTML = '<div class="tdim"></div><div class="tcard" style="width:'+Math.min(innerWidth / rem - 12, 300)+'rem">'
+    + '<div class="thd">'+T(title, 'y')+'<span class="sp"></span>'+T((tour.i + 1) + '/' + n, 'g')+'</div>'
+    + '<div class="twd">'+words.split(' ').map(w => T(w, 'w')).join('')+'</div>'
+    + '<div class="tbtns">'+btn(tour.i ? 'BACK' : 'SKIP', 'tourBack()', '')+btn(tour.i === n - 1 ? 'DONE' : 'NEXT', 'tourNext()', ' go')+'</div></div>';
+  el.classList.add('on');
+  /* the frame: the part clamped 3 px inside the screen, the gold line 2 px outside it; the dim is its shadow */
+  let fr = null; const W = innerWidth, H = innerHeight, g = 6;
+  if (pe && pe.offsetParent) { const q = pe.getBoundingClientRect(), x0 = Math.max(3, q.left), y0 = Math.max(3, q.top), x1 = Math.min(W - 3, q.right), y1 = Math.min(H - 3, q.bottom);
+    if (x1 > x0 && y1 > y0) fr = [x0, y0, x1 - x0, y1 - y0]; }
+  if (fr) { el.querySelector('.tdim').remove(); const f = document.createElement('div'); f.className = 'tfr';
+    f.style.cssText = 'left:'+(fr[0]-4)+'px;top:'+(fr[1]-4)+'px;width:'+(fr[2]+8)+'px;height:'+(fr[3]+8)+'px'; el.insertBefore(f, el.firstChild); }
+  /* the card: the middle of the bigger space above or below the frame, clear of its gold line; else the other; else beside it (the wider side,
+     the card as narrow as that is); smaller words where it still doesn't fit; with no frame, the middle of the screen */
+  const card = el.querySelector('.tcard'), wd = card.querySelector('.twd'); let ch = card.offsetHeight, cw = card.offsetWidth, pos = 'middle', left = (W - cw) / 2, top = (H - ch) / 2;
+  if (fr) {
+    const sp = [['above', 2, fr[1] - g], ['below', fr[1] + fr[3] + g, H - 2]].sort((a, b) => (b[2] - b[1]) - (a[2] - a[1]));
+    let at = sp.find(s => s[2] - s[1] >= ch);
+    for (const z of [.85, .72]) { if (at) break; wd.style.zoom = z; ch = card.offsetHeight; at = sp.find(s => s[2] - s[1] >= ch); }
+    if (at) { pos = at[0]; top = Math.round((at[1] + at[2]) / 2 - ch / 2); left = Math.round(Math.max(2, Math.min(W - 2 - cw, fr[0] + fr[2] / 2 - cw / 2))); }
+    else {
+      wd.style.zoom = ''; const sd = [['right', fr[0] + fr[2] + g, W - 2], ['left', 2, fr[0] - g]].sort((a, b) => (b[2] - b[1]) - (a[2] - a[1]))[0];
+      if (cw > sd[2] - sd[1]) card.style.width = Math.floor(sd[2] - sd[1]) + 'px';
+      ch = card.offsetHeight; cw = card.offsetWidth;
+      for (const z of [.85, .72, .6]) { if (ch <= H - 4) break; wd.style.zoom = z; ch = card.offsetHeight; }
+      pos = sd[0]; left = Math.round((sd[1] + sd[2]) / 2 - cw / 2); top = Math.round(Math.max(2, Math.min(H - 2 - ch, fr[1] + fr[3] / 2 - ch / 2)));
+    }
+  }
+  card.style.left = Math.round(left) + 'px'; card.style.top = Math.round(top) + 'px';
+  const cr = card.getBoundingClientRect(), wr = wd.getBoundingClientRect();
+  tour.last = {step: tour.i, title: title, words: words, part: part, frame: fr, card: [cr.left, cr.top, cr.width, cr.height], wordsBox: [wr.left, wr.top, wr.width, wr.height], pos: pos,
+    buttons: [...card.querySelectorAll('.tbn')].map(b => { const q = b.getBoundingClientRect(); return [b.getAttribute('aria-label'), q.left, q.top, q.width, q.height]; }),
+    focus: document.activeElement && document.activeElement.getAttribute ? document.activeElement.getAttribute('data-key') : null};
+}
+/* test hooks (Dual Playbook 14) */
+window._menuTour = function(){ return {on: tour.on, i: tour.i, steps: tour.steps.map(s => [s[0], s[2]]), card: tour.last, seen: tourSeen()}; };
+window._menuTourGo = function(n){ if (n < 0) { tourEnd(false); return; } if (!tour.on) { tour.on = true; tour.asked = true; } tour.i = n; tourDraw(); };
+window._menuTourReset = function(){ try { delete localStorage[TOUR_KEY]; } catch(e) {} tour.asked = false; };
+
+/* ---------------- start: draw now, and again once the font atlas is made ----------------
+   The atlas also goes to the app once, for RetroAchievements' cards over the game (CardView draws them in these letters) */
+refresh();
+(function waitFont(){ if (window.fontReady) { render(); try { if (App.raFont) App.raFont(FONT.w); } catch(e){} } else setTimeout(waitFont, 30); })();
+</script>
+<!-- the backdrop (0.7, Dual Playbook 05 "the pixel-scene backdrop"): Nemeton Monastery over the sea at night, PS1 limits, drawn in
+     code (nothing from the game); MainActivity.showMenu wakes and sleeps it, SYSTEM > MENU BACKDROP turns it off -->
+<script src="scene.js"></script>
+<script>sceneLook(); sceneFit(); try { if (!App.menuUp()) sceneSleep(); } catch(e){}   /* the game started straight away, before this page was up */</script>
+</body>
+</html>

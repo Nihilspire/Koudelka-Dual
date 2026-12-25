@@ -1,0 +1,43 @@
+# From the playbook's templates\gitignore.txt, 2026-12-08.
+
+# Signing: never in git, never in a source zip
+tools/*.keystore*
+*.jks
+*.keystore
+*.pass
+
+app/signing/*.pass
+
+# Build output, for Xenogears Dual's layout (check against the base at the fork).
+# app/out/lib/arm64-v8a stays in: the prebuilt core and JNI library, so the core needn't be rebuilt.
+third_party/
+work/
+core/obj/
+core/*.so
+toolchain/sysroot/
+app/gen/
+app/obj/
+app/dex/
+app/*.apk
+app/*.idsig
+
+# Game data and anything derived from it
+*.bin
+*.iso
+*.chd
+*.cue
+*.img
+*.m3u
+*.mcd
+*.mcr
+*.srm
+*.gme
+*.st
+*.state
+Renders/
+Recovered/
+
+# Local
+__pycache__/
+*.idsig
+*.apk
