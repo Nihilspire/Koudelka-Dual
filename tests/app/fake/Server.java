@@ -186,6 +186,12 @@ public final class Server {
         switch (what) {
             case "idle": return Phone.waiting();
             case "storage": Phone.storage = c.optBoolean("yes"); return true;            // allowed, or not, in Android's settings
+            case "docs": Phone.cfg.put("docs", c.getJSONObject("map")); return true;     // what content addresses stand for (Phone.doc)
+            case "vols": Phone.cfg.put("vols", c.getJSONArray("ids")); return true;      // a card put in, or taken out
+            case "drives": Phone.cfg.put("drives", c.getJSONArray("ids")); return true;  // the same for a drive that apps can't read
+            case "volstate": Phone.volState.put(c.getString("id"), c.getString("state")); return true;   // what Android says of a card: mounted, ejecting, unmounted
+            case "say": return Phone.say(c.getString("a"), c.getString("uri"), c.has("uuid") ? c.getString("uuid") : null);   // Android's message about a card, to the apps that listen
+            case "asks": return Phone.asks;
             case "set": {                                                                // a number or a yes/no of the app's, for what a test can't wait for (the five-minute save)
                 Field f = Phone.act.getClass().getDeclaredField(c.getString("f"));
                 f.setAccessible(true);
@@ -235,6 +241,7 @@ public final class Server {
             case "display": if (c.has("add")) Phone.addDisplay(c.getJSONObject("add")); else Phone.removeDisplay(c.getInt("remove")); return true;
             case "turn": Phone.turn(c.getInt("w"), c.getInt("h")); return true;
             case "life": Phone.life(c.getString("to")); return true;
+            case "keep": { android.os.Bundle b = new android.os.Bundle(); Phone.act.onSaveInstanceState(b); return new JSONObject(new HashMap<>(Fake.bag(b))); }   // what the app would find again
             case "permit": {
                 Phone.storage = c.optBoolean("yes");
                 JSONArray p = Phone.asked1.getJSONArray("permission");
@@ -244,9 +251,10 @@ public final class Server {
                 return true;
             }
             case "result": {
-                Intent i = null;
-                if (c.has("uri")) { i = new Intent(); i.setData(Uri.parse(c.getString("uri"))); }
-                Phone.act.onActivityResult(c.getInt("code"), c.optBoolean("ok", true) ? Activity.RESULT_OK : Activity.RESULT_CANCELED, i);
+                boolean away = !Phone.front;                                                // back from the picker: Android gives the answer before onResume
+                if (away) Phone.act.onStart();
+                Phone.answered(c);
+                if (away) { Phone.front = true; Phone.act.onResume(); Phone.post(Phone.class, () -> Phone.act.onWindowFocusChanged(true), 30); }
                 return true;
             }
             case "tree": { JSONArray a = new JSONArray(); for (Phone.Win w : Phone.wins) a.put(new JSONObject().put("display", w.d.id).put("root", Phone.tree(w.decor)).put("focus", w.focus == null ? "" : w.focus.getClass().getSimpleName())); return a; }

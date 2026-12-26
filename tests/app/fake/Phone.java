@@ -16,6 +16,7 @@ import android.net.Uri;
 import android.opengl.GLSurfaceView;
 import android.os.Bundle;
 import android.os.Looper;
+import android.os.ParcelFileDescriptor;
 import android.util.DisplayMetrics;
 import android.view.*;
 import android.webkit.*;
@@ -509,7 +510,105 @@ public final class Phone {
     static final Map<String, Prefs> prefs = new HashMap<>();
 
     static JSONObject asked1;                               // the last startActivityForResult or permission question
+    static int asks;                                        // how many of the first there were
     static File mk(String p) { File f = new File(home, p); f.mkdirs(); return f; }
+
+    // ---- storage as a device has it (0.17): its own at storage/emulated/0 (sdcard leads there, and no app may list the folder above: app.py), a card or a
+    // drive beside it under its ID (cfg "vols"; "noDirs": Android gives the app no folder of its own there). A drive that apps can't see (cfg "drives") is in
+    // mnt/media_rw only, where Android's own file provider reads it.
+    static File primary() { return mk("storage/emulated/0"); }
+    static List<String> ids(String which) { List<String> l = new ArrayList<>(); JSONArray v = cfg.optJSONArray(which); for (int i = 0; v != null && i < v.length(); i++) l.add(v.optString(i)); return l; }
+    /** StorageManager as the app asks it, by name (its volumes came with Android 7; cfg "noVolumes": an older one) */
+    public static final class Volumes {
+        public List<Object> getStorageVolumes() throws Exception {
+            if (cfg.optBoolean("noVolumes")) throw new NoSuchMethodException("getStorageVolumes");
+            List<Object> l = new ArrayList<>(); l.add(new Volume(null)); for (String v : ids("vols")) l.add(new Volume(v)); for (String v : ids("drives")) l.add(new Volume(v)); return l;
+        }
+    }
+    public static final class Volume implements android.os.Parcelable {
+        final String id; Volume(String id) { this.id = id; } public String getUuid() { return id; } public boolean isRemovable() { return id != null; }
+        public String getState() { return id == null ? "mounted" : volState.getOrDefault(id, "mounted"); }
+        public int describeContents() { return 0; }
+        public void writeToParcel(android.os.Parcel p, int f) {}
+    }
+    /** what Android says of a card when it isn't "mounted" (0.19, the command "volstate"): "ejecting" while it's on its way out, "unmounted" for one that's out and still in the slot */
+    static final Map<String, String> volState = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Android's messages to the apps that listen (the command "say"), here about a card: to every receiver whose filter has the action and the kind of address. How many heard it */
+    static final Map<BroadcastReceiver, IntentFilter> ears = Collections.synchronizedMap(new LinkedHashMap<>());
+    static int say(String action, String data, String uuid) {
+        int n = 0;
+        for (Map.Entry<BroadcastReceiver, IntentFilter> e : new ArrayList<>(ears.entrySet())) {
+            Map<String, Object> f = Fake.bag(e.getValue());
+            if (!((Collection<?>) f.getOrDefault("$actions", new ArrayList<>())).contains(action) || !data.startsWith(f.get("$scheme") + ":")) continue;
+            Intent i = new Intent(action, uri(data));
+            if (uuid != null) i.putExtra("android.os.storage.extra.STORAGE_VOLUME", new Volume(uuid));
+            e.getKey().onReceive(act, i); n++;
+        }
+        return n;
+    }
+
+    // ---- Android's file provider: what a content address stands for. {file, name, size, link (where /proc says it is), data, noRow, pipe, kbps, breaks, holds (ms
+    // before it opens, as a cloud's does)}: what the test said (cfg "docs", the command "docs"), else by the document ID, as the provider for storage has it
+    static final Map<Integer, String> links = new java.util.concurrent.ConcurrentHashMap<>();
+    static JSONObject doc(String u) throws Exception {
+        JSONObject all = cfg.optJSONObject("docs"), d = all == null ? null : all.optJSONObject(u);
+        String own = "content://com.android.externalstorage.documents/document/";
+        if (d == null && u.startsWith("content://test/")) d = new JSONObject().put("file", new File(mk("picked"), dec(u.substring(15))).getPath());
+        if (d == null && u.startsWith(own)) {
+            String id = dec(u.substring(own.length())), v = id.substring(0, id.indexOf(':')), rel = id.substring(v.length() + 1);
+            File f = v.equals("primary") ? new File(primary(), rel) : new File(home, "mnt/media_rw/" + v + "/" + rel);
+            if (!f.exists()) f = new File(home, "storage/" + v + "/" + rel);
+            d = new JSONObject().put("file", f.getPath());
+        }
+        if (d == null || !new File(d.getString("file")).isFile()) throw new FileNotFoundException("no such document: " + u);
+        if (!d.has("name")) d.put("name", new File(d.getString("file")).getName());
+        if (!d.has("size")) d.put("size", new File(d.getString("file")).length());
+        return d;
+    }
+    static JSONObject held(JSONObject d) throws Exception { if (d.has("holds")) Thread.sleep(d.getInt("holds")); return d; }
+    static String dec(String s) throws Exception { return java.net.URLDecoder.decode(s.replace("+", "%2B"), "UTF-8"); }
+    static String enc(String s) throws Exception { return java.net.URLEncoder.encode(s, "UTF-8").replace("+", "%20").replace("%21", "!").replace("%27", "'").replace("%28", "(").replace("%29", ")").replace("%7E", "~"); }
+    /** at so many KB a second, and broken off after so many bytes (a drive pulled out) */
+    static InputStream slowly(InputStream in, int kbps, long breaks) {
+        if (kbps <= 0 && breaks <= 0) return in;
+        return new FilterInputStream(in) {
+            long n;
+            @Override public int read(byte[] b, int off, int len) throws IOException {
+                if (breaks > 0 && n >= breaks) throw new IOException("read failed: EIO (I/O error)");
+                int r = super.read(b, off, Math.min(len, 65536));
+                if (r > 0) { n += r; if (kbps > 0) LockSupport.parkNanos(r * 1000000L / kbps * 1000 / 1024); }
+                return r;
+            }
+        };
+    }
+    static android.database.Cursor cursor(String[] cols, Object[] row) {
+        return (android.database.Cursor) java.lang.reflect.Proxy.newProxyInstance(Phone.class.getClassLoader(), new Class<?>[] { android.database.Cursor.class }, (p, m, a) -> switch (m.getName()) {
+            case "moveToFirst" -> true;
+            case "getColumnIndex" -> Arrays.asList(cols).indexOf(a[0]);
+            case "isNull" -> row[(Integer) a[0]] == null;
+            case "getString" -> row[(Integer) a[0]] == null ? null : row[(Integer) a[0]].toString();
+            case "getLong" -> row[(Integer) a[0]] == null ? 0L : ((Number) row[(Integer) a[0]]).longValue();
+            case "close" -> null;
+            default -> throw new UnsupportedOperationException("Cursor." + m.getName());
+        });
+    }
+    /** what the picker hands back: one address as the intent's data, several as its clip */
+    static Intent answer(JSONObject c) throws Exception {
+        if (!c.has("uri") && !c.has("uris")) return null;
+        Intent i = new Intent();
+        if (c.has("uri")) i.setData(uri(c.getString("uri")));
+        JSONArray u = c.optJSONArray("uris");
+        if (u != null) {
+            List<ClipData.Item> l = new ArrayList<>();
+            for (int k = 0; k < u.length(); k++) { ClipData.Item t = new ClipData.Item(""); Fake.bag(t).put("$uri", uri(u.getString(k))); l.add(t); }
+            ClipData d = new ClipData("", new String[0], new ClipData.Item("")); Fake.bag(d).put("$items", l); Fake.bag(i).put("$clip", d);
+        }
+        return i;
+    }
+    static void answered(JSONObject c) {
+        try { act.onActivityResult(c.getInt("code"), c.optBoolean("ok", true) ? Activity.RESULT_OK : Activity.RESULT_CANCELED, answer(c)); }
+        catch (RuntimeException e) { throw e; } catch (Exception e) { throw new RuntimeException(e); }
+    }
 
     // ================================================================ what each call does
     static void install() throws Exception {
@@ -538,9 +637,10 @@ public final class Phone {
         // ---- context, files, permission
         on("Context.getFilesDir", (o, a) -> mk("files"));
         on("Context.getCacheDir", (o, a) -> mk("cache"));
-        on("Context.getExternalFilesDir", (o, a) -> mk("sdcard/Android/data/" + pkg + "/files"));
-        on("Context.getExternalFilesDirs", (o, a) -> new File[] { mk("sdcard/Android/data/" + pkg + "/files") });
-        on("Environment.getExternalStorageDirectory", (o, a) -> mk("sdcard"));
+        on("Context.getExternalFilesDir", (o, a) -> mk("storage/emulated/0/Android/data/" + pkg + "/files"));
+        on("Context.getExternalFilesDirs", (o, a) -> { List<File> l = new ArrayList<>(); l.add(mk("storage/emulated/0/Android/data/" + pkg + "/files"));
+            for (String v : ids("vols")) l.add(cfg.optBoolean("noDirs") ? null : mk("storage/" + v + "/Android/data/" + pkg + "/files")); return l.toArray(new File[0]); });
+        on("Environment.getExternalStorageDirectory", (o, a) -> primary());
         on("Context.getPackageName", (o, a) -> pkg);
         on("Context.getApplicationContext", (o, a) -> act);
         on("Context.getSharedPreferences", (o, a) -> { synchronized (prefs) { Prefs p = prefs.get(a[0]); if (p == null) prefs.put((String) a[0], p = new Prefs(new File(home, "prefs/" + a[0] + ".json"))); return p; } });
@@ -561,12 +661,34 @@ public final class Phone {
         final ContentResolver cr = new ContentResolver(null);
         on("Context.getContentResolver", (o, a) -> cr);
         on("ContentResolver.openOutputStream", (o, a) -> { String u = a[0].toString(); if (!u.startsWith("content://test/")) throw new FileNotFoundException(u); File f = new File(mk("picked"), u.substring(15)); return new FileOutputStream(f); });
+        on("ContentResolver.query", (o, a) -> {              // what a provider says of a document: its name and size, or nothing
+            JSONObject d = doc(a[0].toString()); String[] cols = (String[]) a[1]; Object[] row = new Object[cols.length];
+            for (int i = 0; i < cols.length; i++) row[i] = cols[i].equals("_display_name") ? d.opt("name") : cols[i].equals("_size") ? d.opt("size") : cols[i].equals("_data") ? d.opt("data") : null;
+            return d.optBoolean("noRow") ? null : cursor(cols, row);
+        });
+        on("ContentResolver.openInputStream", (o, a) -> { JSONObject d = held(doc(a[0].toString())); return slowly(new FileInputStream(d.getString("file")), d.optInt("kbps"), d.optLong("breaks", 0)); });
+        on("ContentResolver.openFileDescriptor", (o, a) -> {
+            JSONObject d = held(doc(a[0].toString())); ParcelFileDescriptor p = new ParcelFileDescriptor((ParcelFileDescriptor) null); FileInputStream in = new FileInputStream(d.getString("file"));
+            int fd = 900 + links.size(); links.put(fd, d.optString("link", d.getString("file")));
+            Fake.bag(p).put("$fd", fd); Fake.bag(p).put("$in", in); Fake.bag(p).put("$size", d.optBoolean("pipe") ? -1L : d.optLong("size", 0)); return p;
+        });
+        on("ParcelFileDescriptor.getFd", (o, a) -> Fake.bag(o).get("$fd"));
+        on("ParcelFileDescriptor.getStatSize", (o, a) -> Fake.bag(o).get("$size"));
+        on("ParcelFileDescriptor.getFileDescriptor", (o, a) -> ((FileInputStream) Fake.bag(o).get("$in")).getFD());
+        on("ParcelFileDescriptor.close", (o, a) -> { ((FileInputStream) Fake.bag(o).get("$in")).close(); return null; });
+        on("Os.readlink", (o, a) -> { String s = (String) a[0], l = s.startsWith("/proc/self/fd/") ? links.get(Integer.parseInt(s.substring(14))) : null; if (l != null) return l;
+            try { return Files.readSymbolicLink(java.nio.file.Path.of(s)).toString(); } catch (IOException e) { throw new IOException("readlink failed: ENOENT"); } });
+        on("Context.registerReceiver", (o, a) -> { ears.put((BroadcastReceiver) a[0], (IntentFilter) a[1]); return null; });
+        on("Context.unregisterReceiver", (o, a) -> { if (ears.remove(a[0]) == null) throw new IllegalArgumentException("Receiver not registered: " + a[0]); return null; });
+        on("IntentFilter.addAction", (o, a) -> { @SuppressWarnings("unchecked") List<Object> l = (List<Object>) Fake.bag(o).computeIfAbsent("$actions", k -> new ArrayList<>()); l.add(a[0]); return null; });
+        on("IntentFilter.addDataScheme", (o, a) -> { Fake.bag(o).put("$scheme", a[0]); return null; });
+        on("DocumentsContract.buildDocumentUri", (o, a) -> uri("content://" + a[0] + "/document/" + enc((String) a[1])));
         on("ContentResolver.getPersistedUriPermissions", (o, a) -> new ArrayList<>());
         final Resources res = new Resources(null, null, null);
         on("Context.getResources", (o, a) -> { if (o == act || !(((Thing) o).$get() instanceof Map) || Fake.bag(o).get("display") == null) return res; Resources r = new Resources(null, null, null); Fake.bag(r).put("display", Fake.bag(o).get("display")); return r; });
         on("Resources.getDisplayMetrics", (o, a) -> { Object d = Fake.bag(o).get("display"); return metrics(d instanceof D x ? x : displays.get(0), new DisplayMetrics()); });
         on("Context.getSystemService", (o, a) -> switch ((String) a[0]) {
-            case "display" -> DM; case "input" -> IM; case "window" -> WM; case "activity" -> ACM; default -> null; });
+            case "display" -> DM; case "input" -> IM; case "window" -> WM; case "activity" -> ACM; case "storage" -> new Volumes(); default -> null; });
 
         // ---- the activity
         on("Activity.getWindow", (o, a) -> mainWin.window);
@@ -578,8 +700,10 @@ public final class Phone {
         on("Activity.startActivity Context.startActivity", (o, a) -> { past.add("opens " + Fake.bag(a[0]).get("$action") + " " + Fake.bag(a[0]).get("$data")); return null; });
         on("Activity.startActivityForResult", (o, a) -> {
             Map<String, Object> b = Fake.bag(a[0]);
-            asked1 = new JSONObject().put("action", b.get("$action")).put("code", (int) (Integer) a[1]).put("type", b.get("$type")).put("extras", new JSONObject((Map<?, ?>) b.getOrDefault("$extras", new HashMap<>())));
-            if (cfg.optBoolean("noFileBox")) { asked1 = null; throw new ActivityNotFoundException("No Activity found to handle Intent"); }
+            JSONObject x = new JSONObject(); for (Map.Entry<?, ?> e : ((Map<?, ?>) b.getOrDefault("$extras", new HashMap<>())).entrySet()) x.put((String) e.getKey(), e.getValue() instanceof Uri ? e.getValue().toString() : e.getValue());
+            asked1 = new JSONObject().put("action", b.get("$action")).put("code", (int) (Integer) a[1]).put("type", b.get("$type")).put("cats", b.get("$cats")).put("extras", x);
+            asks++;
+            if (cfg.optBoolean("noFileBox") || cfg.optString("noAction").contains((String) b.get("$action"))) { asked1 = null; throw new ActivityNotFoundException("No Activity found to handle Intent"); }
             return null;
         });
         on("Activity.dispatchKeyEvent", (o, a) -> {            // the app's own is done with it: the focused view, then the activity
@@ -865,6 +989,7 @@ public final class Phone {
         on("Uri.parse", (o, a) -> uri((String) a[0]));
         on("Uri.fromFile", (o, a) -> uri("file://" + ((File) a[0]).getAbsolutePath()));
         on("Uri.toString", (o, a) -> ((Thing) o).$get());
+        on("Uri.getPath", (o, a) -> { String s = (String) ((Thing) o).$get(); int i = s.indexOf("://"), j = i < 0 ? -1 : s.indexOf('/', i + 3); return j < 0 ? null : dec(s.substring(j)); });
         on("Uri.hashCode", (o, a) -> ((Thing) o).$get().hashCode());
         on("Uri.equals", (o, a) -> a[0] instanceof Uri && ((Thing) a[0]).$get().equals(((Thing) o).$get()));
         on("Intent.<init>", (o, a) -> { if (a.length > 0 && a[0] instanceof String s) Fake.bag(o).put("$action", s); if (a.length > 1 && a[1] instanceof Uri u) Fake.bag(o).put("$data", u); return null; });
@@ -872,7 +997,15 @@ public final class Phone {
         on("Intent.getData", (o, a) -> Fake.bag(o).get("$data"));
         on("Intent.setData", (o, a) -> { Fake.bag(o).put("$data", a[0]); return o; });
         on("Intent.setType", (o, a) -> { Fake.bag(o).put("$type", a[0]); return o; });
-        on("Intent.addCategory Intent.addFlags", (o, a) -> o);
+        on("Intent.addCategory", (o, a) -> { Object was = Fake.bag(o).get("$cats"); Fake.bag(o).put("$cats", was == null ? a[0] : was + " " + a[0]); return o; });
+        on("Intent.addFlags", (o, a) -> o);
+        on("Intent.getParcelableExtra", (o, a) -> { Object m = Fake.bag(o).get("$extras"); return m == null ? null : ((Map<?, ?>) m).get(a[0]); });
+        on("Intent.getClipData", (o, a) -> Fake.bag(o).get("$clip"));
+        on("ClipData.getItemCount", (o, a) -> ((List<?>) Fake.bag(o).get("$items")).size());
+        on("ClipData.getItemAt", (o, a) -> ((List<?>) Fake.bag(o).get("$items")).get((Integer) a[0]));
+        on("ClipData$Item.getUri", (o, a) -> Fake.bag(o).get("$uri"));
+        on("BaseBundle.putString BaseBundle.putInt BaseBundle.putBoolean", (o, a) -> { Fake.bag(o).put((String) a[0], a[1]); return null; });
+        on("BaseBundle.getString BaseBundle.getInt BaseBundle.getBoolean", (o, a) -> { Object v = Fake.bag(o).get(a[0]); return v == null && a.length > 1 ? a[1] : v; });
         on("Intent.putExtra", (o, a) -> { @SuppressWarnings("unchecked") Map<String, Object> m = (Map<String, Object>) Fake.bag(o).computeIfAbsent("$extras", k -> new HashMap<String, Object>()); m.put((String) a[0], a[1]); return o; });
 
         // ---- pictures
@@ -979,16 +1112,20 @@ public final class Phone {
         switch (what) {
             case "create" -> {
                 mainWin = window(act, displays.get(0), act);
-                act.onCreate(null);
+                Bundle b = null; JSONObject was = cfg.optJSONObject("saved");   // made again by Android, after it needed the memory: what the app had kept, and the picker's answer
+                if (was != null) { b = new Bundle(); for (Iterator<String> i = was.keys(); i.hasNext();) { String k = i.next(); Fake.bag(b).put(k, was.opt(k)); } }
+                act.onCreate(b);
                 act.onStart();
                 mainWin.shown = true; wins.add(mainWin);
+                JSONObject r = cfg.optJSONObject("result");
+                if (r != null) answered(r);
                 act.onResume(); front = true;
                 askLayout();
                 post(Phone.class, () -> act.onWindowFocusChanged(true), 30);
             }
             case "pause" -> { if (!front) return; front = false; act.onPause(); act.onStop(); act.onWindowFocusChanged(false); }
             case "resume" -> { if (front) return; front = true; act.onStart(); act.onResume(); post(Phone.class, () -> act.onWindowFocusChanged(true), 30); }
-            case "destroy" -> { if (front) { front = false; act.onPause(); act.onStop(); } act.onDestroy(); mainWin.shown = false; wins.remove(mainWin); for (GL g : new ArrayList<>(GL.all)) g.look(); over = true; }
+            case "destroy" -> { if (front) { front = false; act.onPause(); act.onStop(); } act.onDestroy(); if (!ears.isEmpty()) fault("Activity has leaked IntentReceiver " + ears.keySet(), null); mainWin.shown = false; wins.remove(mainWin); for (GL g : new ArrayList<>(GL.all)) g.look(); over = true; }
             case "focus off" -> act.onWindowFocusChanged(false);
             case "focus on" -> act.onWindowFocusChanged(true);
             default -> throw new IllegalArgumentException(what);

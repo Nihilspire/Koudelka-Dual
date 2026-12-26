@@ -519,6 +519,15 @@ JNIEXPORT void JNICALL J(setVariable)(JNIEnv *e, jclass c, jstring k, jstring v)
    pthread_mutex_unlock(&g_var_lock);
 }
 
+/* The core's own retro_unload_game does nothing: the disc's file stays open until the next game is loaded. On an SD card
+ * that goes out that's a file still open there, and Android ends the app for it (0.19: cardsig.c, CardWatch.java). So the
+ * disc is taken out of the drive first, the way a frontend does it: the place after the last disc. */
+static void unload_game(void)
+{
+   if (g_disk_have && g_disk.set_image_index && g_disk.get_num_images) g_disk.set_image_index(g_disk.get_num_images());
+   retro_unload_game();
+}
+
 /* ---- loading a game and the pad type ----
  * loadGame also loads the memory card file: a file that isn't a formatted card is kept aside as .bad-<time> and a
  * fresh card is used (cardStatus tells Java which happened). From 0.14 it refuses a disc that isn't Koudelka's before the
@@ -531,11 +540,11 @@ JNIEXPORT jboolean JNICALL J(loadGame)(JNIEnv *e, jclass c, jstring jpath, jstri
    memset(&gi, 0, sizeof(gi)); gi.path = path;
    g_card_status = CARD_NEW; g_bad_id[0] = 0;
    W("loading the disc (retro_load_game)");
-   if (!retro_load_game(&gi)) { W("idle: the disc didn't load"); LOGE("load failed: %s", path); return JNI_FALSE; }
+   if (!retro_load_game(&gi)) { unload_game(); W("idle: the disc didn't load"); LOGE("load failed: %s", path); return JNI_FALSE; }
    if (!our_disc(CdromId)) {
       snprintf(g_bad_id, sizeof(g_bad_id), "%s", CdromId);
       LOGE("not a Koudelka disc: %s (%s)", CdromId, path);
-      retro_unload_game();
+      unload_game();
       g_scratch = NULL; g_card_status = WRONG_DISC;
       W("idle: the disc isn't Koudelka's");
       return JNI_FALSE;
@@ -555,7 +564,7 @@ JNIEXPORT jboolean JNICALL J(loadGame)(JNIEnv *e, jclass c, jstring jpath, jstri
       W("reading the memory card");
       g_card_status = read_card(g_srm_path, sram);
       if (g_card_status == CARD_IO_ERROR) {
-         retro_unload_game();
+         unload_game();
          g_scratch = NULL;
          W("idle: the memory card couldn't be read");
          return JNI_FALSE;
@@ -943,7 +952,7 @@ JNIEXPORT void JNICALL J(unload)(JNIEnv *e, jclass c)
    kd_ra_live(0);
    rw_free();
    W("unloading the disc");
-   retro_unload_game();
+   unload_game();
    g_loaded = 0;
    g_scratch = NULL;
    W("idle, no disc");

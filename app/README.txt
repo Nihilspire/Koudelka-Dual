@@ -6,6 +6,86 @@ KOUDELKA DUAL - Koudelka (PlayStation, 4 discs) with Koudelka Link on the second
   running game or your own disc, the letters are the app's own pixel font, and the pictures, the maps and the menu's music are made
   on the device from your disc.
 
+0.19 (2026-12-25): an SD card that goes out or comes in while the app is open. The four faults of 0.18 with it are mended, and two
+more that came up on the way.
+
+  THE CARD TAKEN OUT WHILE YOU PLAY FROM IT: the game closes, the launcher says why, and your place is kept. With the card back in,
+    CONTINUE goes on from there (the pointer waits on it). Up to 0.18 Android ended the app at once, the place could be five minutes
+    old, and the next start called it a crash.
+  WITH THE LAUNCHER UP, a card that goes out or comes in shows at once: the lines say which discs are on the card that's out, and
+    START GAME and CONTINUE wait for it. Up to 0.18 that took leaving the app and coming back.
+  ANOTHER CARD THAN THE ONE YOU PLAY FROM: the game goes on. INSERT DISC says so when the disc you want is on a card that's out, and
+    the disc that is in stays in. Up to 0.18 the drive could be left empty.
+  AFTER QUIT TO TITLE the app lets go of the disc's file. Up to 0.18 it kept it open, so a card taken out later ended the app as
+    well.
+  ANDROID'S FILE PICKER opens at your other discs, or in the PlayStation folder, when a card is ejected but still in the slot. Up to
+    0.18 it opened on "Recent".
+  FIND MY DISCS says ALL FOUR DISCS ARE THERE when they are. Up to 0.18 it could say "NO MORE DISCS" then. A card that comes in
+    during a search is looked through as well.
+  A LIST (.m3u) that names its disc by a whole path is followed to it by the app too, not only by the emulator.
+  TESTED ON THE PC with the real app and the four discs (40 groups, 949 checks, with updates from the real 0.7, 0.9 and 0.13 to
+    0.18; six groups take a made-up card out as Android does it, or pull it, in play, on the launcher and while the pages read: the
+    same scenes fail on 0.18), the menu's pages (873 checks) and Link's, the Java parts, the disc readers, the core and the story
+    guide.
+  TESTED ON THE RETROID POCKET DUO (Android 16) with the test SD card that Android can make for itself, copies of Discs 1 and 2 on
+    it. Taken out while the game ran from it, right after QUIT TO TITLE, on the DISCS page and with the app away: the app stayed
+    open, the place was kept, and CONTINUE went on from it. With the card gone altogether in the middle of the game the app stayed
+    open as well. The file picker and FIND MY DISCS do as above.
+  ONE CASE LEFT, and no harm in it: if Android has put the app to sleep in the background when the card goes, the app can't answer,
+    and Android closes it. The place is kept by then, and the next start says nothing of a crash.
+  ONLY A DEVICE CAN CONFIRM: a real SD card, and an older Android.
+
+0.18 (2026-12-25): three small faults of 0.17's DISCS page are mended, all found while testing it on the Retroid Pocket Duo.
+
+  THE LINE ON THE DISCS PAGE about the last pick or search goes when you leave the page, and when a disc comes or goes. Up to 0.17 it
+    stayed: it could still say "FOUND ALL FOUR DISCS" with the card taken out.
+  BACK IN THE APP after you moved the discs, or took the card out or put it in, the launcher shows at once which discs are there. Up to
+    0.17 that took a press.
+  THE POINTER goes to BACK when FIND MY DISCS has found all four, or a copy was the last one missing. It was left on a button that had
+    gone dim, where A did nothing.
+  ANDROID'S FILE PICKER opens at your last pick only while that folder is still there. If it's gone, it opens in the PlayStation folder
+    the search came across, or at the card. Up to 0.17 Android then opened it somewhere of its own choosing.
+  TESTED ON THE PC: the real app's whole set of checks (34 groups, 768 in all), with the discs or the card gone and back while the app is
+    up, and updates from the real 0.7, 0.9 and 0.13 to 0.17; the menu's pages (854 checks), and everything else as for 0.17. The checks
+    made for these faults find them in 0.17 and not in 0.18. The emulator and the app's native code are 0.17's, byte for byte.
+  TESTED ON THE RETROID POCKET DUO (Android 16): the four above hold there. And with Discs 1 and 2 on an SD card, the pretend one that
+    Android can make for tests: the app found them by itself as it started, also five folders deep under names that say nothing, and
+    with two discs on the card and two in the storage; Android's file picker reaches the card and opens where the disc is; the game
+    plays from the card, with nothing copied.
+  KNOWN (mended in 0.19): a card taken out while the game runs from it makes Android close the app at once (CONTINUE is saved every five minutes), and
+    the next start calls that a crash. With the launcher up, a card that goes out or comes in shows only when you leave the app and come
+    back. With a card ejected but still in the slot, Android chooses where its picker opens. And FIND MY DISCS says "NO MORE DISCS" when
+    all four are back in their old places.
+  ONLY A DEVICE CAN CONFIRM: a real SD card.
+
+0.17 (2026-12-25): discs on an SD card. PICK DISC opens Android's own file picker, and the app finds the discs by itself, on the
+device and on every card, whatever the files are called. Installed on the Retroid Pocket Duo (2026-12-25).
+
+  WHY: up to 0.16 PICK DISC opened a list of the app's own that began at the device's storage and couldn't leave it, so a disc on an
+    SD card was out of reach (found on an AYN Thor). The search at the start did look on cards, but only four folders deep and only
+    for files with "Koudelka" in the name.
+  PICK DISC, BIOS and IMPORT SAVE open Android's file picker. For a disc it opens in the folder of the discs you have, or where you
+    picked last, or at the card. The app plays a disc from where it is, and the rest of the set beside it comes along. Several files
+    can be picked at once, and each goes to its own place. For a drive that only Android can read, or a cloud, the page asks whether
+    to copy the disc into the Koudelka folder and shows how far it is; STOP COPYING ends it. A device with no file picker still has
+    the app's own list, which reaches the cards now.
+  FIND MY DISCS, on the PICK DISCS page, looks for the ones that are missing: the device and every card, seven folders deep, the
+    likeliest folders first. With no disc at all the app does it by itself when it starts. It knows a disc by its own ID, not by its
+    name. The line counts the folders and says where the discs were, or what it found instead: another version's disc, one it can't
+    read, one that is still packed (.zip, .7z, .rar). STOP LOOKING ends it.
+  DISC FILES: a .chd made without compression, or with chdman's FLAC kind alone, was refused. Both are taken now; from the FLAC kind
+    the launcher can't make the disc's pictures.
+  TESTED ON THE PC: the real app's whole set of checks (33 groups, 731 in all), with the discs on a made-up SD card under their own
+    names and others; picks from the card, Downloads and a file manager; copies stopped, broken off and without room; the app closed
+    by Android while its picker is up; and updates from the real 0.7, 0.9, 0.13, 0.14, 0.15 and 0.16. The menu's pages (819 checks)
+    and Link's, the story guide, the disc readers, the Java parts, and the core with the four discs. The emulator and the app's
+    native code are 0.16's, byte for byte.
+  TESTED ON THE RETROID POCKET DUO (Android 16): the discs taken away, moved, renamed and found again, and picked in Android's own file
+    picker by touch and with the controller, from the storage, from Downloads and from a place only Android can read.
+  KNOWN (mended in 0.18): the line about the last pick stays when you leave the DISCS page and come back; after a search or a copy the pointer can rest on
+    a dimmed button; and with the discs and the last picked folder gone, Android chooses where its picker opens.
+  ONLY A DEVICE CAN CONFIRM: a real SD card (the Pocket Duo had none in it).
+
 0.16 (2026-12-25): enemies have their names without a file, Link's ITEMS lists your letters and diaries, and a save can't go into
 another game's file on a shared memory card. Installed on the Retroid Pocket Duo (2026-12-25).
 

@@ -2,9 +2,10 @@
 can run side by side; with no group it lists them. After: bash tests/app/build.sh, and the kit once (the group "kit" makes it from Disc 1, as the
 launcher does, and leaves it for the others). The states are ~/koudelka-work/states' (KD_STATES for another folder): rnd81 is a random
 fight, end_won the movie after the last fight, both made in the driver."""
-import atexit, datetime, glob, hashlib, json, os, re, shutil, struct, subprocess, sys, time
+import atexit, datetime, glob, hashlib, json, os, re, shutil, signal, struct, subprocess, sys, time, urllib.parse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from app import App, Checks, OUT, PAD, SCREENS, WORK
+from app import App, Checks, OUT, PAD, SCREENS, WORK, gone, storage
+from menu_discs_test import iso, raw          # made-up discs with an ID of our choosing
 ROOT = os.environ.get('KDROOT') or os.path.abspath(os.path.dirname(os.path.abspath(__file__)) + '/../..')
 S1, S2 = WORK + '/states/save1.state', WORK + '/states/save2.state'                  # Disc 4 room 89, Disc 3 room 83
 CARD, NEWG = WORK + '/saves/koudelka.1071.mcd', WORK + '/states/newgame.state'
@@ -28,12 +29,13 @@ def seat(a, slot, state, boot, disc, dev=False):
 def home(**slots):
     """a home folder of its own with states in it: slot1=(state, boot, disc)"""
     import tempfile
-    h = tempfile.mkdtemp(prefix='run-', dir=OUT); os.makedirs(h + '/sdcard/Koudelka/states')
-    if not os.environ.get('KD_KEEP'): atexit.register(shutil.rmtree, h, True)
+    h = tempfile.mkdtemp(prefix='run-', dir=OUT); storage(h); os.makedirs(h + '/sdcard/Koudelka/states')
+    if not os.environ.get('KD_KEEP'): atexit.register(gone, h)
     for n, v in slots.items(): seat(h + '/sdcard/Koudelka', n, *v)
     return h
+OPEN = []
 def app(*k, **kw):
-    kw.setdefault('kit', True); kw.setdefault('prefs', {}); a = App(*k, **kw); a.pause(700); return a
+    kw.setdefault('kit', True); kw.setdefault('prefs', {}); a = App(*k, **kw); OPEN.append(a); a.pause(700); return a
 def begin(a, *rows):
     """from the launcher into the game"""
     a.press(*(rows or ('start',))); return a.until(a.playing, 20000)
@@ -273,9 +275,9 @@ def g_badstate():
 
 
 def g_discs():
-    """INSERT DISC while playing, the disc a place names after it, and what choosing a file does"""
+    """INSERT DISC while playing, the disc a place names after it, and what choosing a file does (in the app's own list, as on a device without a file picker)"""
     other = next((x for x in sorted(glob.glob(os.path.expanduser('~/*work/**/*.chd'), recursive=True)) if 'koudelka' not in os.path.realpath(x).lower() and os.path.isfile(x)), None)   # another game's disc, if this PC has one
-    a = app(card=CARD, home=home(slot2=(S2, 2, 2)), prefs={}); m = a.menu; begin(a); a.pause(800); a.key('BACK')
+    a = app(card=CARD, home=home(slot2=(S2, 2, 2)), prefs={}, noFileBox=True); m = a.menu; begin(a); a.pause(800); a.key('BACK')
     t('INSERT DISC 2, and OTHER DISC', m.label('disc') == 'INSERT DISC 2' and m.label('discnext') == 'OTHER DISC: DISC 3', (m.label('disc'), m.label('discnext')))
     a.press('discnext'); t('a press on OTHER DISC steps it on', m.label('disc') == 'INSERT DISC 3' and m.label('discnext') == 'OTHER DISC: DISC 4', (m.label('disc'), m.label('discnext')))
     x = m.at('disc'); a.tap(m, *x, wait=30); a.tap(m, *x, wait=700); t('INSERT DISC 3: it goes in, and a double tap doesn\'t put in the next one too', dis(a) == 2 and 'PAUSED ON DISC 3' in m.line(), (dis(a), m.line(), a.toasts()))
@@ -293,6 +295,360 @@ def g_discs():
     open(a.sd + '/Broken.bin', 'wb').write(b'\0' * 700000); a.press('pick1'); a.pause(200); l = pick('Broken.bin'); t('a file that isn\'t a disc: refused', 'NOT CHOSEN' in l or 'NOT KOUDELKA' in l, l)
     a.press('boot'); t('START GAME BOOTS steps on', m.label('boot') == 'START GAME BOOTS: DISC 2', m.label('boot')); a.press('dback'); a.press('start'); a.pause(450); a.press('start'); a.until(a.playing, 15000); t('and it does', a.get('bootSlot') == 1 and dis(a) == 0, a.get('bootSlot'))
     clean(a, 'discs'); a.close()
+
+
+# ---------------------------------------------------------------- finding the discs, and choosing them in Android's own file picker (0.17)
+ID, ES = '1234-5678', 'content://com.android.externalstorage.documents/document/'
+def addr(vol, path):
+    """a file's address as Android's picker hands it over"""
+    return ES + urllib.parse.quote(vol + ':' + path, safe="!'()*")
+def put(h, folder, discs=(1, 2, 3, 4), name='Koudelka (USA) (Disc %d).chd'):
+    """the real discs in a folder of the phone's: links to this PC's"""
+    d = h + '/' + folder; os.makedirs(d, exist_ok=True)
+    for n in discs: os.symlink(os.path.realpath(WORK + '/disc/disc%d.chd' % n), d + '/' + name % n)
+def chosen(a): p = a.cmd('prefs', name='koudelka'); return [p.get('disc%d' % n, '').replace(a.home, '') for n in (1, 2, 3, 4)]
+def looked(a): return a.until(lambda: a.menu.E('fd.n>0&&!fd.on'), 25000)
+def answer(a, code, *uris, away=True):
+    """the picker's answer: with the app away meanwhile, as it is on a device"""
+    n = a.menu.E('pk.n')
+    if away: a.cmd('life', to='pause'); a.pause(150)
+    a.cmd('result', code=code, **({'uri': uris[0]} if len(uris) == 1 else {'uris': list(uris)} if uris else {'ok': False}))
+    if uris: a.until(lambda: a.menu.E('(n)=>pk.n!==n&&!discsBusy()', n), 20000)
+    a.pause(250); return a.menu.line()
+
+def g_find():
+    """the discs found by themselves: on an SD card only (the Thor's), whatever they're called and however Android tells of the card"""
+    h = home(); put(h, 'storage/1234-5678/ROMs/psx'); a = app('thor', home=h, discs=(), vols=[ID]); m = a.menu; ok = a.until(lambda: all(chosen(a)), 20000); a.pause(300)
+    t('on an SD card only: all four found at the first start', ok and chosen(a) == ['/storage/1234-5678/ROMs/psx/Koudelka (USA) (Disc %d).chd' % n for n in (1, 2, 3, 4)] and 'ALL FOUR DISCS READY' in m.line() and m.keys()[0] == 'start' and not m.off('start'), (chosen(a), m.line()))
+    w = a.toasts(); t('said once, with the place', w == ['Found all four discs on the SD card, in ROMs/psx'], w); t('the game plays from the card', begin(a) and a.until(lambda: a.frames() > 90, 9000)); a.key('BACK'); a.press('disc'); a.pause(300); t('and so does INSERT DISC 2', dis(a) == 1, dis(a)); clean(a, 'from a card'); a.close()
+    for what, shut, kw in (('Android 11 and later: no app may list /storage', True, {}), ('a card Android gives the app no folder on: by its ID', True, {'noDirs': True}), ('Android 6: by listing /storage', False, {'noDirs': True, 'noVolumes': True, 'sdk': 23})):
+        h = home(); put(h, 'storage/1234-5678/Stuff/more', name='KDL-%d.chd')
+        if shut: os.chmod(h + '/storage', 0o311)
+        a = app('thor', home=h, discs=(), vols=[ID], **kw); ok = a.until(lambda: all(chosen(a)), 20000); t(what + ', discs called KDL-1.chd', ok and chosen(a) == ['/storage/1234-5678/Stuff/more/KDL-%d.chd' % n for n in (1, 2, 3, 4)], (chosen(a), a.menu.line())); clean(a, what); a.close()
+
+def g_findmore():
+    """FIND MY DISCS: a card put in later, some of them there already, discs that were moved; what it says when there are none, another version's, a packed one"""
+    h = home(); a = app(home=h, discs=()); m = a.menu; looked(a); t('no disc anywhere: the launcher says so and what to do', re.search(r"NO KOUDELKA DISCS IN \d+ FOLDERS\. PICK THEM IN ANDROID'S FILE PICKER\.", m.line()) and not a.toasts(), m.line())
+    put(h, 'storage/1234-5678/Games', name='KDL-%d.chd'); a.cmd('vols', ids=[ID]); a.press('discs', 'find'); ok = a.until(lambda: all(chosen(a)) and not m.E('fd.on'), 15000); a.pause(100)
+    t('a card put in, FIND MY DISCS: all four, by their own IDs', ok and chosen(a) == ['/storage/1234-5678/Games/KDL-%d.chd' % n for n in (1, 2, 3, 4)] and 'FOUND ALL FOUR DISCS ON THE SD CARD, IN GAMES.' in m.line() and m.off('find') and not a.toasts(), (chosen(a), m.line())); clean(a, 'none, then a card'); a.close()
+    h = home(); put(h, 'storage/1234-5678/psx'); one = h + '/sdcard/Koudelka/Koudelka (USA) (Disc 1).chd'; a = app(home=h, discs=(1,), vols=[ID], prefs={'disc1': one}); m = a.menu; a.pause(600); t('Disc 1 chosen: nothing is looked for by itself', m.E('fd.n') == 0 and 'DISC 1 READY' in m.line(), m.line())
+    a.press('discs', 'find'); a.until(lambda: all(chosen(a)) and not m.E('fd.on'), 15000); a.pause(100); t('FIND MY DISCS fills the three empty places; the one that was chosen stays', chosen(a)[0] == '/sdcard/Koudelka/Koudelka (USA) (Disc 1).chd' and chosen(a)[1:] == ['/storage/1234-5678/psx/Koudelka (USA) (Disc %d).chd' % n for n in (2, 3, 4)] and 'FOUND DISCS 2, 3 AND 4 ON THE SD CARD, IN PSX.' in m.line(), (chosen(a), m.line())); clean(a, 'three missing'); a.close()
+    h = home(); put(h, 'storage/1234-5678/new place'); a = app(home=h, discs=(), vols=[ID], prefs={'disc%d' % n: h + '/storage/1234-5678/old place/Koudelka (USA) (Disc %d).chd' % n for n in (1, 2, 3, 4)}); ok = a.until(lambda: all('new place' in x for x in chosen(a)), 15000); a.pause(300)
+    t('the discs moved to another folder: found again at the start', ok and 'ALL FOUR DISCS READY' in a.menu.line(), (chosen(a), a.menu.line())); a.close()
+    h = home(); f = h + '/storage/emulated/0/Download'; os.makedirs(f); open(f + '/Koudelka (Europe) (Disc 1).iso', 'wb').write(iso('SLES_028.97', 600)); a = app(home=h, discs=()); m = a.menu; looked(a); a.pause(100)
+    t('the European game: named, with its number, and not chosen', 'FOUND KOUDELKA, BUT NOT THE USA DISCS: ' in m.line() and 'IS SLES02897.' in m.line() and not any(chosen(a)), (m.line(), chosen(a))); os.remove(f + '/Koudelka (Europe) (Disc 1).iso')
+    with open(f + '/Koudelka (USA) (Disc 1).7z', 'wb') as z: z.truncate(400 << 20)
+    a.press('discs', 'find'); a.pause(300); looked(a); a.pause(100); t('a packed disc: what to do with it', 'Koudelka (USA) (Disc 1).7z IS PACKED. UNPACK IT, THEN PRESS FIND MY DISCS.' in m.line(), m.line()); clean(a, 'none of use'); a.close()
+
+def g_findbig():
+    """a card with more folders than the search goes through; STOP LOOKING; a game started meanwhile"""
+    h = home(); c = h + '/storage/1234-5678'
+    for i in range(41):
+        for k in range(500): os.makedirs('%s/set %d/one %d' % (c, i, k))
+    a = app(home=h, discs=(), vols=[ID]); m = a.menu; looked(a); a.pause(100); w = m.line(); t('20,541 folders on it: it stops at 20,000 and says that wasn\'t all', 'NO KOUDELKA DISCS IN 20,000 FOLDERS (NOT ALL OF THEM).' in w, w)
+    # this PC is through 20,000 empty folders in a second or two, so what comes in the middle of a search is asked for in one breath with it (menu_pick_test.py has the page's side)
+    last = lambda: a.trail().split('looking for the discs (FIND MY DISCS)')[-1]; off = lambda: a.until(lambda: 'the search ended' in last() and ', called off' in last(), 5000)
+    a.press('discs'); m.E('App.findDiscs();App.findStop()'); t('STOP LOOKING ends it at once', off() and not a.until(lambda: m.E('fd.on'), 700), last())
+    put(h, 'sdcard/Koudelka', (1,)); a.press('pick0'); answer(a, 32, addr('primary', 'Koudelka/Koudelka (USA) (Disc 1).chd')); t('Disc 1 picked', chosen(a)[0].endswith('(Disc 1).chd'), (chosen(a), m.line()))
+    m.E('App.findDiscs();App.start()'); ok = a.until(a.playing, 20000); t('START in the middle of one: the game starts and the search ends', ok and off(), (ok, last()[-400:])); a.pause(500); a.key('BACK'); a.press('tolaunch'); a.pause(600); t('back on the launcher: not a word of it', 'LOOKING' not in m.line() and 'FOLDERS' not in m.line() and 'LEFT OFF ON DISC 1' in m.line(), m.line()); clean(a, 'many folders'); a.close()
+
+def g_pick():
+    """PICK DISC in Android's own picker: what it's asked for; a disc on a card and the rest beside it; none, a wrong one, several; from Downloads and a file manager"""
+    h = home(); a = app('thor', home=h, discs=()); m = a.menu; looked(a); put(h, 'storage/1234-5678/My stuff/K & x', name='KDL-%d.chd'); a.cmd('vols', ids=[ID]); on = 'My stuff/K & x/KDL-%d.chd'; INIT = 'android.provider.extra.INITIAL_URI'
+    a.press('discs', 'pick0'); q = a.cmd('question'); x = q['extras']; t('PICK DISC 1 opens Android\'s own picker: any kind of file, several at once, at the card', q['action'] == 'android.intent.action.OPEN_DOCUMENT' and q['code'] == 32 and q['type'] == '*/*' and 'OPENABLE' in str(q['cats']) and x['android.intent.extra.ALLOW_MULTIPLE'] is True and x[INIT] == ES + '1234-5678%3A', q)
+    w = answer(a, 32, addr(ID, on % 1)); t('Disc 1 picked on the card: played from where it is, and the three beside it come along', chosen(a) == ['/storage/1234-5678/' + on % n for n in (1, 2, 3, 4)] and 'DISC 1 CHOSEN, AND DISCS 2, 3 AND 4 BESIDE IT.' in w and m.cur() == 's-discs', (chosen(a), w))
+    a.press('dback'); t('the game plays from there', begin(a) and a.until(lambda: a.frames() > 90, 9000)); a.key('BACK'); a.press('tolaunch', 'discs', 'pick1'); q = a.cmd('question'); t('the next time it opens in that disc\'s folder', q['code'] == 33 and q['extras'][INIT] == ES + '1234-5678%3AMy%20stuff%2FK%20%26%20x', q)
+    was = chosen(a); w = answer(a, 33); t('closed without a pick: nothing said, nothing changed', chosen(a) == was and w.startswith('DISC 1: KDL-1.chd') and not m.off('pick1'), (chosen(a), w)); a.press('pick1'); w = answer(a, 33, addr(ID, on % 4)); t('Disc 4 for Disc 2: it is chosen already', chosen(a) == was and 'THAT IS DISC 4, WHICH IS CHOSEN ALREADY. DISC 2 IS AS IT WAS.' in w, w)
+    open(h + '/storage/1234-5678/other.iso', 'wb').write(iso('SLUS_901.01', 600)); a.press('pick0'); w = answer(a, 32, addr(ID, 'other.iso')); t('another game: refused by its number', chosen(a) == was and 'NOT KOUDELKA (USA): THAT DISC IS SLUS90101. DISC 1 IS AS IT WAS.' in w, w)
+    put(h, 'sdcard/Download', name='dl%d.chd'); a.press('pick0'); w = answer(a, 32, *[addr('primary', 'Download/dl%d.chd' % n) for n in (3, 1, 4, 2)]); t('all four picked at once: each in its own place', chosen(a) == ['/storage/emulated/0/Download/dl%d.chd' % n for n in (1, 2, 3, 4)] and 'ALL FOUR DISCS CHOSEN.' in w, (chosen(a), w))
+    dl = 'content://com.android.providers.downloads.documents/document/'; real = h + '/storage/1234-5678/' + on
+    a.cmd('docs', map={dl + 'msf%3A1000000033': {'file': real % 1, 'name': 'KDL-1.chd', 'link': '/mnt/user/0/1234-5678/' + on % 1}, dl + 'raw%3A%2Fstorage%2F1234-5678%2FMy%20stuff%2FK%20%26%20x%2FKDL-2.chd': {'file': real % 2, 'name': 'KDL-2.chd'},
+                       'content://org.made.up.files/root/storage/1234-5678/My%20stuff/K%20&%20x/KDL-3.chd': {'file': real % 3, 'noRow': True, 'pipe': True, 'link': 'pipe:[1234]'}})
+    for n, u in ((1, dl + 'msf%3A1000000033'), (2, dl + 'raw%3A%2Fstorage%2F1234-5678%2FMy%20stuff%2FK%20%26%20x%2FKDL-2.chd'), (3, 'content://org.made.up.files/root/storage/1234-5678/My%20stuff/K%20&%20x/KDL-3.chd')):
+        a.press('pick%d' % (n - 1)); w = answer(a, 31 + n, u); t(('Downloads, by where the open file is', 'Downloads, by its path', 'a file manager that gives neither name nor size')[n - 1], chosen(a)[n - 1] == '/storage/1234-5678/' + on % n, (chosen(a), w))
+    for f, want in (('Koudelka (USA) (Disc 1).zip', 'IS PACKED. UNPACK IT FIRST.'), ('holiday.jpg', 'IS NOT A DISC IMAGE (.CHD, .BIN, .CUE, .ISO, .IMG OR .PBP).')):
+        open(h + '/storage/1234-5678/' + f, 'wb').write(b'x' * 5000); was = chosen(a); a.press('pick0'); w = answer(a, 32, addr(ID, f)); t(f + ': the line says what it is', f + ' ' + want in w and chosen(a) == was, w)
+    x = a.trail(); t('the trail has what happened, and nobody\'s folders', 'picked for Disc 1: 1 file, 1 with a path, 1 on a card' in x and 'My stuff' not in x and 'KDL' not in x, [l for l in x.split('\n') if 'My stuff' in l or 'KDL' in l][:3]); clean(a, 'the picker'); a.close()
+
+def g_pickplace():
+    """0.18: where Android's picker opens once the discs are gone: not at a place that's gone too; and coming back to the app with a card pulled out"""
+    INIT = 'android.provider.extra.INITIAL_URI'; no = "NO KOUDELKA DISCS IN"
+    def at(a, row='pick0'):
+        """PICK DISC, where the picker opens, and closed again"""
+        a.press(row); q = a.cmd('question'); answer(a, q['code']); return urllib.parse.unquote(q['extras'].get(INIT) or '').replace(urllib.parse.unquote(ES), '')
+    h = home(); os.makedirs(h + '/sdcard/ROMs/psx'); open(h + '/sdcard/ROMs/psx/other.txt', 'w').write('x'); a = app('thor', home=h, discs=(), vols=[ID]); m = a.menu; looked(a); put(h, 'storage/1234-5678/My stuff', name='KDL-%d.chd'); mine = h + '/storage/1234-5678/My stuff'
+    a.press('discs'); w = at(a); t('nothing picked yet: in the PlayStation folder the search came across', w == 'primary:ROMs/psx', w); a.press('pick0'); answer(a, 32, addr(ID, 'My stuff/KDL-1.chd')); t('picked on the card', all(chosen(a)), chosen(a)); os.rename(mine, h + '/storage/1234-5678/away'); m.E('refresh()'); w = at(a)
+    t('the discs moved, their folder gone: in the PlayStation folder, not at a place that isn\'t there', w == 'primary:ROMs/psx', w); os.makedirs(mine); w = at(a); t('their folder is there without them: in it', w == '1234-5678:My stuff', w); os.rmdir(mine); os.rename(h + '/storage/1234-5678/away', mine); w = at(a, 'pick2'); t('the discs back: in their folder', w == '1234-5678:My stuff', w)
+    # the card pulled out while the app is away: the page shows it without a press
+    a.press('dback'); t('ready', 'ALL FOUR DISCS READY' in m.line() and not m.off('start'), m.line()); a.cmd('life', to='pause'); a.pause(200); os.rename(h + '/storage/1234-5678', h + '/pulled'); a.cmd('vols', ids=[]); a.cmd('life', to='resume'); a.pause(300)
+    t('back in the app with the card gone: START GAME is dim, by itself', m.cur() == 's-launch' and m.off('start') and 'CHOOSE THE DISCS AGAIN' in m.line(), (m.off('start'), m.line())); a.press('discs'); w = at(a); t('and the picker opens in the PlayStation folder', w == 'primary:ROMs/psx', w)
+    a.press('dback'); a.cmd('life', to='pause'); a.pause(200); os.rename(h + '/pulled', h + '/storage/1234-5678'); a.cmd('vols', ids=[ID]); a.cmd('life', to='resume'); a.pause(300); t('the card in again: ready again', 'ALL FOUR DISCS READY' in m.line() and not m.off('start'), m.line())
+    # "Downloads" gives a number: the folder is remembered by the path that the open file has
+    put(h, 'sdcard/Download/new', name='dl%d.chd'); dl = 'content://com.android.providers.downloads.documents/document/msf%3A1000000033'; real = h + '/sdcard/Download/new/dl1.chd'; a.cmd('docs', map={dl: {'file': real, 'name': 'dl1.chd', 'link': '/mnt/user/0/emulated/0/Download/new/dl1.chd'}})
+    [m.E("(i)=>App.setDisc(i,'')", i) for i in range(4)]; m.E('refresh()'); a.press('discs', 'pick0'); answer(a, 32, dl); t('picked through Downloads, by its number', chosen(a)[0].endswith('Download/new/dl1.chd'), chosen(a)); d = h + '/sdcard/Download/new'; [os.remove(d + '/dl%d.chd' % n) for n in (1, 2, 3, 4)]; w = at(a); t('the files gone: in the folder they were in', w == 'primary:Download/new', w)
+    os.rmdir(d); w = at(a); t('and the folder too: in the PlayStation folder', w == 'primary:ROMs/psx', w); a.press('dback'); a.press('settings', 'system', 'bios'); q = a.cmd('question'); f = h + '/sdcard/tmp/x.bin'; os.makedirs(h + '/sdcard/tmp'); open(f, 'wb').write(b'x'); u = addr('primary', 'tmp/x.bin'); a.cmd('docs', map={u: {'file': f}}); a.cmd('result', code=q['code'], uri=u); a.pause(400); a.toasts()
+    b = lambda: (a.press('bios'), urllib.parse.unquote(a.cmd('question')['extras'].get(INIT) or '').replace(urllib.parse.unquote(ES), ''), a.cmd('result', code=17, ok=False))[1]; w = b(); os.remove(f); x = b(); os.rmdir(h + '/sdcard/tmp'); y = b(); t('BIOS the same: its folder while that is there, then the top of the storage', (w, x, y) == ('primary:tmp', 'primary:tmp', 'primary:'), (w, x, y)); clean(a, 'where it opens'); a.close()
+    # a drive that Android keeps to itself: the app can't look, so it goes by whether Android still has the drive
+    h = home(); os.makedirs(h + '/away'); open(h + '/away/one.iso', 'wb').write(iso('SLUS_010.51', 600)); u = addr('AAAA-BBBB', 'psx/one.iso'); a = app(home=h, discs=(), drives=['AAAA-BBBB'], docs={u: {'file': h + '/away/one.iso', 'link': '/mnt/media_rw/AAAA-BBBB/psx/one.iso'}}); m = a.menu; looked(a); a.press('discs', 'pick0'); answer(a, 32, u); a.press('farno'); w = at(a); t('a drive apps can\'t read: there again, while it\'s in', w == 'AAAA-BBBB:psx', w)
+    a.cmd('drives', ids=[]); w = at(a); t('and not once it\'s out', w == 'primary:', w); cl = 'content://org.made.up.cloud/document/acc%3D1%3Bdoc%3D99'; a.cmd('docs', map={cl: {'file': h + '/away/one.iso', 'name': 'one.iso', 'link': 'pipe:[99]'}}); a.press('pick0'); answer(a, 32, cl); a.press('farno'); w = at(a); t('a cloud: only Android can tell, so its address as it was', w == urllib.parse.unquote(cl), w); clean(a, 'drives'); a.close()
+
+def g_pickcopy():
+    """a disc on a drive that apps can't read: asked about, copied in, played; stopped, broken off, no room, another game's; the app closed in the middle"""
+    h = home(); d = h + '/away'; os.makedirs(d); U = lambda f: addr('AAAA-BBBB', f); sd = h + '/storage/emulated/0/Koudelka/'
+    for f, i in (('one.iso', 'SLUS_010.51'), ('two.iso', 'SLUS_011.00'), ('three.iso', 'SLUS_011.01'), ('other.iso', 'SLUS_901.01')): open(d + '/' + f, 'wb').write(iso(i, 600))
+    os.symlink(os.path.realpath(WORK + '/disc/disc1.chd'), d + '/real.chd'); D = lambda f, **k: {U(f): dict({'file': d + '/' + f, 'link': '/mnt/media_rw/AAAA-BBBB/' + f}, **k)}; halves = lambda: glob.glob(sd + '*.copying')
+    a = app(home=h, discs=(), drives=['AAAA-BBBB'], docs={**D('one.iso', kbps=500), **D('two.iso'), **D('three.iso', breaks=600000), **D('other.iso'), **D('real.chd')}); m = a.menu; looked(a); a.press('discs', 'pick0'); w = answer(a, 32, U('one.iso'))
+    t('a drive Android keeps to itself: the page asks before it copies', m.keys() == ['faryes', 'farno'] and m.label('faryes') == 'COPY IT (1 MB)' and "one.iso IS WHERE THE APP CAN'T PLAY FROM. COPY IT INTO ITS FOLDER?" in w and ' FREE.' in w and not any(chosen(a)), (m.keys(), m.label('faryes'), w))
+    a.key('BACK'); t('Back is NO', m.keys()[0] == 'pick0' and 'NOT COPIED, SO NOT CHOSEN.' in m.line() and m.cur() == 's-discs', m.line()); a.press('pick0'); answer(a, 32, U('one.iso')); a.press('faryes'); seen = set(); a.until(lambda: seen.add(m.line()) or chosen(a)[0], 15000, 60); a.pause(200)
+    t('COPY IT: the count, then it is chosen from the app\'s folder, the same to the byte', any(re.search(r'COPYING one\.iso \d+%, \d+ [KM]B OF 1 MB', x) for x in seen) and chosen(a)[0] == '/storage/emulated/0/Koudelka/one.iso' and open(sd + 'one.iso', 'rb').read() == open(d + '/one.iso', 'rb').read() and not halves(), (sorted(seen)[:3], chosen(a), halves()))
+    a.press('pick0'); answer(a, 32, U('one.iso')); t0 = time.time(); a.press('faryes'); a.until(lambda: m.keys()[0] == 'pick0' and not m.E('discsBusy()'), 9000); t('picked again: the copy that\'s there is used', time.time() - t0 < 2 and len(glob.glob(sd + 'one*')) == 1, (time.time() - t0, glob.glob(sd + 'one*')))
+    open(sd + 'two.iso', 'wb').write(b'something else'); a.press('pick1'); answer(a, 33, U('two.iso')); a.press('faryes'); a.until(lambda: chosen(a)[1], 9000); t('another file of that name is there: it stays, and the copy gets a number', chosen(a)[1] == '/storage/emulated/0/Koudelka/two (2).iso' and open(sd + 'two.iso', 'rb').read() == b'something else', chosen(a))
+    a.press('pick2'); answer(a, 34, U('three.iso')); a.press('faryes'); a.until(lambda: 'NOT COPIED' in m.line(), 9000); t('a drive pulled out in the middle: said, and no half of it left', 'NOT COPIED: THE FILE COULD NOT BE READ TO THE END.' in m.line() and not chosen(a)[2] and not halves() and not os.path.exists(sd + 'three.iso'), (m.line(), halves()))
+    a.press('pick2'); answer(a, 34, U('other.iso')); a.press('faryes'); a.until(lambda: 'NOT KOUDELKA' in m.line(), 9000); t('a copy that turns out to be another game is thrown away', 'THAT DISC IS SLUS90101. DISC 3 IS STILL TO PICK.' in m.line() and not os.path.exists(sd + 'other.iso'), m.line())
+    a.press('pick2'); answer(a, 34, U('one.iso')); a.press('faryes'); a.until(lambda: 'THAT IS DISC 1' in m.line(), 9000); t('Disc 1 copied in once more, for Disc 3: said, and the copy that Disc 1 plays from stays', 'WHICH IS CHOSEN ALREADY. DISC 3 IS STILL TO PICK.' in m.line() and os.path.exists(sd + 'one.iso') and chosen(a)[0].endswith('/one.iso'), (m.line(), glob.glob(sd + '*.iso')))
+    twice = 'content://org.made.up.files/id/77'; a.cmd('docs', map={**D('three.iso'), twice: {'file': d + '/three.iso', 'name': 'three.iso', 'link': '/mnt/media_rw/AAAA-BBBB/three.iso'}}); a.press('pick2'); answer(a, 34, U('three.iso'), twice); a.press('faryes'); ok = a.until(lambda: chosen(a)[2] and not m.E('discsBusy()'), 9000); a.pause(200)
+    t('one file picked under two addresses: one copy, chosen, and it stays', ok and chosen(a)[2] == '/storage/emulated/0/Koudelka/three.iso' and glob.glob(sd + 'three*') == [sd + 'three.iso'], (chosen(a), glob.glob(sd + 'three*'), m.line())); m.E("App.setDisc(2,'')"); os.remove(sd + 'three.iso'); m.E('refresh()'); a.pause(200)
+    a.cmd('docs', map={**D('three.iso', kbps=200), **D('one.iso', size=9 << 50), **D('real.chd')}); a.press('pick2'); answer(a, 34, U('three.iso')); a.press('faryes'); a.until(lambda: m.label('find') == 'STOP COPYING', 3000); a.pause(500); a.press('find'); a.until(lambda: 'STOPPED' in m.line(), 5000); t('STOP COPYING does, and leaves nothing', 'THE COPY WAS STOPPED.' in m.line() and a.until(lambda: not halves(), 3000) and not os.path.exists(sd + 'three.iso'), (m.line(), halves()))
+    a.press('pick2'); answer(a, 34, U('one.iso')); a.press('faryes'); a.until(lambda: 'NOT COPIED' in m.line(), 5000); t('no room for it: how much is needed and how much there is', re.search(r'NOT COPIED: NOT ENOUGH ROOM: [\d.]+ GB NEEDED, [\d.]+ GB FREE\.', m.line()) and not halves(), m.line())
+    cl = 'content://org.made.up.cloud/document/acc%3D1%3Bdoc%3D99'; a.cmd('docs', map={cl: {'file': d + '/three.iso', 'name': 'three.iso', 'link': 'pipe:[99]', 'holds': 9000}, **D('real.chd')}); a.press('pick2'); t0 = time.time(); answer(a, 34, cl); took = time.time() - t0
+    t('a cloud that fetches the whole file before it opens: not waited for, the page asks after six seconds', m.keys() == ['faryes', 'farno'] and 5 < took < 9, (took, m.keys(), m.line())); a.press('faryes'); a.until(lambda: m.label('find') == 'STOP COPYING', 3000); a.pause(450); t0 = time.time(); a.press('find', wait=0); a.until(lambda: 'STOPPED' in m.line(), 5000)
+    t('STOP COPYING doesn\'t wait for it either', 'THE COPY WAS STOPPED.' in m.line() and time.time() - t0 < 2 and not m.off('pick2'), (time.time() - t0, m.line()))
+    a.press('pick0'); answer(a, 32, U('real.chd')); a.press('faryes'); ok = a.until(lambda: chosen(a)[0].endswith('real.chd') and not m.E('discsBusy()'), 60000, 100); a.press('dback'); t('the real Disc 1 copied in: the game plays from it', ok and begin(a) and a.until(lambda: a.frames() > 90, 9000), (chosen(a), m.line())); a.pause(6500); t('and the one that was stopped leaves nothing when it opens at last', not halves() and not os.path.exists(sd + 'three.iso'), glob.glob(sd + '*')); clean(a, 'copies'); a.cmd('life', to='destroy'); a.pause(200); a.close()
+    a = app(home=h, discs=(), prefs=None, drives=['AAAA-BBBB'], docs=D('three.iso', kbps=200)); m = a.menu; a.press('discs', 'pick2'); answer(a, 34, U('three.iso')); a.press('faryes'); a.until(halves, 5000); a.p.kill(); a.p.wait(); t('the app gone in the middle: half a copy is there', len(halves()) == 1, halves()); a.close()
+    a = app(home=h, discs=(), prefs=None); a.pause(400); t('the next start throws it away, and the finished ones stay', not halves() and os.path.exists(sd + 'one.iso') and os.path.exists(sd + 'two.iso'), glob.glob(sd + '*')); a.close()
+
+def g_pickno():
+    """without what the picker needs: no picker, only the older kind, no permission to read the storage; the app closed by Android while the picker is up; the BIOS"""
+    h = home(); a = app('thor', home=h, discs=(), noFileBox=True); m = a.menu; looked(a); put(h, 'storage/1234-5678/deep', name='KDL-%d.chd'); a.cmd('vols', ids=[ID]); a.press('discs', 'pick0'); a.pause(300); names = lambda: m.E('fileItems.map(e=>e.name)'); row = lambda n: (a.press('f%d' % names().index(n)), a.pause(200))
+    t('no picker on the device: the app\'s own list, and the card is in it', m.cur() == 's-files' and names() == ['THIS DEVICE', 'SD CARD 1234-5678'] and 'STORAGES' in m.words() and m.off('up'), (m.cur(), names(), m.words()[:4])); row('SD CARD 1234-5678'); t('into the card; UP goes back to the storages', 'deep' in names() and not m.off('up'), names()); a.press('up'); a.pause(150); ok = names() == ['THIS DEVICE', 'SD CARD 1234-5678']; row('SD CARD 1234-5678'); row('deep')
+    row('KDL-2.chd'); a.until(lambda: all(chosen(a)), 9000); a.pause(200); t('Disc 2 for Disc 1 there: its own place, and the rest beside it', ok and chosen(a) == ['/storage/1234-5678/deep/KDL-%d.chd' % n for n in (1, 2, 3, 4)] and 'DISC 2 CHOSEN, AND DISCS 1, 3 AND 4 BESIDE IT.' in m.line(), (chosen(a), m.line())); clean(a, 'no picker'); a.close()
+    a = app(home=home(), discs=(), noAction='android.intent.action.OPEN_DOCUMENT'); a.press('discs', 'pick0'); q = a.cmd('question'); t('only the older kind of picker: that one', q and q['action'] == 'android.intent.action.GET_CONTENT' and q['code'] == 32, q); a.close()
+    h = home(); f = h + '/away.iso'; open(f, 'wb').write(iso('SLUS_010.51', 600)); u = addr(ID, 'psx/one.iso'); a = app(home=h, discs=(), vols=[ID], storage=False, askStorage=True, docs={u: {'file': f, 'name': 'one.iso', 'link': '/storage/1234-5678/psx/one.iso'}}); m = a.menu; a.cmd('permit', yes=False); a.pause(300); a.cmd('question', clear=True)
+    a.press('discs', 'pick0'); q = a.cmd('question'); t('no file access: PICK DISC asks for it first', q and 'READ_EXTERNAL_STORAGE' in q.get('permission', [''])[0], q); a.cmd('permit', yes=False); a.pause(200); q = a.cmd('question'); t('refused: the picker opens all the same', q.get('action') == 'android.intent.action.OPEN_DOCUMENT', q)
+    w = answer(a, 32, u); t('and the page says what allowing it would save', 'OR ALLOW FILE ACCESS AND PICK AGAIN: NO COPY IS NEEDED THEN.' in w and m.keys() == ['faryes', 'farno'], w); a.press('farno'); a.toasts(); a.press('find'); a.cmd('permit', yes=False); a.pause(200); w = a.toasts(); t('FIND MY DISCS asks too, and says why it can\'t', any('Allow file access first' in x for x in w), w)
+    put(h, 'storage/1234-5678/psx', name='KDL-%d.chd'); a.press('find'); a.cmd('permit', yes=True); ok = a.until(lambda: all(chosen(a)), 15000); t('allowed: found', ok and chosen(a)[0] == '/storage/1234-5678/psx/KDL-1.chd', (chosen(a), m.line())); clean(a, 'no file access'); a.close()
+    a = app(home=home(), discs=(), storage=False, neverAsk=True); a.pause(300); a.past(); a.press('discs', 'pick0'); a.pause(300); q, p = a.cmd('question'), a.past(); t('refused for good: straight to the picker, no settings page', q.get('action') == 'android.intent.action.OPEN_DOCUMENT' and not [x for x in p if 'opens' in x], (q, p)); a.close()
+    # Android needed the memory while its picker was up: the app is made anew, with what it had kept, and gets the answer then
+    h = home(); put(h, 'storage/1234-5678/psx', name='KDL-%d.chd'); one = h + '/sdcard/Koudelka/Koudelka (USA) (Disc 1).chd'; a = app(home=h, discs=(1,), vols=[ID], prefs={'disc1': one, 'showAtStart': False, 'resume': False}); a.until(a.playing, 20000); a.key('BACK'); a.press('tolaunch', 'discs', 'pick1'); a.cmd('life', to='pause'); b = a.cmd('keep'); a.p.kill(); a.p.wait(); a.close(); t('what it keeps meanwhile', b.get('picking') is True, b)
+    a = app(home=h, discs=(1,), vols=[ID], prefs=None, saved=b, result={'code': 33, 'ok': True, 'uri': addr(ID, 'psx/KDL-2.chd')}); m = a.menu; ok = a.until(lambda: all(chosen(a)), 15000); a.pause(300); t('made anew: the pick isn\'t lost, and DISCS says so, with SHOW LAUNCHER AT START off too', ok and m.cur() == 's-discs' and not a.get('running') and chosen(a)[1] == '/storage/1234-5678/psx/KDL-2.chd' and 'DISC 2 CHOSEN, AND DISCS 3 AND 4 BESIDE IT.' in m.line(), (m.cur(), a.get('running'), chosen(a), m.line())); a.close()
+    a = app(home=home(slot1=(S1, 3, 3)), saved={'picking': True}, result={'code': 18, 'ok': True, 'uri': 'content://test/c.gme'}, docs={'content://test/c.gme': {'file': one2(OUT + '/c.gme')}}); m = a.menu; ok = a.until(lambda: 'impno' in (m.keys() or []), 9000); t('the same with IMPORT SAVE: the page asks as soon as it is there', ok and m.cur() == 's-card', (m.cur(), m.keys())); a.close()
+    h = home(); os.makedirs(h + '/picked'); shutil.copyfile(WORK + '/host/sys/scph5501.bin', h + '/picked/My BIOS.bin'); open(h + '/picked/zeros.bin', 'wb').write(bytes(512 << 10)); a = app(home=h, bios=False); m = a.menu; a.toasts()
+    for f, want, val in (('zeros.bin', 'That isn\u2019t a 512 KB PlayStation BIOS file', 'BIOS: BUILT-IN'), ('My BIOS.bin', 'BIOS added', 'BIOS: My BIOS.bin')):
+        if f == 'zeros.bin': a.press('settings', 'system')
+        a.press('bios'); q = a.cmd('question'); a.cmd('result', code=q['code'], uri='content://test/' + urllib.parse.quote(f)); a.pause(500); w = a.toasts(); t('BIOS, %s: %s' % (f, want), q['code'] == 17 and w == [want] and m.label('bios') == val, (q, w, m.label('bios')))
+    clean(a, 'the BIOS'); a.close()
+def one2(f): gme(f, 1071); return f
+
+# ---------------------------------------------------------------- a card that goes out, or comes in, while the app is open (0.19)
+MEDIA, WENT, KEPT = 'android.intent.action.MEDIA_', 'THE SD CARD CAME OUT, SO THE GAME WAS CLOSED.', ' YOUR PLACE IS KEPT.'
+def part(f):
+    """one scene of a group: what stops it is a failed check of its own, and the next scene still runs"""
+    n = len(OPEN)
+    try: f()
+    except Exception as e: t('%s: to its end' % f.__doc__, False, '%s: %s' % (type(e).__name__, str(e)[:300]))
+    for a in OPEN[n:]: a.close()
+def oncard(h, discs, folder='psx', own=()):
+    """discs whose files are on the card itself, so that an open one is open there: the same files as in ~/.cache/kd-discs (copied once: WORK's lead to the PC's drive), and for `own` a copy of this card's alone, to cut short"""
+    real = os.path.expanduser('~/.cache/kd-discs'); d = '%s/storage/%s/%s' % (h, ID, folder); os.makedirs(real, exist_ok=True); os.makedirs(d, exist_ok=True)
+    for n in discs:
+        s, f, p = os.path.realpath(WORK + '/disc/disc%d.chd' % n), '%s/disc%d.chd' % (real, n), '%s/.%d' % (real, os.getpid())
+        if not os.path.isfile(f) or os.path.getsize(f) != os.path.getsize(s): shutil.copyfile(s, p); os.replace(p, f)
+        (shutil.copyfile if n in own else os.link)(f, '%s/Koudelka (USA) (Disc %d).chd' % (d, n))
+    return d
+def alive(a): return a.p.poll() is None
+def rest(a, ms):
+    try: a.pause(ms)
+    except OSError: time.sleep(ms / 1000)
+def there(a, vol=ID):
+    """the app's files on the card, open or mapped: what Android's volume daemon looks for in /proc before it takes a card away"""
+    if not alive(a): return []
+    p, tops, l = '/proc/%d' % a.p.pid, ('%s/storage/%s/' % (a.home, vol), a.home + '/pulled/'), []
+    for n in os.listdir(p + '/fd'):
+        try: l.append(os.readlink(p + '/fd/' + n))
+        except OSError: pass
+    l += [x.split(None, 5)[5].strip() for x in open(p + '/maps') if a.home in x]
+    return sorted({os.path.basename(x) for x in l if x.startswith(tops)})
+def tell(a, what, state=None, vol=ID, path=True):
+    """Android's word of a card: what it answers when it's asked about it, and the message to the apps that listen (since Android 7 with the volume in it). How many heard"""
+    if state: a.cmd('volstate', id=vol, state=state)
+    return a.cmd('say', a=MEDIA + what, uri='file://%s/storage/%s' % (a.home, vol) if path else 'file:///dev/null', **({} if getattr(a, 'six', False) else {'uuid': vol}))
+def takes(a, say=True, sig=True, watch=1500):
+    """Android takes the card, as its volume daemon does: the word of it (say), SIGINT to whoever has a file open there (sig), a second look five seconds later, SIGTERM for whoever still has. What was open, for how long (s), and what was opened there again in the time after"""
+    was, t0, again = there(a), time.time(), []; a.cmd('volstate', id=ID, state='ejecting')
+    if say: tell(a, 'EJECT')
+    if sig and alive(a): os.kill(a.p.pid, signal.SIGINT)
+    while alive(a) and there(a) and time.time() - t0 < 5: rest(a, 40)
+    took, end = round(time.time() - t0, 2), time.time() + watch / 1000
+    while alive(a) and time.time() < end: again += there(a); rest(a, 60)
+    if there(a): a.p.terminate(); a.p.wait(10)
+    return was, took, again
+def out(a, pulled=False):
+    """and it's gone. It's still in the slot and in Android's list then ("unmounted"), or pulled out of it"""
+    os.rename('%s/storage/%s' % (a.home, ID), a.home + '/pulled'); tell(a, 'UNMOUNTED', 'unmounted')
+    if pulled: a.cmd('vols', ids=[]); tell(a, 'BAD_REMOVAL', path=False)
+    a.pause(300)
+def back(a):
+    if os.path.isdir(a.home + '/pulled'): os.rename(a.home + '/pulled', '%s/storage/%s' % (a.home, ID))
+    a.cmd('vols', ids=[ID]); tell(a, 'MOUNTED', 'mounted')
+def fromcard(what, card, slots=True, **kw):
+    """the app with these discs on the card and the others on the device's own storage, found by itself; with slots, 0.14's save from Disc 3 (room 83) loaded and played for a moment"""
+    h = home(**({'slot2': (S2, 2, 2)} if slots else {})); oncard(h, card); a = app(card=CARD, home=h, discs=[n for n in (1, 2, 3, 4) if n not in card], vols=[ID], **kw)
+    ok = a.until(lambda: all(chosen(a)), 20000); a.pause(200); a.toasts()
+    if slots: a.press('states'); slot(a, 2, 'load'); ok = ok and a.until(a.playing, 15000) and a.until(lambda: room(a) == 83, 5000); free(a); a.pause(200)
+    t(what + ': found there' + (' and played from there' if slots else ''), ok, (chosen(a), a.menu.line())); return a, a.menu
+def closed(a, n, r, *open_):
+    """what the five seconds are for"""
+    t(n + ': the files open on it are closed in time, none is opened again, and the app is still there', r[0] == ['Koudelka (USA) (Disc %d).chd' % i for i in open_] and r[1] < 3 and not r[2] and alive(a), r + (alive(a),))
+
+def g_cardout():
+    """the card with the game's disc goes out in play: the game is closed with the place kept, the launcher says why, and with the card back CONTINUE goes on from there"""
+    def real():
+        """the card out in play"""
+        n = real.__doc__; a, m = fromcard(n, (3, 4)); h = a.home; walks(a); a.pause(300); p = at(a); r = takes(a); closed(a, n, r, 3)
+        t(n + ': the launcher, which says why and that the place is kept', a.until(lambda: m.cur() == 's-launch' and not a.get('running'), 3000) and WENT + KEPT + ' PUT THE SD CARD BACK TO CONTINUE' in m.line() and m.keys()[0] == 'cont' and m.off('cont') and not m.off('start') and not a.toasts(False), (m.cur(), m.line(), m.off('cont'), m.off('start'), a.toasts())); t(n + ': the pointer waits on CONTINUE', m.focus() == 'cont', m.focus())
+        q = json.load(open(a.sd + '/states/Koudelka.resume.json')); t(n + ': the place, its picture and its discs are kept', q['boot'] == 2 and q['disc'] == 2 and abs(q['t'] / 1000 - time.time()) < 60 and {'Koudelka.resume.state', 'Koudelka.resume.jpg'} <= set(a.files('states')), (q, a.files('states')))
+        a.press('states'); slot(a, 2, 'load'); w = a.toasts(); t(n + ': a slot of that disc\'s says what it needs', m.E('stMsg') == 'PUT THE SD CARD BACK FIRST' and w == ['Disc 3 is on the SD card, which is out. Put the card back first.'], (m.E('stMsg'), w))
+        a.key('BACK'); a.press('discs'); t(n + ': DISCS says which are on it', 'DISCS 3 AND 4 ARE ON THE SD CARD, WHICH IS OUT.' in m.line(), m.line()); a.press('dback'); out(a); t(n + ', and gone: the launcher as before', WENT + KEPT + ' PUT THE SD CARD BACK TO CONTINUE' in m.line() and m.off('cont'), m.line())
+        back(a); ok = a.until(lambda: not m.off('cont'), 6000); t(n + ', and in again: ready by itself, and not a word more of it', ok and 'LEFT OFF ON DISC 3' in m.line() and WENT not in m.line() and 'CARD' not in m.line(), m.line())
+        was = m.focus(); [a.key('DPAD_UP') for _ in range(3) if m.focus() != 'cont']; t(n + ': back from DISCS the pointer is on its row, and the pad gets up to CONTINUE', (was, m.focus()) == ('discs', 'cont'), (was, m.focus())); a.key('BUTTON_A'); t(n + ': CONTINUE, the same room, the same spot', a.until(a.playing, 15000) and a.until(lambda: room(a) == 83, 5000) and far(p, at(a)) < 40, (room(a), p, at(a))); a.pause(500); f = a.frames(); a.pause(1000); t(n + ': it plays on', a.frames() - f > 40, a.frames() - f)
+        x = a.trail(); t(n + ': the trail has it, and neither the card nor a folder by name', all(w in x for w in ('a card is going out, with a file of ours open on it', 'the card with Disc 3 goes out: the game was closed, the place kept', 'a card is out', 'a card is in')) and ID not in x and 'psx' not in x, x[-900:]); clean(a, n)
+        # if Android ends the app after all, that's no crash
+        tell(a, 'EJECT', 'ejecting'); a.p.kill(); a.p.wait(); a.close(); a = app(home=h, prefs=None, discs=(), vols=[ID]); a.pause(1500); t(n + ', the app ended all the same: the next start has no crash box and no report', a.cmd('box') is None and not a.files('reports') and a.menu.keys()[0] == 'cont', (a.cmd('box'), a.files('reports'), a.menu.keys()))
+    def paused():
+        """the signal alone, with the pause menu's PICTURE page up"""
+        n = paused.__doc__; a, m = fromcard(n, (3,)); a.key('BACK'); a.press('psettings', 'picture'); r = takes(a, say=False); closed(a, n, r, 3)
+        t(n + ': the launcher, the pointer on CONTINUE', a.until(lambda: m.cur() == 's-launch' and not a.get('running'), 3000) and m.E('stack.length') == 1 and m.focus() == 'cont' and WENT + KEPT in m.line(), (m.cur(), m.E('stack.length'), m.focus(), m.line()))
+        out(a, pulled=True); t(n + ', and pulled out of the slot: the same', 'PUT THE SD CARD BACK TO CONTINUE' in m.line() and m.off('cont'), m.line()); a.press('start'); a.pause(450); a.press('start'); t(n + ': START GAME from another disc works', a.until(a.playing, 15000) and a.get('bootSlot') == 0, a.toasts())
+        a.pause(500); a.key('BACK'); a.press('tolaunch'); a.pause(300); t(n + ': once a game has been on, the line only says what CONTINUE needs', WENT not in m.line() and 'PUT THE SD CARD BACK TO CONTINUE' in m.line(), m.line()); clean(a, n)
+    def away():
+        """the app away, the game waiting in it"""
+        n = away.__doc__; a, m = fromcard(n, (3,)); a.cmd('life', to='pause'); a.pause(300); r = takes(a); closed(a, n, r, 3); a.cmd('life', to='resume'); a.pause(500)
+        t(n + ': back in the app, the launcher says it', m.cur() == 's-launch' and not a.get('running') and a.get('menuVisible') and WENT + KEPT in m.line(), (m.cur(), a.get('running'), m.line())); out(a); a.cmd('life', to='pause'); a.pause(200); back(a); a.pause(900); a.cmd('life', to='resume'); a.pause(400)
+        t(n + ': the card in again meanwhile, ready, the pointer on CONTINUE', not m.off('cont') and WENT not in m.line() and m.focus() == 'cont', (m.line(), m.focus())); a.key('BUTTON_A'); t(n + ': A, and it goes on', a.until(a.playing, 15000), a.toasts()); clean(a, n)
+    part(real); part(paused); part(away)
+
+def g_cardout2():
+    """the same: a game begun a moment ago; Disc 2 put in from the card; a list that leads to a disc on it"""
+    def short():
+        """a game begun a moment ago over an older place"""
+        n = short.__doc__; h = home(resume=(S2, 2, 2)); oncard(h, (1,)); a = app(card=CARD, home=h, discs=(2, 3, 4), vols=[ID]); m = a.menu; f = a.sd + '/states/Koudelka.resume.state'; a.until(lambda: all(chosen(a)), 20000); a.pause(200); one = md5(f)
+        a.press('start'); a.pause(450); a.press('start'); ok = a.until(a.playing, 15000) and a.until(lambda: a.frames() > 150, 9000); r = takes(a); closed(a, n, r, 1)
+        t(n + ': the older one stays, and nothing is said of a place kept', ok and md5(f) == one and WENT in m.line() and KEPT not in m.line() and 'LEFT OFF ON DISC 3' in m.line() and not m.off('cont') and m.off('start'), (ok, md5(f) == one, m.line(), m.off('cont'), m.off('start')))
+        a.press('cont'); t(n + ': CONTINUE goes there', a.until(a.playing, 15000) and a.until(lambda: room(a) == 83, 5000), (room(a), a.toasts())); clean(a, n)
+    def swap():
+        """Disc 2 put in from the card, Disc 1 on the device"""
+        n = swap.__doc__; a, m = fromcard(n, (2,), slots=False); begin(a); a.until(lambda: a.frames() > 200, 9000); a.key('BACK'); a.press('disc'); a.pause(300); ok = dis(a) == 1; a.press('resume'); a.pause(400); r = takes(a); closed(a, n, r, 2)
+        q = json.load(open(a.sd + '/states/Koudelka.resume.json')); t(n + ': the place is kept with both discs', ok and (q['boot'], q['disc']) == (0, 1) and WENT + KEPT in m.line() and m.off('cont') and not m.off('start'), (ok, q, m.line()))
+        out(a); back(a); a.until(lambda: not m.off('cont'), 6000); a.press('cont'); t(n + ': CONTINUE has Disc 2 in the drive', a.until(a.playing, 15000) and dis(a) == 1 and there(a) == ['Koudelka (USA) (Disc 2).chd'], (dis(a), there(a), a.toasts())); clean(a, n)
+    def listed():
+        """a list (.m3u) on the device that leads to a disc on the card"""
+        n = listed.__doc__; h = home(); d = oncard(h, (1,)); f = h + '/sdcard/Koudelka/k.m3u'; open(f, 'w').write(d + '/Koudelka (USA) (Disc 1).chd\n'); a = app(card=CARD, home=h, discs=(), vols=[ID], prefs={'disc1': f}); m = a.menu; ok = begin(a) and a.until(lambda: a.frames() > 200, 9000); r = takes(a); closed(a, n, r, 1)
+        t(n + ': the launcher says why', ok and a.until(lambda: m.cur() == 's-launch' and not a.get('running'), 3000) and WENT + KEPT in m.line(), (ok, m.line())); out(a); a.toasts(); a.press('cont'); a.pause(400); w = a.toasts(); t(n + ', and gone: still, and CONTINUE says that it can\'t be loaded', WENT + KEPT in m.line() and w == ['Couldn\'t load k.m3u'] and not a.get('running'), (m.line(), w)); back(a); t(n + ', and in again: no more', a.until(lambda: WENT not in m.line(), 6000), m.line())
+        a.press('cont'); t(n + ': CONTINUE', a.until(a.playing, 15000) and a.until(lambda: a.frames() > 60, 5000), a.toasts()); clean(a, n)
+    part(short); part(swap); part(listed)
+
+def g_cardstay():
+    """what a card's going leaves alone: a game whose disc is elsewhere; a card that stays after all; a signal that's about no card. And Android 6, which can't be asked"""
+    def other():
+        """another disc's card goes"""
+        n = other.__doc__; a, m = fromcard(n, (2,), slots=False); begin(a); a.until(lambda: a.frames() > 200, 9000); r = takes(a, sig=False); f = a.frames(); a.pause(700); t(n + ': the game goes on', not r[0] and not r[2] and a.playing() and a.frames() - f > 25, (r, a.playing(), a.frames() - f))
+        m.E('App.insertDisc(1)'); a.pause(300); w = a.toasts(); t(n + ': INSERT DISC 2 meanwhile: said, and Disc 1 stays in the drive', w == ['Disc 2 is on the SD card, which is out. Put the card back first.'] and dis(a) == 0 and a.playing(), (w, dis(a))); out(a); a.key('BACK'); t(n + ': the pause menu has the discs that are there', m.label('disc') == 'INSERT DISC 3', m.label('disc'))
+        back(a); ok = a.until(lambda: m.E('S.discs[1].ok'), 6000); a.press('discnext'); a.press('discnext') if m.label('disc') != 'INSERT DISC 2' else None; a.press('disc'); a.pause(400); w = a.toasts(); t(n + ', and is back: INSERT DISC 2 works', ok and w == ['Disc 2 inserted'] and dis(a) == 1, (ok, w, dis(a))); a.press('resume'); f = a.frames(); a.pause(600); t(n + ': and it plays on', a.frames() - f > 20, a.frames() - f); clean(a, n)
+    def late():
+        """a disc whose card came in after the game started"""
+        n = late.__doc__; h = home(); d = oncard(h, (2,)); os.rename(h + '/storage/' + ID, h + '/pulled'); a = app(card=CARD, home=h, discs=(1, 3, 4), vols=[], prefs={**{'disc%d' % i: '%s/sdcard/Koudelka/Koudelka (USA) (Disc %d).chd' % (h, i) for i in (1, 3, 4)}, 'disc2': d + '/Koudelka (USA) (Disc 2).chd'}); m = a.menu
+        t(n + ': the launcher knows where it is', 'DISCS 1, 3 AND 4 READY' in m.line() and m.E('S.discs[1].out'), m.line()); begin(a); a.until(lambda: a.frames() > 200, 9000); back(a); a.pause(900); m.E('App.insertDisc(1)'); a.pause(300); w = a.toasts()
+        t(n + ': what to do, and the game goes on with its own', w == ['Disc 2 wasn\'t there when the game started. QUIT TO TITLE and CONTINUE, then insert it.'] and dis(a) == 0 and a.playing(), (w, dis(a))); a.key('BACK'); t(n + ': that row is called so', m.label('tolaunch') == 'QUIT TO TITLE', m.keys()); a.press('tolaunch', 'cont'); ok = a.until(a.playing, 15000); a.pause(400); m.E('App.insertDisc(1)'); a.pause(300); w = a.toasts(); t(n + ': and then it works', ok and w == ['Disc 2 inserted'] and dis(a) == 1, (ok, w, dis(a))); clean(a, n)
+    def stays():
+        """a card that stays after all"""
+        n = stays.__doc__; a, m = fromcard(n, (1, 2, 3, 4), slots=False, prefs={'music': False}); takes(a, sig=False, watch=500); d = m.off('start'); a.cmd('volstate', id=ID, state='mounted'); ok = a.until(lambda: not m.off('start'), 7000); t(n + ': its discs are away for a few seconds, then back', d and ok and 'ALL FOUR DISCS READY' in m.line(), (d, ok, m.line())); t(n + ': and play', begin(a)); clean(a, n)
+    def nocard():
+        """a signal that is about no card"""
+        n = nocard.__doc__; a = app(card=CARD, home=home()); a.pause(300); t0 = time.time(); os.kill(a.p.pid, signal.SIGINT)
+        try: c = a.p.wait(6)
+        except subprocess.TimeoutExpired: c = None
+        t(n + ': ends the app, as it always did', c == -signal.SIGINT and time.time() - t0 < 3, (c, round(time.time() - t0, 2)))
+    def six():
+        """Android 6"""
+        n = six.__doc__; a, m = fromcard(n, (3,), noDirs=True, noVolumes=True, sdk=23); a.six = True; r = takes(a, say=False); closed(a, n, r, 3); t(n + ': the launcher says why', a.until(lambda: m.cur() == 's-launch', 3000) and WENT + KEPT in m.line() and m.off('cont'), m.line()); tell(a, 'EJECT'); out(a); t(n + ', and gone', 'PUT THE SD CARD BACK TO CONTINUE' in m.line(), m.line())
+        back(a); t(n + ', and in again', a.until(lambda: not m.off('cont'), 6000) and WENT not in m.line(), m.line()); a.press('cont'); t(n + ': CONTINUE', a.until(a.playing, 15000) and a.until(lambda: room(a) == 83, 5000), room(a)); clean(a, n)
+    part(other); part(late); part(stays); part(nocard); part(six)
+
+def g_cardpull():
+    """a card pulled out of the slot: its files can't be read any more before Android says a word, in the middle of a movie or while the game loads. The place kept then still goes on with the card back"""
+    def pull(n, a, m, d, i, ms):
+        """cuts the disc's file short under the running game, as a read past a pulled card's end; then Android takes the card, and it's put back whole"""
+        f = '%s/Koudelka (USA) (Disc %d).chd' % (d, i); os.truncate(f, 1 << 20); a.pause(ms); f0 = a.frames(); r = takes(a); closed(a, n, r, i); t(n + ': the place is kept', a.until(lambda: m.cur() == 's-launch', 3000) and WENT + KEPT in m.line(), m.line()); out(a, pulled=True)
+        os.remove(f.replace('/storage/' + ID, '/pulled')); os.link(os.path.expanduser('~/.cache/kd-discs/disc%d.chd' % i), f.replace('/storage/' + ID, '/pulled')); back(a); a.until(lambda: not m.off('cont'), 6000); a.press('cont'); return a.until(a.playing, 15000)
+    def movie():
+        """pulled out in a movie"""
+        n = movie.__doc__; h = home(slot1=(WIN, 3, 3)); d = oncard(h, (4,), own=(4,)); a = app(card=CARD, home=h, discs=(1, 2, 3), vols=[ID]); m = a.menu; a.until(lambda: all(chosen(a)), 20000); a.press('states'); slot(a, 1, 'load'); a.until(a.playing, 15000); a.pause(1500); ok = pull(n, a, m, d, 4, 700)
+        t(n + ': CONTINUE, and the movie goes on to its end', ok and a.until(lambda: scene(a) == 3 and a.link.E('KDEnd.shown()'), 30000), (ok, scene(a), a.toasts())); clean(a, n)
+    def loading(at_):
+        def f():
+            h = home(); d = oncard(h, (1,), own=(1,)); n = f.__doc__; a = app(card=CARD, home=h, discs=(2, 3, 4), vols=[ID]); m = a.menu; a.until(lambda: all(chosen(a)), 20000); begin(a); a.until(lambda: a.frames() > at_, 30000, 10); ok = pull(n, a, m, d, 1, 700)
+            t(n + ': CONTINUE, and the title comes up', ok and a.until(lambda: scene(a) == 0 and load(a) != 1, 45000), (ok, scene(a), load(a), a.toasts())); clean(a, n)
+        f.__doc__ = 'pulled out %d s into the start' % (at_ / 60); return f
+    part(movie); part(loading(600)); part(loading(900))
+
+def g_cardmenu():
+    """the card goes out and comes in with the launcher up: the page follows by itself; the picker isn't sent there; nothing stays open there after a game; FIND MY DISCS with nothing missing"""
+    def opens(a, row='pick0'):
+        """PICK DISC: where Android's picker opens; it's closed again"""
+        a.press(row); q = a.cmd('question'); answer(a, q['code']); return urllib.parse.unquote(q['extras'].get('android.provider.extra.INITIAL_URI') or '').replace(urllib.parse.unquote(ES), '')
+    def launcher():
+        """the launcher up"""
+        n = launcher.__doc__; h = home(); os.makedirs(h + '/sdcard/ROMs/psx'); open(h + '/sdcard/ROMs/psx/other.txt', 'w').write('x'); oncard(h, (1, 2, 3, 4), 'My stuff'); a = app('thor', card=CARD, home=h, discs=(), vols=[ID]); m = a.menu; a.until(lambda: all(chosen(a)), 20000); a.pause(300); a.toasts()
+        r = takes(a, sig=False); t(n + ': START GAME dims by itself as the card goes, and the line says what to do', r[1] < 3 and not r[2] and m.off('start') and 'PUT THE SD CARD BACK, OR CHOOSE THE DISCS AGAIN' in m.line() and not a.toasts(False), (r, m.off('start'), m.line(), a.toasts())); out(a); a.press('discs'); t(n + ': DISCS says where they are', 'ALL FOUR DISCS ARE ON THE SD CARD, WHICH IS OUT.' in m.line(), m.line())
+        w = opens(a); t(n + ': Android\'s picker isn\'t sent to a card that is out, though it\'s still in the slot', w == 'primary:ROMs/psx', w); a.press('dback'); back(a); t(n + ', and in again: ready by itself', a.until(lambda: not m.off('start'), 6000) and 'ALL FOUR DISCS READY' in m.line(), m.line()); a.press('discs'); w = opens(a); t(n + ': the picker opens in their folder again', w == '1234-5678:My stuff', w); a.press('dback')
+        # Android's word that says only which card, not where
+        tell(a, 'EJECT', 'ejecting', path=False); a.pause(200); d = m.off('start'); a.cmd('volstate', id=ID, state='mounted'); tell(a, 'MOUNTED', path=False); t(n + ': a word with no folder in it does as well', d and a.until(lambda: not m.off('start'), 6000), (d, m.line())); clean(a, n)
+    def silent():
+        """gone without a word, and START pressed"""
+        n = silent.__doc__; a, m = fromcard(n, (1, 2, 3, 4), slots=False, prefs={'music': False}); a.cmd('volstate', id=ID, state='unmounted'); os.rename(a.home + '/storage/' + ID, a.home + '/pulled'); a.press('start'); a.pause(300); w = a.toasts()
+        t(n + ': it says so, and the page is right again', w == ['Disc 1 is on the SD card, which is out. Put the card back first.'] and m.off('start') and 'PUT THE SD CARD BACK, OR CHOOSE THE DISCS AGAIN' in m.line(), (w, m.off('start'), m.line())); clean(a, n)
+    def found():
+        """a card put in while no disc is there"""
+        n = found.__doc__; h = home(); oncard(h, (1, 2, 3, 4)); os.rename(h + '/storage/' + ID, h + '/pulled'); a = app(card=CARD, home=h, discs=(), vols=[]); m = a.menu; looked(a); a.pause(100); ok = 'NO KOUDELKA DISCS IN' in m.line(); a.toasts(); back(a); got = a.until(lambda: all(chosen(a)), 15000); a.pause(400); w = a.toasts()
+        t(n + ': its discs are found by themselves', ok and got and 'ALL FOUR DISCS READY' in m.line() and not m.off('start') and w == ['Found all four discs on the SD card, in psx'], (ok, chosen(a), m.line(), w)); clean(a, n)
+    def played():
+        """a game played from the card and closed"""
+        n = played.__doc__; a, m = fromcard(n, (1, 3), prefs={'music': False}); l = [there(a)]; a.key('BACK'); a.press('tolaunch'); a.pause(300); l.append(there(a)); a.press('start'); a.pause(450); a.press('start'); a.until(a.playing, 15000); a.pause(800); l.append(there(a)); a.key('BACK'); a.press('states'); slot(a, 2, 'load'); a.until(lambda: a.playing() and room(a) == 83, 15000); l.append(there(a)); a.key('BACK'); a.press('tolaunch'); a.pause(300); l.append(there(a))
+        t(n + ': only the disc that\'s in is open, and after QUIT TO TITLE none', l == [['Koudelka (USA) (Disc 3).chd'], [], ['Koudelka (USA) (Disc 1).chd'], ['Koudelka (USA) (Disc 3).chd'], []], l); clean(a, n)
+    def whole():
+        """FIND MY DISCS with the discs back in their places"""
+        n = whole.__doc__; h = home(); a = app(card=CARD, home=h, discs=(1, 2, 3, 4)); m = a.menu; d = h + '/sdcard/Koudelka'; f = [x for x in os.listdir(d) if x.endswith('.chd')]; a.until(lambda: all(chosen(a)), 20000); os.makedirs(h + '/away'); [os.rename(d + '/' + x, h + '/away/' + x) for x in f]; m.E('refresh()'); a.press('discs'); off = 'ALL' not in m.line() and not m.off('find')
+        [os.rename(h + '/away/' + x, d + '/' + x) for x in f]; a.press('find'); a.until(lambda: not m.E('fd.on'), 20000); a.pause(300); t(n + ': it says that they\'re there', off and 'ALL FOUR DISCS ARE THERE.' in m.line() and 'NO MORE' not in m.line() and m.off('find') and m.focus() == 'dback', (off, m.line(), m.focus())); clean(a, n)
+    part(launcher); part(silent); part(found); part(played); part(whole)
+
+def g_cardread():
+    """the card goes while the launcher reads from it: the pictures, the music, the discs' hashes, a copy, a search. Closed in time, no failure of any of them, and it goes on by itself once the card is back"""
+    def pictures():
+        """the disc's pictures being made"""
+        n = pictures.__doc__; a, m = fromcard(n, (1, 2, 3, 4), slots=False, kit=False); ok = a.until(lambda: m.E('kit.busy') and there(a), 20000, 20); a.pause(1500); r = takes(a); closed(a, n, r, 1); out(a); a.pause(3500); t(n + ': no failure', ok and m.E('kit.err') == '' and not m.E('kit.busy') and 'kitretry' not in m.keys() and 'NOT MADE' not in m.line(), (ok, m.E('[kit.err,kit.busy]'), m.keys(), m.line()))
+        back(a); ok = a.until(lambda: m.E('kitReady()'), 150000, 400); t(n + ', the card back: made', ok, (m.E('[kit.n,kit.of,kit.err]'), m.line())); clean(a, n)
+    def music():
+        """the menu music being made"""
+        n = music.__doc__; a, m = fromcard(n, (1, 2, 3, 4), slots=False); ok = a.until(lambda: mst(a) == 'working' and there(a), 20000, 10); r = takes(a); closed(a, n, r, 1); out(a); a.pause(3000); t(n + ': put off, not failed', ok and mst(a) == 'none' and tries(a) is None and not wavs(a.home) and not m.E('mus.err'), (ok, mst(a), tries(a), wavs(a.home), m.E('mus.err')))
+        back(a); t(n + ', the card back: made', a.until(lambda: mst(a) == 'ready', 60000, 100) and tries(a) is None, (mst(a), tries(a))); clean(a, n)
+    def hashes():
+        """the discs' hashes for RetroAchievements"""
+        n = hashes.__doc__; a, m = fromcard(n, (1, 2, 3, 4), slots=False, prefs={'music': False, 'raUser': 'somebody', 'raToken': 'made-up'}); got = lambda: [i for i in range(4) if a.cmd('prefs', name='koudelka').get('raHash%d' % i)]
+        m.E('(()=>{const r=App.raDiscRead;App.raDiscRead=function(){const t=performance.now();while(performance.now()-t<60);return r.apply(App,arguments)}})()'); m.E('App.raOn(true)'); t0 = time.time(); ok = False     # this PC reads all four in a moment: slower here
+        while not ok and time.time() - t0 < 5: ok = bool(there(a)); time.sleep(.01)      # asked from outside: the page doesn't answer while it reads one
+        r = takes(a); g = got(); out(a); a.pause(3000)
+        t(n + ': closed in time, and none is given up', ok and r[1] < 3 and not r[2] and alive(a) and not m.E('rh.busy') and m.E('Object.keys(rh.done).length') == len(got()), (ok, r, g, got(), m.E('Object.keys(rh.done).length'))); back(a); t(n + ', the card back: all four', a.until(lambda: len(got()) == 4, 60000, 200), got()); clean(a, n)
+    def copy():
+        """a disc being copied in from a drive"""
+        n = copy.__doc__; V = 'AAAA-BBBB'; h = home(); d = h + '/away'; os.makedirs(d); U = addr(V, 'one.iso'); open(d + '/one.iso', 'wb').write(iso('SLUS_010.51', 600)); sd = h + '/storage/emulated/0/Koudelka/'; D = lambda **k: {U: dict({'file': d + '/one.iso', 'link': '/mnt/media_rw/%s/one.iso' % V}, **k)}
+        a = app(card=CARD, home=h, discs=(), drives=[V], docs=D(kbps=200)); m = a.menu; looked(a); a.press('discs', 'pick0'); answer(a, 32, U); a.press('faryes'); ok = a.until(lambda: m.label('find') == 'STOP COPYING', 3000); a.pause(500); tell(a, 'EJECT', 'ejecting', V); a.until(lambda: 'NOT COPIED' in m.line(), 4000); half = not a.until(lambda: not glob.glob(sd + '*.copying'), 3000)
+        t(n + ', which goes out: said, and no half of it left', ok and 'NOT COPIED: THE SD CARD OR DRIVE CAME OUT.' in m.line() and not half and not os.path.exists(sd + 'one.iso'), (ok, m.line(), half)); tell(a, 'UNMOUNTED', 'removed', V); a.cmd('drives', ids=[]); a.pause(300)
+        a.cmd('drives', ids=[V]); a.cmd('volstate', id=V, state='mounted'); a.cmd('docs', map=D(breaks=600000)); a.press('pick0'); answer(a, 32, U); a.cmd('volstate', id=V, state='ejecting'); a.press('faryes'); a.until(lambda: 'NOT COPIED' in m.line(), 9000); t(n + ', the read failing before Android\'s word: the same', 'NOT COPIED: THE SD CARD OR DRIVE CAME OUT.' in m.line(), m.line()); clean(a, n)
+    def search():
+        """a search through the card"""
+        n = search.__doc__; h = home(); c = h + '/storage/' + ID; [os.makedirs('%s/set %d/one %d' % (c, i, k)) for i in range(20) for k in range(500)]; a = app(card=CARD, home=h, discs=(), vols=[ID], prefs={'music': False}); m = a.menu; looked(a); oncard(h, (1, 2, 3, 4), 'zz/yy/deep'); a.press('discs'); m.E('App.findDiscs()'); tell(a, 'EJECT', 'ejecting'); a.pause(300); ok = a.until(lambda: not m.E('fd.on'), 20000); a.pause(300)
+        t(n + ', which goes out in the middle: none of its discs is chosen, none open', ok and not any(chosen(a)) and not there(a), (ok, chosen(a), there(a), m.line())); out(a); back(a); t(n + ', and is back: found by themselves', a.until(lambda: all(chosen(a)), 20000), (chosen(a), m.line())); clean(a, n)
+    part(pictures); part(music); part(hashes); part(copy); part(search)
 
 
 # ---------------------------------------------------------------- where things are
@@ -363,19 +719,23 @@ def g_speed():
 # ---------------------------------------------------------------- the memory card
 def g_card():
     """IMPORT SAVE with a real DexDrive card, NO and YES, what's set aside; a card that isn't for this game; EXPORT, FORMAT; the game's own CONTINUE sees it"""
-    h = home(slot1=(S1, 3, 3)); a = app(home=h); m = a.menu
-    for n in (1071, 24643): open(a.sd + '/card%d.gme' % n, 'wb').write(b'123-456-STD'.ljust(3904, b'\0') + open(WORK + '/saves/koudelka.%d.mcd' % n, 'rb').read())
-    a.press('settings', 'card'); t('no card yet', 'NO CARD YET' in m.line() and m.off('expc'), m.line()); a.press('imp'); a.pause(300); a.press('f%d' % m.E("fileItems.findIndex(e=>e.name==='Koudelka')")); a.pause(200); names = m.E('fileItems.map(e=>e.name)'); t('IMPORT SAVE lists card files only', m.cur() == 's-files' and sorted(n for n in names if '.' in n) == ['card1071.gme', 'card24643.gme'], names)
-    pick = lambda n: a.press('f%d' % m.E("(n)=>fileItems.findIndex(e=>e.name===n)", n))
-    pick('card24643.gme'); a.pause(700); t('the European card is refused with the reason', a.menu.cur() == 's-card' and 'impno' not in m.keys() and any('urope' in x or 'USA' in x for x in a.toasts(False)), (m.keys(), a.toasts()))
-    a.press('imp'); a.pause(300); t('the picker opens where the last card was', 'card1071.gme' in m.E('fileItems.map(e=>e.name)'), m.E('fileItems.map(e=>e.name)')); pick('card1071.gme'); ok = a.until(lambda: 'impno' in (m.keys() or []), 5000); t('the USA one asks REPLACE SAVE AND STATES?, NO first', ok and m.focus() == 'impno' and 'REPLACE SAVE AND STATES?' in m.line(), (m.keys(), m.focus(), m.line()))
+    h = home(slot1=(S1, 3, 3)); a = app(home=h); m = a.menu; os.makedirs(h + '/picked')
+    for n in (1071, 24643): gme(h + '/picked/card%d.gme' % n, n)
+    def pick(name): a.press('imp'); q = a.cmd('question'); a.cmd('result', code=q['code'], uri='content://test/' + name); return q
+    a.press('settings', 'card'); t('no card yet', 'NO CARD YET' in m.line() and m.off('expc'), m.line())
+    q = pick('card24643.gme'); t('IMPORT SAVE opens Android\'s own picker, for one file', q['action'] == 'android.intent.action.OPEN_DOCUMENT' and q['code'] == 18 and 'android.intent.extra.ALLOW_MULTIPLE' not in q['extras'], q); a.pause(700); t('the European card is refused with the reason', a.menu.cur() == 's-card' and 'impno' not in m.keys() and any('urope' in x or 'USA' in x for x in a.toasts(False)), (m.keys(), a.toasts()))
+    q = pick('card1071.gme'); t('the picker opens where the last card was', q['extras']['android.provider.extra.INITIAL_URI'] == 'content://test/card24643.gme', q); ok = a.until(lambda: 'impno' in (m.keys() or []), 5000); t('the USA one asks REPLACE SAVE AND STATES?, NO first', ok and m.focus() == 'impno' and 'REPLACE SAVE AND STATES?' in m.line(), (m.keys(), m.focus(), m.line()))
     a.press('impno'); a.pause(300); t('NO: nothing is touched', a.files('saves') in ([], ['Koudelka.srm']) and 'Koudelka.slot1.state' in a.files('states') and m.focus() == 'imp', (a.files('saves'), a.files('states')))
-    a.press('imp'); a.pause(300); pick('card1071.gme'); a.until(lambda: 'impyes' in (m.keys() or []), 5000); a.pause(450); a.press('impyes'); ok = a.until(lambda: not a.get('importing') and 'Koudelka.srm' in a.files('saves'), 9000); a.pause(400)
+    pick('card1071.gme'); a.until(lambda: 'impyes' in (m.keys() or []), 5000); a.pause(450); a.press('impyes'); ok = a.until(lambda: not a.get('importing') and 'Koudelka.srm' in a.files('saves'), 9000); a.pause(400)
     raw = open(a.sd + '/saves/Koudelka.srm', 'rb').read() if ok else b''; t('YES: the card is in, whole', raw == open(CARD, 'rb').read(), (ok, len(raw))); m.E('document.activeElement.blur()'); a.pause(100); t('two saves on it, by their titles', '2 OF 15 BLOCKS' in m.line() and 'SAVE 1, 18:45:12, TEMPORARY' in m.line() and 'SAVE 2, 18:17:25' in m.line(), m.line())
     b = [os.path.join(p, f) for p, _, fs in os.walk(a.home + '/files/save-backups') for f in fs]; t('the save state was set aside, not lost', 'Koudelka.slot1.state' not in a.files('states') and any('slot1.state' in x and open(x, 'rb').read() == open(S1, 'rb').read() for x in b), (a.files('states'), b))
     a.press('expc'); a.pause(500); q = a.cmd('question'); a.cmd('result', code=a.cmd('question')['code'] if q and 'code' in q else 0, ok=True, uri='content://test/out.srm'); a.pause(700); e = a.home + '/picked/out.srm'; t('EXPORT SAVE writes the same card where it was asked to', os.path.exists(e) and open(e, 'rb').read() == raw, (q, os.path.exists(e), a.toasts(False)))
     a.press('fmt'); a.pause(450); a.press('fmt'); a.pause(700); now = open(a.sd + '/saves/Koudelka.srm', 'rb').read(); b2 = [os.path.join(p, f) for p, _, fs in os.walk(a.sd + '/saves/backup') for f in fs]; t('FORMAT asks, then an empty card; the old one is in backup', now[:2] == b'MC' and now != raw and '0 OF 15' in m.line() and any(open(x, 'rb').read() == raw for x in b2 if os.path.getsize(x) == 131072), (m.line(), b2))
+    open(h + '/picked/notes.txt', 'w').write('no card'); pick('notes.txt'); a.pause(500); t('a file that is no memory card: said, nothing asked', a.toasts() and 'impno' not in m.keys(), m.keys())
     clean(a, 'the card'); a.close()
+    a = app(home=home(), noFileBox=True); m = a.menu; gme(a.sd + '/card1071.gme', 1071); a.press('settings', 'card', 'imp'); a.pause(300); a.press('f%d' % m.E("fileItems.findIndex(e=>e.name==='Koudelka')")); a.pause(200); names = m.E('fileItems.map(e=>e.name)')
+    t('a device with no picker: the app\'s own list, card files only', m.cur() == 's-files' and [n for n in names if '.' in n] == ['card1071.gme'], names); a.press('f%d' % names.index('card1071.gme')); t('and it works from there', a.until(lambda: 'impno' in (m.keys() or []), 5000), m.keys()); clean(a, 'the own list'); a.close()
+def gme(to, n): open(to, 'wb').write(b'123-456-STD'.ljust(3904, b'\0') + open(WORK + '/saves/koudelka.%d.mcd' % n, 'rb').read())
 
 
 def g_continue():
@@ -426,10 +786,10 @@ def g_permit():
     a = app(card=CARD, storage=False, askStorage=True); m = a.menu; q = a.cmd('question'); t('the first start asks for storage', q and 'READ_EXTERNAL_STORAGE' in q['permission'][0], q)
     t('ALLOW FILE ACCESS is first', m.keys()[0] == 'allow' and not a.get('running'), m.keys()); a.cmd('permit', yes=False); a.pause(300); t('refused: the row is still there', m.keys()[0] == 'allow', m.keys())
     a.cmd('question', clear=True); a.press('allow'); q = a.cmd('question'); t('pressed: asked again, and no settings page', q is not None and not [x for x in a.past(False) if 'opens' in x], (q, a.past(False)))
-    a.cmd('permit', yes=True); ok = a.until(lambda: m.keys()[0] == 'start', 6000); t('allowed: the four discs are found', ok and 'ALL FOUR DISCS READY' in m.line(), (m.keys(), m.line())); t('START GAME', begin(a)); clean(a, 'storage'); a.close()
+    a.cmd('permit', yes=True); ok = a.until(lambda: 'ALL FOUR DISCS READY' in m.line(), 9000); a.pause(200); t('allowed: the four discs are found', ok and m.keys()[0] == 'start' and not m.off('start'), (m.keys(), m.line())); t('START GAME', begin(a)); clean(a, 'storage'); a.close()
     a = app(card=CARD, storage=False, neverAsk=True); m = a.menu; t('refused for good: nothing opens by itself', m.keys()[0] == 'allow' and not a.past(False), (m.keys(), a.past(False))); a.press('allow'); a.pause(300); p, w = a.past(), a.toasts()
     t('ALLOW FILE ACCESS opens the app\'s page in Android\'s settings and says why', any('APPLICATION_DETAILS_SETTINGS package:com.jack.koudelka' in x for x in p) and any('Permissions' in x for x in w), (p, w))
-    a.cmd('life', to='pause'); a.cmd('storage', yes=True); a.cmd('life', to='resume'); t('allowed there: the discs are found on coming back', a.until(lambda: m.keys()[0] == 'start', 6000), m.keys()); t('START GAME there too', begin(a)); clean(a, 'refused for good'); a.close()
+    a.cmd('life', to='pause'); a.cmd('storage', yes=True); a.cmd('life', to='resume'); ok = a.until(lambda: 'ALL FOUR DISCS READY' in m.line(), 9000); a.pause(200); t('allowed there: the discs are found on coming back', ok and m.keys()[0] == 'start' and not m.off('start'), (m.keys(), m.line())); t('START GAME there too', begin(a)); clean(a, 'refused for good'); a.close()
 
 
 def g_crash():
@@ -437,7 +797,7 @@ def g_crash():
     a = app(card=CARD, home=home(slot1=(S1, 3, 3))); h, sd = a.home, a.sd; a.press('states'); slot(a, 1, 'load'); a.until(a.playing, 15000); a.pause(500); a.p.kill(); a.p.wait(); a.close()
     a = app(home=h, prefs=None); m = a.menu; b = a.until(lambda: a.cmd('box'), 6000); t('the next start says so', b and 'closed unexpectedly' in b['title'] and 'next to your disc' in b['text'], b)
     r = [x for x in os.listdir(sd) if re.fullmatch(r'Koudelka Dual crash \d{4}-\d\d-\d\d \d\d-\d\d-\d\d\.txt', x)]; x = open(sd + '/' + r[0]).read() if r else ''; t('one report beside the disc, a copy in reports', len(r) == 1 and a.files('reports') == r, (r, a.files('reports')))
-    t('what it was doing, the device, the settings and the disc are in it', all(w in x for w in ('game running: Disc 4', 'display 0', 'showAtStart' if 'showAtStart' in x else 'defaults', 'SLUS01102')), x[:600]); t('nobody\'s folders are', os.path.expanduser('~') not in x and 'sdcard' not in x, [l for l in x.split('\n') if os.path.expanduser('~') in l or 'sdcard' in l][:4])
+    t('what it was doing, the device, the settings and the disc are in it', all(w in x for w in ('game running: Disc 4', 'display 0', 'showAtStart' if 'showAtStart' in x else 'defaults', 'SLUS01102')), x[:600]); t('nobody\'s folders are', os.path.expanduser('~') not in x and 'sdcard' not in x and 'emulated' not in x, [l for l in x.split('\n') if os.path.expanduser('~') in l or 'sdcard' in l or 'emulated' in l][:4])
     a.cmd('press', b=-1); a.pause(250); t('OK: the box goes, the menu has the keys, the line says where the report is', a.cmd('box') is None and a.cmd('tree')[0]['focus'] == 'WebView' and 'CRASH REPORT SAVED BY THE DISC' in m.line(), (a.cmd('box'), a.cmd('tree')[0]['focus'], m.line()))
     begin(a, 'start'); a.key('BACK'); a.press('tolaunch'); a.pause(300); t('the line goes once a game has been on', 'CRASH' not in m.line(), m.line()); a.cmd('life', to='destroy'); a.pause(200); clean(a, 'after a crash'); a.close()
     a = app(home=h, prefs=None); a.pause(2000); t('the start after that: no box, no second report', a.cmd('box') is None and a.files('reports') == r, (a.cmd('box'), a.files('reports'))); a.close()

@@ -60,10 +60,12 @@ final class DiscFile {
         return null;
     }
 
-    /** A name written in a list, relative to the list. Windows-made lists use \ and may not match the name's capitals. */
+    /** A name written in a list, relative to the list, or a whole path. Windows-made lists use \ and may not match the name's capitals. */
     private static File sibling(File list, String name) {
         File dir = list.getParentFile();
         String clean = name.replace('\\', '/');
+        File whole = new File(clean);
+        if (whole.isAbsolute() && whole.isFile()) return whole;            // an .m3u with its discs on a card: the emulator goes there, and up to 0.18 this didn't (0.19)
         File direct = new File(dir, clean);
         if (direct.isFile()) return direct;
         File here = new File(dir, clean.substring(clean.lastIndexOf('/') + 1));

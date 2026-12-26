@@ -8,6 +8,7 @@
 #    then dx for API 23), and CrashReportTest.java on the JVM.
 # 4. jni/crashlog.c built for the phone with the build copy's own android-clang ($KDROOT/toolchain) into a library of its own with
 #    -z defs: it needs nothing beyond libc and libdl, and exports Native.crashInstall. Skipped where there's no toolchain.
+# 5. (0.19) jni/cardsig.c with the host gcc: Android's signal about a card, in children that are really sent it; and built for the phone.
 set -e
 HERE="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 D="$(cd "$HERE/../.." && pwd)"
@@ -66,5 +67,14 @@ if [ -f "$D/toolchain/android-clang" ] && [ -d "$D/third_party/bionic" ]; then
   echo "     needs from libc/libdl: $(nm -D --undefined-only "$L" | awk '{print $2}' | tr '\n' ' ')"
 else
   echo "(no toolchain here: run it on the build copy; the phone build check skipped)"
+fi
+echo "== 5. jni/cardsig.c: a card that goes out ($CC, then the phone's)"
+J=/usr/lib/jvm/java-17-openjdk-amd64/include
+"$CC" -O1 -g -Wall -pthread -I$J -I$J/linux -o "$W/native/cardsigtest" "$HERE/cardsigtest.c"
+"$W/native/cardsigtest"
+if [ -f "$D/toolchain/android-clang" ] && [ -d "$D/third_party/bionic" ]; then
+  L="$W/android/libcardsig.so"
+  sh "$D/toolchain/android-clang" -O2 -w -shared -I$J -I$J/linux "$D/app/jni/cardsig.c" -o "$L" -Wl,-soname,libcardsig.so -lc -Wl,-z,max-page-size=16384 -Wl,-z,defs
+  [ "$(nm -D "$L" | grep -cE ' T Java_com_jack_koudelka_Native_card(Asked|Not)$')" = 2 ] && echo "ok   built for the phone, and exports cardAsked and cardNot" || { echo "FAIL Native.cardAsked and cardNot not exported"; exit 1; }
 fi
 echo "== all crash tests passed"

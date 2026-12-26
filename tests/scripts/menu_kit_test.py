@@ -205,7 +205,7 @@ def part_a(page, label, keys, line, press, wait_kit):
         # the disc page: four rows, START GAME BOOTS steps through the chosen discs
         pg.evaluate("stack=['s-launch'];go('s-discs')"); pg.wait_for_timeout(200)
         k = keys(pg)
-        check('PICK DISCS page: four discs, START GAME BOOTS, BACK', k == ['pick0', 'pick1', 'pick2', 'pick3', 'boot', 'dback'], k)
+        check('PICK DISCS page: four discs, FIND MY DISCS, START GAME BOOTS, BACK', k == ['pick0', 'pick1', 'pick2', 'pick3', 'find', 'boot', 'dback'], k)
         check('START GAME BOOTS: DISC 1', label(pg, 'boot') == 'START GAME BOOTS: DISC 1')
         pg.evaluate("__calls.length=0"); press(pg, 'boot')
         check('a press: Disc 2 boots next', pg.evaluate("__calls.some(c=>c[0]==='setBootDisc'&&c[1]===1)") and label(pg, 'boot') == 'START GAME BOOTS: DISC 2')

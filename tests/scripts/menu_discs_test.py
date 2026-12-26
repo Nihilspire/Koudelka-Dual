@@ -54,7 +54,7 @@ def main():
         at, c, w = pick(m, 1, 'one.iso'); check('Disc 1 picked for Disc 2: it is chosen already, nothing changes', c == [] and 'THAT IS DISC 1, WHICH IS CHOSEN ALREADY. DISC 2 IS STILL TO PICK.' in w, (c, w))
         at, c, w = pick(m, 0, 'three.img'); check('Disc 3 for Disc 1, both chosen: Disc 1 is as it was', c == [] and 'DISC 1 IS AS IT WAS.' in w and m.E("__S.discs[0].path") == '/d/one.iso', (c, w))
         at, c, w = pick(m, 1, 'two.bin'); check('Disc 2 in its place: a .bin with raw sectors reads too, and the old line goes', c == [['setDisc', 1, '/d/two.bin']] and w.startswith('DISC 1:'), (c, w))
-        at, c, w = pick(m, 3, 'four.iso'); check('and Disc 4: all four chosen', c == [['setDisc', 3, '/d/four.iso']] and m.keys() == ['pick0', 'pick1', 'pick2', 'pick3', 'boot', 'dback'], (c, m.keys()))
+        at, c, w = pick(m, 3, 'four.iso'); check('and Disc 4: all four chosen', c == [['setDisc', 3, '/d/four.iso']] and m.keys() == ['pick0', 'pick1', 'pick2', 'pick3', 'find', 'boot', 'dback'], (c, m.keys()))
         for name, want in (('other game.iso', 'NOT KOUDELKA (USA): THAT DISC IS SLUS90101.'), ('blank.iso', 'NOT CHOSEN: '), ('cut short.bin', 'This file is not a disc image'), ('tiny.bin', 'This file is too small to be a disc.'), ('one.cue', 'Pick the .bin file next to it.'), ('gone.iso', "The file can't be opened.")):
             at, c, w = pick(m, 0, name); check(name + ': never chosen, the line says why, the disc there stays', c == [] and want in w and 'DISC 1 IS AS IT WAS.' in w and m.E("__S.discs[0].path") == '/d/one.iso', (c, w))
         at, c, w = pick(m, 0, 'one.iso'); check('the same disc again: fine, and the line is gone', c == [['setDisc', 0, '/d/one.iso']] and w.startswith('DISC 1:'), (c, w))

@@ -30,7 +30,7 @@ def disc(n, ok=True): return {'path': '/sdcard/d%d.chd' % n, 'name': 'Koudelka (
 
 
 def state(**kw):
-    s = {'version': '0.16', 'storage': True, 'folder': '/storage/emulated/0/Koudelka', 'running': False, 'gameId': 'SLUS01051', 'discs': [disc(n) for n in (1, 2, 3, 4)],
+    s = {'version': '0.19', 'storage': True, 'folder': '/storage/emulated/0/Koudelka', 'running': False, 'gameId': 'SLUS01051', 'discs': [disc(n) for n in (1, 2, 3, 4)],
          'bootDisc': 0, 'inserted': -1, 'bios': [], 'spanned': False, 'secondScreen': True, 'linkOnPhone': False, 'panel': False, 'canSwap': True, 'kit': kit(), 'titleMusic': 'ready',
          'customLink': False, 'fastForward': False, 'importing': False, 'cards': 0, 'devUsed': False, 'codes': {'hp': False, 'foes': False, 'steps': False}, 'controller': True,
          'opts': {'showAtStart': True, 'stickDpad': True, 'smooth': True, 'integer': False, 'hires': False, 'hleBios': False, 'link': True, 'swapScreens': False, 'muted': False,
@@ -51,17 +51,25 @@ def state(**kw):
 
 
 MOCK = """window.__S=%s;window.__calls=[];window.__up=true;window.__cards=[];window.__files={};window.__dirs={};window.__lic='A made-up licence text. '.repeat(400);
+/* 0.17: __picks: what the next calls of the file picker hand back, each a list of files ({name,path,uri,size,slot}), or null for one that's closed; with none left the device has
+   no picker and the page's own list opens. __beside: {a path: the files beside it}. __finds: what the search hands over at each asking */
+window.__picks=[];window.__pn=0;window.__beside={};window.__finds=[];window.__fn=0;window.__room=5e9;window.__copy='';
+window.__hand=function(slot,files,more){window.__S.picked=Object.assign({n:++window.__pn,slot:slot,files:files,copied:false,err:''},more||{});setTimeout(function(){refresh()},0)};
 window.App=new Proxy({},{get:function(t,k){if(typeof k!=='string')return undefined;return function(){var a=[].slice.call(arguments),S=window.__S;
  if(k==='state')return JSON.stringify(S);if(k==='menuUp')return window.__up;if(k==='raFont')return;
  if(k==='cards')return JSON.stringify(window.__cards);if(k==='licence')return window.__lic;if(k==='raList')return 'null';if(k==='kitRead')return '';
  if(k==='titleMusic'){window.__music=a[0];return}if(k==='musicBegin'){window.__calls.push([k].concat(a));return window.__run||0}
  if(k==='listDir')return JSON.stringify(window.__dirs[a[0]]||{path:a[0],parent:'',entries:[]});
+ if(k==='discsBeside')return JSON.stringify(window.__beside[a[0]]||[]);if(k==='copyRoom')return window.__room;if(k==='copyState')return window.__copy;
+ if(k==='findTake'){if(a[0]!==window.__fn)return JSON.stringify({over:true,off:true});var r=window.__finds.shift()||{over:true,off:true};if(r.over)delete S.find;return JSON.stringify(r)}
  window.__calls.push([k].concat(a));
  if(k==='setBool'||k==='setInt')S.opts[a[0]]=a[1];
  else if(k==='setBootDisc')S.bootDisc=a[0];else if(k==='setBezel')S.bezel=a[0];else if(k==='setFastForward')S.fastForward=a[0];
  else if(k==='toggleLinkOnPhone')S.linkOnPhone=!S.linkOnPhone;else if(k==='raOn')S.ra.on=a[0];
  else if(k==='bindStart')S.bindWait=a[0];else if(k==='hotStart')S.bindWait=100+a[0];else if(k==='comboStart')S.bindWait=201+a[0];
  else if(k==='bindCancel')S.bindWait=-1;else if(k==='bindReset')S.bindWait=-1;
+ else if(k==='pickFile'){if(!window.__picks.length)setTimeout(function(){pickOwn(a[0],a[1])},0);else{var q=window.__picks.shift();if(q)window.__hand(a[1],q)}}
+ else if(k==='pickedTaken')delete S.picked;else if(k==='findStop')delete S.find;else if(k==='findDiscs'){S.find={n:++window.__fn,asked:true};setTimeout(function(){refresh()},0)}
  else if(k==='setDisc')S.discs[a[0]]={path:a[1],name:a[1].split('/').pop(),ok:!!a[1],raKey:a[1],raHash:true};
  else if(k==='setMod')S.mods.forEach(function(m){if(m.id===a[0])m.on=a[1]});
  else if(k==='addMod'){S.mods.push({id:'mod:'+a[0],name:a[0],on:true,removable:true});return true}

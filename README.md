@@ -1,4 +1,4 @@
-# Koudelka Dual 0.16
+# Koudelka Dual 0.19
 
 *Koudelka* (PlayStation, USA, four discs) on two screens: the game on the main screen, and a companion page (the Link
 screen) on the other. The Link screen shows a map of the room you're in with its doors and items, every enemy's HP and
@@ -161,12 +161,13 @@ The goal of these projects is to take the most common complaints of a game and s
   RetroAchievements.org account (it needs an internet connection). Unlocks show as cards over the game.
 
 ## Install
-1. Download `Koudelka.Dual.0.16.apk` from the Assets of the latest release: <https://github.com/Nihilspire/Koudelka-Dual/releases/latest>
+1. Download `Koudelka.Dual.0.19.apk` from the Assets of the latest release: <https://github.com/Nihilspire/Koudelka-Dual/releases/latest>
 2. Open it on the device. The first time, Android asks you to allow installs from the app you opened it with (your
    browser or file manager).
-3. Start **Koudelka Dual** and allow it to read your storage. On the first start it looks for the discs itself: in a
-   `Koudelka` folder, then the device's storage and SD card, for files with "Koudelka" in their names ("Disc 2" in the
-   name makes it Disc 2). If it doesn't find them, choose **PICK DISCS** and pick each disc's file.
+3. Start **Koudelka Dual** and allow it to read your storage. On the first start it looks for the discs itself, on the
+   device and on an SD card. It knows each disc by its own ID, whatever the file is called. If it doesn't find them,
+   choose **PICK DISCS** and pick one in Android's file picker: the rest of the set beside it comes along. **FIND MY
+   DISCS**, on the same page, looks again.
 4. Choose **START GAME**. While the launcher is up, the app makes the Link screen's maps and pictures from your disc
    (once). You can start before it's done: it carries on the next time the launcher is up.
 
@@ -249,7 +250,8 @@ room loads, the Link screen shows only the game's title picture, dimmed, and FF.
 - **The memory card** (`Koudelka/saves/Koudelka.srm`) is shared by all four discs. Save at the game's own save points,
   as on a PlayStation.
 - **CONTINUE** starts where you left off: the app saves your place when you leave the game, and quietly every 5
-  minutes while you play (REMEMBER MY PLACE).
+  minutes while you play (REMEMBER MY PLACE). If you take out the SD card you're playing from, the game closes and your
+  place is kept: put the card back and choose CONTINUE.
 - **SAVE STATES:** four slots, each with a picture and the date, in the launcher, the pause menu and the Link screen's
   SET. SAVE and LOAD take a second tap (SURE?).
 - **Quick save and load** (hotkeys) use a slot of their own. **L3 + L1 / L3 + L2** save and load slot 1 without
@@ -288,7 +290,7 @@ passwords, account names or saves.
 
 ## Source and licence
 Koudelka Dual is built on the PCSX-ReARMed core, which is free software under the GNU General Public License, version
-2. The source for this version is `Koudelka.Dual.0.16.source.zip`, beside the APK. On Linux (or WSL), its `setup.sh`
+2. The source for this version is `Koudelka.Dual.0.19.source.zip`, beside the APK. On Linux (or WSL), its `setup.sh`
 gets what the build needs and `tools/build_wsl.sh` builds the app, signed with a key of your own.
 
 ## Credits

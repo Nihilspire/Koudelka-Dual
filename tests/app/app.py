@@ -23,6 +23,19 @@ function next(){fetch(B+'/ev/'+V).then(function(r){return r.text().then(function
 next()})();"""
 
 
+def storage(h):
+    """storage as a device has it (0.17): its own is storage/emulated/0, sdcard leads there, and nobody may list the folder above it"""
+    p = h + '/storage/emulated'; os.makedirs(p + '/0', exist_ok=True)
+    if not os.path.lexists(h + '/sdcard'): os.symlink('storage/emulated/0', h + '/sdcard')
+    os.chmod(p, 0o311)
+def gone(h):
+    """a home folder taken away, with the folders nobody may list"""
+    if os.path.isdir(h + '/storage'):
+        os.chmod(h + '/storage', 0o755)
+        for v in os.listdir(h + '/storage'): os.chmod(h + '/storage/' + v, 0o755)
+    shutil.rmtree(h, True)
+
+
 class Page:
     """one of the app's WebViews, open in Chromium"""
     def __init__(s, app, w):
@@ -66,7 +79,7 @@ class App:
     def __init__(s, device='duo', pads=True, prefs=None, discs=(1, 2, 3, 4), home=None, bios=True, card=None, states=None, kit=False, tours=False, rig=None, src=None, **cfg):
         """rig, src: another version's build (build.sh with KD_APPDIR) and its app/ folder"""
         s.old, s.pages, s.seen, s.src = [], {}, not tours, src or APP; rig = rig or OUT
-        s.home = home or tempfile.mkdtemp(prefix='run-', dir=OUT); s.own = home is None
+        s.home = home or tempfile.mkdtemp(prefix='run-', dir=OUT); s.own = home is None; storage(s.home)
         s.sd = s.home + '/sdcard/Koudelka'
         for d in ('saves', 'states'): os.makedirs(s.sd + '/' + d, exist_ok=True)
         for d in ('files/system', 'prefs'): os.makedirs(s.home + '/' + d, exist_ok=True)
@@ -78,7 +91,7 @@ class App:
         for n, f in (states or {}).items(): shutil.copyfile(f, '%s/states/Koudelka.%s.state' % (s.sd, n))
         if kit and os.path.isdir(OUT + '/kit') and not os.path.isdir(s.home + '/files/gen'): os.makedirs(s.home + '/files/gen'); os.symlink(OUT + '/kit', s.home + '/files/gen/kit')
         if prefs is not None: json.dump({k: ['v', v] for k, v in prefs.items()}, open(s.home + '/prefs/koudelka.json', 'w'))
-        c = {'home': s.home, 'assets': s.src + '/assets', 'package': 'com.jack.koudelka', 'activity': 'com.jack.koudelka.MainActivity', 'versionName': '0.16', 'versionCode': 16,
+        c = {'home': s.home, 'assets': s.src + '/assets', 'package': 'com.jack.koudelka', 'activity': 'com.jack.koudelka.MainActivity', 'versionName': '0.19', 'versionCode': 19,
              'displays': [{'id': i, 'w': w, 'h': h, 'density': d, 'hz': 60, 'name': 'Screen %d' % i} for i, (w, h, d) in enumerate(SCREENS[device] if isinstance(device, str) else device)],
              'pads': [PAD] if pads is True else (pads or [])}
         c.update(cfg); json.dump(c, open(s.home + '/config.json', 'w'))
@@ -231,4 +244,4 @@ class App:
             except Exception: pass
             del s._ctx
         s.pages = {}
-        if s.own and not keep and not os.environ.get('KD_KEEP'): shutil.rmtree(s.home, True)
+        if s.own and not keep and not os.environ.get('KD_KEEP'): gone(s.home)

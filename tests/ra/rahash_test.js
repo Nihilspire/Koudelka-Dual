@@ -6,7 +6,7 @@
    same disc, the four RetroAchievements links to game 11369 (RAM-MAP.md, "Discs"; checked against a chdman extractcd .bin
    2026-12-08); with RAHASH=<rcheevos' PC tool> a .bin/.cue given here is hashed by it too and must agree. Also: MD5's own
    test vectors, and the errors a page shows for a .cue and a non-disc. 0.14: RH.id, which the menu's disc picker holds a picked file against
-   (index.html's DISC_IDS), on each disc and on those that aren't one. */
+   (index.html's DISC_IDS), on each disc and on those that aren't one. 0.17: a made-up disc in every kind of .chd that chdman makes (skipped without chdman). */
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process');
 const RH = require(path.join(__dirname, '..', '..', 'app', 'assets', 'menu', 'rahash.js'));
@@ -60,6 +60,19 @@ const IDS = JSON.parse(/DISC_IDS = (\[[^\]]+\])/.exec(fs.readFileSync(path.join(
     say(re.test(e), 'error for ' + what + ': ' + e);
     let i = ''; try { await hashFile(f, 'id'); } catch (x) { i = String(x.message); }
     say(i === e, '  the disc picker says the same: ' + i);
+  }
+  // every kind of .chd has to be read, or let through by the disc picker (index.html's UNREAD): the emulator plays them all
+  const bin = path.join(tmp, 'made-up.bin'), UNREAD = new RegExp(/UNREAD = \/(.*)\/;/.exec(fs.readFileSync(path.join(ROOT, 'app', 'assets', 'menu', 'index.html'), 'utf8'))[1]);
+  cp.spawnSync('python3', ['-c', "import sys;sys.path.insert(0,sys.argv[1]);from menu_discs_test import iso,raw;open(sys.argv[2],'wb').write(raw(iso('SLUS_010.51',600)))", path.join(ROOT, 'tests', 'scripts'), bin]);
+  if (cp.spawnSync('chdman', ['help']).error || !fs.existsSync(bin)) console.log('skip the kinds of .chd (no chdman, or no Playwright for the made-up disc)');
+  else {
+    fs.writeFileSync(cue, 'FILE "made-up.bin" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n');
+    for (const c of ['none', 'cdlz', 'cdzl', 'cdzs', 'cdfl', 'cdlz,cdzl,cdfl']) {
+      const o = path.join(tmp, 'x.chd'), r = cp.spawnSync('chdman', ['createcd', '-f', '-i', cue, '-o', o, '-c', c], { encoding: 'utf8' });
+      if (r.status) { console.log('skip .chd with ' + c + ' (this chdman does not make it)'); continue; }
+      let id = ''; try { id = await hashFile(o, 'id'); } catch (x) { id = 'ERR ' + x.message; }
+      say(id === 'SLUS01051' || UNREAD.test(id.slice(4)), 'a .chd with ' + (c === 'none' ? 'no compression' : c) + ': ' + (id === 'SLUS01051' ? 'read' : 'let through (' + id + ')'));
+    }
   }
   fs.rmSync(tmp, { recursive: true, force: true });
 

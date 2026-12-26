@@ -105,8 +105,8 @@ html.kscene .std .line,html.kscene .std .foot{filter:drop-shadow(1rem 0 0 #000) 
 .mb.off{opacity:.4;pointer-events:none}
 .mb.warn{background:#4a1410;border-color:#e8352a}
 .std .line{flex:none;display:flex;flex-direction:column;align-items:center;gap:2rem;min-height:var(--lh,9rem)}   /* --lh: stdPage */
-.kitst{display:flex;flex-direction:column;align-items:center;gap:2rem}
-.kitst:empty{display:none}
+.kitst,.fdst,.cpst{display:flex;flex-direction:column;align-items:center;gap:2rem}
+.kitst:empty,.fdst:empty,.cpst:empty{display:none}
 .std .foot{flex:none;display:flex;justify-content:center;height:9rem}
 /* CONTROLLER BUTTONS: the buttons and hotkeys in columns, each its name and key; the one waiting for a key in gold */
 .mcol.keys{row-gap:max(2rem,6px)}
@@ -265,6 +265,10 @@ let navSeq = 0;
 function nav(inner, js, cls, key, lab){ return '<span class="nav '+(cls||'')+'" tabindex="0" role="button"'+(lab ? ' aria-label="'+ha(lab)+'"' : '')+' data-nav data-key="'+(key||('k'+(navSeq++)))+'" onclick="'+js+'">'+inner+'</span>'; }
 function chip(label, on, js, dis, key, cls, lab){ return nav(T(label, on ? 'y' : 'w'), js, 'chip'+(on?' on':'')+(dis?' off':'')+(cls?' '+cls:''), key, lab || (label === '<' ? 'BACK' : label)); }
 function cut(s, n){ s = String(s); return s.length > n ? s.slice(0, n-2) + '..' : s; }
+/* a file's name in a line: a long one keeps its end, where the disc's number is (0.17) */
+function nm(s){ s = String(s); return s.length > 30 ? s.slice(0, 16).trimEnd() + '..' + s.slice(-12).trimStart() : s; }
+/* the first sentence of why a file can't be read */
+function why1(s){ return cut(String(s).replace(/(\. |; |, which ).*$/, '.'), 60); }
 function hd(s, col){ return '<div class="hd">'+T(s, col||'c')+'</div>'; }
 function jsq(s){ return String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;'); }
 /* a one-of choice as one control (see .seg): items are [label, chosen, js, key]; the chosen one does nothing when tapped */
@@ -289,7 +293,7 @@ function thumb(img, cls){ return '<span class="thumb'+(img?'':' none')+(cls?' '+
    The app calls back(), openPause(), openLauncher(), refresh() and layoutChanged() (MainActivity.menuJs). */
 function load(){ try { S = JSON.parse(App.state()); } catch(e){ S = {opts:{}}; } S.opts = S.opts || {}; }
 function cur(){ return document.querySelector('.screen.on').id; }
-function show(id){ document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); if (tour.on && id !== 's-launch') tourEnd(false); fitStd(); sceneFit(); if (id === 's-cards') cardInk(); setTimeout(focusFirst, 0); }
+function show(id){ if (id !== 's-discs' && cur() === 's-discs') discsLeft(); document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); if (tour.on && id !== 's-launch') tourEnd(false); fitStd(); sceneFit(); if (id === 's-cards') cardInk(); setTimeout(focusFirst, 0); }
 /* the backdrop (0.7): scene.js's night scene unless SYSTEM > MENU BACKDROP is TITLE PICTURE (the app's "scene" setting off). The scene
    is laid out round the launcher's column, title and foot line, so it measures them whenever the launcher is drawn or shown */
 function sceneOn(){ return S.opts.scene !== false; }
@@ -303,6 +307,7 @@ function go(id){ const a = document.activeElement; cameFrom[id] = a && a.getAttr
 window.back = function(){
   if (tour.on) { tourBack(); return; }                                               /* the tour first: a step back, or out on its first */
   if (impAsk) { importNo(); return; }                                                /* REPLACE SAVE AND STATES?: BACK is NO */
+  if (cur() === 's-discs' && pk.far) { farNo(); return; }                             /* COPY IT?: BACK is NO */
   if (cur() === 's-states' && stArm) { stDisarm(); stMsg = ''; render(); return; }   /* BACK first clears an armed SAVE or LOAD */
   const lst = cur() === 's-cards' && document.querySelector('#s-cards .kdcard.list .kdback'); if (lst) { KDCard.flip(lst); return; }   /* a signed card's PART BY PART: back to the card */
   if (armed) { disarm(); render(); return; }                                          /* and a button that is asking (SURE?) */
@@ -314,14 +319,16 @@ window.back = function(){
 };
 function refocus(key){ setTimeout(function(){ const e = document.querySelector('.screen.on [data-key="'+key+'"]:not(.off)'); if (e) { e.focus({preventScroll:true}); e.scrollIntoView({block:'nearest'}); } }, 0); }
 window.openPause = function(){ stack = ['s-pause']; disarm(); impAsk = 0; stDisarm(); refresh(); show('s-pause'); };
-window.openLauncher = function(){ stack = ['s-launch']; disarm(); refresh(); show('s-launch'); };
+/* at: the row the pointer goes to, also while that is dimmed. A game closed for its SD card gives CONTINUE, which waits for the card (0.19); without it the pointer stays where it was */
+window.openLauncher = function(at){ stack = ['s-launch']; disarm(); refresh(); show(stack[stack.length-1]);   /* DISCS or MEMORY CARD when a picked file waited for this page (0.17) */
+  const e = at && !tour.on ? document.querySelector('.screen.on [data-key="'+at+'"]') : null; if (e) e.focus({preventScroll:true}); };
 window.layoutChanged = function(){ fit(); };
 /* raHashCheck: a disc not read for RetroAchievements yet; the ACHIEVEMENTS list is read again while it's showing (an unlock,
    its pictures arriving) */
-window.refresh = function(){ load(); kitCheck(); musicCheck(); raHashCheck(); if (cur() === 's-ach') loadAch(); kitLook(); sceneLook(); lookNow(); render(); music(); };
+window.refresh = function(){ load(); saidCheck(); if (S.importWaits && !impAsk && !S.running) { importAsk(); return; } pickedCheck(); findCheck(); copyCheck(); kitCheck(); musicCheck(); raHashCheck(); if (cur() === 's-ach') loadAch(); kitLook(); sceneLook(); lookNow(); render(); music(); };
 /* redraws every screen, keeping the focused item and each list's scroll position */
 function render(){
-  const fk = document.activeElement && document.activeElement.getAttribute ? document.activeElement.getAttribute('data-key') : null;
+  const fa = document.activeElement, fk = fa && fa.getAttribute ? fa.getAttribute('data-key') : null, here = !!(fk && fa.closest('.screen.on'));
   const sc = [...document.querySelectorAll('.scroll>.in')].map(e => e.scrollTop);
   const bs = [...document.querySelectorAll('.std .body')].map(e => e.scrollTop);
   navSeq = 0;
@@ -330,7 +337,8 @@ function render(){
   fitStd();
   document.querySelectorAll('.scroll>.in').forEach((e,i) => { if (sc[i]) e.scrollTop = sc[i]; });
   document.querySelectorAll('.std .body').forEach((e,i) => { if (bs[i]) e.scrollTop = bs[i]; });
-  if (fk && !tour.on) { const e = document.querySelector('.screen.on [data-key="'+fk+'"]'); if (e) e.focus({preventScroll:true}); }
+  if (fk && !tour.on) { const e = document.querySelector('.screen.on [data-key="'+fk+'"]'), to = here && cur() === 's-discs' ? discsAt(e) : e;
+    if (to) { to.focus({preventScroll:true}); if (to !== e) to.scrollIntoView({block:'nearest'}); } }
   sceneFit();
   tourCheck();   /* the launcher's tour: starts by itself once, and is drawn again over the new rows */
 }
@@ -370,14 +378,14 @@ function foot(){ const v = 'v' + (S.version || ''), core = v + ' - PCSX ReARMed 
   return all.length <= n ? all : core.length <= n ? core : v; }
 /* a page: items (buttons) or o.raw (CONTROLLER BUTTONS' grid), o.line (the line under them), o.msg (instead of it: what an armed
    button's next press does) or o.ask ({which: the question}, for asks()), o.keep (lines that stay above a row's note), o.at (where the page is, under the logo: SETTINGS > PICTURE), o.title (a title in place of the logo),
-   o.cols (a fixed number of columns), o.bar (buttons under the grid) */
+   o.cols (a fixed number of columns), o.bar (buttons under the grid), o.pre and o.extra (HTML over and under the page's line, o.more lines of it) */
 function stdPage(id, items, o){ o = o || {};
   const w = o.bw || Math.max(120, Math.max(0, ...items.map(chars)) * 8 + 10);
   const head = o.title ? '<div class="hdr"><div class="big">'+T(o.title, 'y')+'</div></div>'
     : '<div class="hdr">' + (kitUrl('title') ? '<span class="crest"><img class="logo" src="'+kitUrl('title')+'" alt="KOUDELKA"></span>'
       : '<div class="tlogo">'+T('KOUDELKA', 'y')+'</div>') + (o.at ? '<div class="place">'+T(o.at, 'y')+'</div>' : '<div class="dual">'+T('D U A L', 'y')+'</div>') + '</div>';
   const q = o.ask && o.ask[armed] ? [[o.ask[armed], 'y']] : o.msg;
-  lineDef[id] = lines(o.line) + (o.extra || ''); lineMsg[id] = q ? lines(q) : ''; lineKeep[id] = o.keep ? lines(o.keep) : '';
+  lineDef[id] = (o.pre || '') + lines(o.line) + (o.extra || ''); lineMsg[id] = q ? lines(q) : ''; lineKeep[id] = o.keep ? lines(o.keep) : '';
   const el = $(id); el.classList.add('std');
 
   /* room for the page's longest line, note or question, so no button moves when the cursor does or when one asks SURE? (0.14) */
@@ -410,7 +418,7 @@ document.addEventListener('focusin', function(e){
   const l = s.querySelector('.line'); if (!l) return;
   const n = e.target.getAttribute && e.target.getAttribute('data-note');
   l.innerHTML = lineMsg[s.id] || (n ? lineKeep[s.id] + lines([[n, e.target.getAttribute('data-nc') || 'c']]) : lineDef[s.id]);
-  kitShow();   /* the launcher's line holds the disc pictures' count: as it is now, not as it was when the page was drawn */
+  kitShow(); findShow(); copyShow();   /* the line holds the disc pictures' count, the search's and a copy's: as they are now, not as they were when the page was drawn */
 });
 /* asking first, the one way this menu does it (0.14, Dual Playbook 05, Portrait of Ruin Dual 0.58): the button turns red and reads SURE?,
    the line says what the next press does, and a second press within 5 s does it. A double tap isn't an answer (350 ms, nor is a held
@@ -450,33 +458,52 @@ function renderLaunch(){
   it.push({label:'EXIT', js:'App.exitApp()', key:'exit'});
   const ln = [];
   if (im) ln.push(['PUTTING THE IMPORTED SAVE IN PLACE...', 'y']);
-  else if (r) ln.push((d[r.disc]||{}).ok ? ['LEFT OFF ON DISC '+(r.disc+1)+', '+when(r.t), 'c'] : ['CHOOSE DISC '+(r.disc+1)+' AGAIN TO CONTINUE', 'r']);
-  else if (!any) ln.push(['PICK YOUR OWN KOUDELKA DISC IMAGES', 'c']);
+  else if (r) ln.push((d[r.disc]||{}).ok ? ['LEFT OFF ON DISC '+(r.disc+1)+', '+when(r.t), 'c'] : (d[r.disc]||{}).out ? ['PUT THE SD CARD BACK TO CONTINUE', 'r'] : ['CHOOSE DISC '+(r.disc+1)+' AGAIN TO CONTINUE', 'r']);
+  else if (!any) { if (!fd.on) ln.push(fd.msg ? [fd.msg, fd.col] : ['PICK YOUR OWN KOUDELKA DISC IMAGES', 'c']); }   /* 0.17: or what came of the search at the start */
   else ln.push(discsReady(d));
+  /* the card with the game's disc went out in play (0.19; MainActivity.closeForCard), until that disc is there again */
+  if (S.cut) ln.unshift(['THE SD CARD CAME OUT, SO THE GAME WAS CLOSED.' + (S.cut.kept ? ' YOUR PLACE IS KEPT.' : ''), 'y']);
   /* where the last run's crash report went (0.14, Dual Playbook 15), until a game starts */
   if (S.crash) ln.push([S.crash, 'r']);
-  /* the disc pictures' count shows here while they're being made (kitShow) */
-  stdPage('s-launch', it, {line: ln, extra: '<div class="kitst">'+kitStatus()+'</div>', more: kitDue() ? lineN([[KIT_READS]]) : 0,
+  /* the disc pictures' count shows here while they're being made (kitShow), and so do the search for the discs and a copy (0.17) */
+  stdPage('s-launch', it, {line: ln, pre: discStatus(), extra: '<div class="kitst">'+kitStatus()+'</div>', more: (kitDue() ? lineN([[KIT_READS]]) : 0) + discMore(),
     ask: r ? {start: 'PRESS AGAIN TO START THE DISC FROM THE BEGINNING. WHERE YOU LEFT OFF IS KEPT UNTIL YOU HAVE PLAYED TWO MINUTES.'} : null});
 }
-/* "ALL FOUR DISCS READY", "DISCS 1, 2 AND 3 READY", "DISC 1 READY" */
+/* "ALL FOUR DISCS", "DISCS 1, 2 AND 3", "DISC 1", for disc numbers from 0 */
+function nums(a){ const s = a.slice().sort().map(i => String(i+1)); return s.length === 4 ? 'ALL FOUR DISCS' : s.length > 1 ? 'DISCS ' + s.slice(0, -1).join(', ') + ' AND ' + s[s.length-1] : 'DISC ' + s[0]; }
 function discsReady(d){
-  const ok = [0,1,2,3].filter(i => (d[i]||{}).ok).map(i => String(i+1));
-  if (!ok.length) return ['CHOOSE THE DISCS AGAIN', 'r'];
-  if (ok.length === 4) return ['ALL FOUR DISCS READY', 'c'];
-  return [(ok.length > 1 ? 'DISCS ' + ok.slice(0, -1).join(', ') + ' AND ' + ok[ok.length-1] : 'DISC ' + ok[0]) + ' READY', 'c'];
+  const ok = [0,1,2,3].filter(i => (d[i]||{}).ok);
+  return ok.length ? [nums(ok) + ' READY', 'c'] : [discsOut(d).length ? 'PUT THE SD CARD BACK, OR CHOOSE THE DISCS AGAIN' : 'CHOOSE THE DISCS AGAIN', 'r'];
 }
+/* the discs that aren't there because their card isn't in, or is going (0.19: the app's state says so, and reads this page again when a card goes or comes) */
+function discsOut(d){ return [0,1,2,3].filter(i => (d[i]||{}).out); }
 
-/* PICK DISCS / CHANGE DISCS: a disc image for each of the four discs, and which one START GAME boots (each of Koudelka's discs boots;
-   a new game wants Disc 1, a save on a later disc starts quickest from that disc). What came of the last pick is the first line (checkDisc) */
+/* PICK DISCS / CHANGE DISCS: a disc image for each of the four discs, FIND MY DISCS (0.17: looks for those that aren't there), and which one START GAME boots
+   (each of Koudelka's discs boots; a new game wants Disc 1, a save on a later disc starts quickest from that disc). What came of the last pick or search is
+   the first line (pickedUse, findLoop) while it's still so (saidCheck); a file that would have to be copied in is asked about here (farYes) */
+/* where the pointer goes when its button is gone, or dim for good (0.18): to BACK. FIND MY DISCS is dim once all four are there, COPY IT is gone once it's answered. While a pick or a
+   copy is under way the rows only wait, and it stays where it is. To 0.17 it was left on the dimmed button, or on nothing */
+function discsAt(e){ return e && (discsBusy() || !e.classList.contains('off')) ? e : document.querySelector('#s-discs [data-key="dback"]') || e; }
 function renderDiscs(){
-  const d = S.discs || [{},{},{},{}], boot = S.bootDisc || 0, it = [];
-  [0,1,2,3].forEach(i => { d[i] = d[i] || {}; it.push({label: (d[i].name ? 'CHANGE' : 'PICK') + ' DISC ' + (i+1), js:'pickDisc('+i+')', key:'pick'+i, off: pk.busy}); });
+  const d = S.discs || [{},{},{},{}], boot = S.bootDisc || 0, it = [], busy = discsBusy();
+  if (pk.far) {
+    const f = pk.far.files, n = f.length, all = f.reduce((a, e) => a + (e.size || 0), 0); let room = 0; try { room = +App.copyRoom(); } catch(e) {}
+    stdPage('s-discs', [{label:'COPY ' + (n > 1 ? 'THEM' : 'IT') + (all ? ' (' + mb(all) + ')' : ''), js:'farYes()', key:'faryes', first: true}, {label:'NO', js:'farNo()', key:'farno'}],
+      {at:'DISCS', line: pkLines().concat([[(n > 1 ? n + ' FILES ARE' : nm(f[0].name) + ' IS') + ' WHERE THE APP CAN\'T PLAY FROM. COPY ' + (n > 1 ? 'THEM' : 'IT') + ' INTO ITS FOLDER?', 'y'],
+        [(S.storage ? '' : 'OR ALLOW FILE ACCESS AND PICK AGAIN: NO COPY IS NEEDED THEN. ') + (room > 0 ? mb(room) + ' FREE.' : ''), 'c']])});
+    return;
+  }
+  [0,1,2,3].forEach(i => { d[i] = d[i] || {}; it.push({label: (d[i].name ? 'CHANGE' : 'PICK') + ' DISC ' + (i+1), js:'pickDisc('+i+')', key:'pick'+i, off: busy}); });
   const ok = [0,1,2,3].filter(i => d[i].ok);
+  it.push(S.copy ? {label:'STOP COPYING', js:'App.copyStop()', key:'find'} : fd.on ? {label:'STOP LOOKING', js:'findNo()', key:'find'} : {label:'FIND MY DISCS', js:'findAsk()', key:'find', off: busy || ok.length === 4});
   if (ok.length > 1) { const nx = ok[(ok.indexOf(boot) + 1) % ok.length];
     it.push({label:'START GAME BOOTS', val:'DISC '+(boot+1), js:'App.setBootDisc('+(ok.indexOf(boot) < 0 ? ok[0] : nx)+');refresh()', key:'boot'}); }
   it.push({label:'BACK', js:'back()', key:'dback'});
-  stdPage('s-discs', it, {at:'DISCS', line: (pk.msg ? [[pk.msg, pk.col]] : []).concat([0,1,2,3].map(i => ['DISC '+(i+1)+': '+cut(d[i].name || 'NOT CHOSEN', 30), d[i].ok ? 'c' : d[i].name ? 'r' : 'g']))});
+  const out = discsOut(d);
+  const said = fd.on || S.copy ? [] : S.picking ? [['LOOKING AT WHAT YOU PICKED...', 'y']] : pk.msg ? pkLines() : out.length ? [[nums(out) + (out.length > 1 ? ' ARE' : ' IS') + ' ON THE SD CARD, WHICH IS OUT.', 'y']]
+    : ok.length ? [] : fd.msg ? [[fd.msg, fd.col]]
+    : [['PICK ONE IN ANDROID\'S FILE PICKER: THE DISCS BESIDE IT COME ALONG.', 'c']];
+  stdPage('s-discs', it, {at:'DISCS', pre: discStatus(), more: discMore(), line: said.concat([0,1,2,3].map(i => ['DISC '+(i+1)+': '+cut(d[i].name || 'NOT CHOSEN', 30), d[i].ok ? 'c' : d[i].name ? 'r' : 'g']))});
 }
 
 /* what MODS has on, for its button's note */
@@ -623,7 +650,7 @@ function renderButtons(){
 function buttonsReset(){ App.bindReset(); setTimeout(refresh, 40); }
 /* MEMORY CARD (0.14, Dual Playbook 16): FORMAT, IMPORT SAVE (from the launcher) and EXPORT SAVE. A picked card is checked by the app, which
    then has this page ask REPLACE SAVE AND STATES?, NO under the cursor (importAsk) */
-window.importAsk = function(){ disarm(); impAsk = performance.now(); if (cur() !== 's-card') stack = ['s-launch', 's-settings', 's-card']; refresh(); show('s-card'); refocus('impno'); };
+window.importAsk = function(){ disarm(); impAsk = performance.now(); try { if (App.importSeen) App.importSeen(); } catch(e) {} if (cur() !== 's-card') stack = ['s-launch', 's-settings', 's-card']; refresh(); show('s-card'); refocus('impno'); };
 function importNo(){ impAsk = 0; App.importCancel(); render(); refocus('imp'); }
 function importYes(){ if (performance.now() - impAsk < TAP_MS) return; impAsk = 0; App.importConfirm(); setTimeout(refresh, 60); refocus('imp'); }
 function renderCard(){
@@ -930,6 +957,7 @@ function raHashCheck(){
 }
 window.raHashNow = function(){ load(); raHashCheck(); };
 async function raHashRun(slot, key){
+  const path = ((S.discs||[])[slot]||{}).path;
   rh.busy = true; rh.done[key] = true;
   try {
     const h = await RH.psx(async (off, len) => {
@@ -939,17 +967,21 @@ async function raHashRun(slot, key){
     }, +App.raDiscSize(slot));
     App.raHashDone(slot, key, h);   /* the app keeps it and refreshes this page */
   } catch(e) {
-    App.raHashFailed(slot, key, String(e && e.message || e));
+    if (await discGone(slot, path)) delete rh.done[key];   /* read when its card is back (0.19) */
+    else App.raHashFailed(slot, key, String(e && e.message || e));
   }
   rh.busy = false;
   setTimeout(raHashCheck, 0);   /* the next disc */
 }
 
-/* ---------------- file picker (discs, BIOS and memory cards only) ---------------- */
-function pickDisc(i){ pickMode = 'disc'; pickSlot = i; openPicker(localStorage.discDir || ''); }
-function pickBios(){ pickMode = 'bios'; openPicker(localStorage.biosDir || ''); }
-function pickCard(){ pickMode = 'card'; openPicker(localStorage.cardDir || ''); }
-function openPicker(dir){ if (!S.storage) { App.requestStorage(); return; } listDir(dir); go('s-files'); }
+/* ---------------- choosing files (0.17) ----------------
+   PICK DISC, BIOS and IMPORT SAVE open Android's own file picker (FilePick.java), which reaches an SD card, a USB drive and whatever else the device has. To 0.16 they
+   opened the list below, which began at the device's own storage and couldn't leave it. A picked disc waits in the app's state until this page takes it (pickedCheck),
+   so it isn't lost when Android closed the app meanwhile; the app reads a BIOS or a card itself. The list is for a device that has no picker (pickOwn). */
+function pickDisc(i){ if (discsBusy()) return; pkSay(''); fd.msg = ''; render(); App.pickFile('disc', i); }
+function pickBios(){ App.pickFile('bios', 0); }
+function pickCard(){ App.pickFile('card', 0); }
+window.pickOwn = function(kind, slot){ pickMode = kind; pickSlot = slot; listDir(localStorage[kind + 'Dir'] || ''); go('s-files'); };
 function listDir(p){
   let r; try { r = JSON.parse(App.listDir(p)); } catch(e){ r = {entries:[]}; }
   cwd = r.path || ''; parentDir = r.parent || '';
@@ -957,8 +989,8 @@ function listDir(p){
 }
 function openDir(p){ listDir(p); render(); const s = document.querySelector('#s-files .scroll>.in'); if (s) s.scrollTop = 0; document.activeElement && document.activeElement.blur && document.activeElement.blur(); setTimeout(focusFirst, 0); }
 function renderFiles(){
-  const size = n => n > 1e9 ? (n/1e9).toFixed(1)+'GB' : n > 1e6 ? Math.round(n/1e6)+'MB' : Math.round(n/1e3)+'KB';
-  let m = '<div class="row">'+T(cut(cwd, 34), 'g')+'</div><div class="sep"></div><div class="files">';
+  const size = n => mb(n).replace(' ', '');
+  let m = '<div class="row">'+T(cut(cwd || 'STORAGES', 34), 'g')+'</div><div class="sep"></div><div class="files">';
   m += fileItems.length ? fileItems.map((e,i) => '<div class="row">'+nav(T(cut((e.dir?'> ':'')+e.name, 28), e.dir?'c':'w'), 'pickFile('+i+')', '', 'f'+i, e.name)+'<span class="sp"></span>'+(e.dir?'':T(size(e.size),'g'))+'</div>').join('')
       : note(pickMode === 'bios' ? 'No 512 KB BIOS files here.' : pickMode === 'card' ? 'No memory card files here.' : 'No disc images here.');
   m += '</div>';
@@ -970,38 +1002,168 @@ function pickFile(i){
   if (e.dir) { openDir(e.path); return; }
   if (pickMode === 'card') { localStorage.cardDir = cwd; App.importSave(e.path); back(); return; }
   if (pickMode === 'bios') { localStorage.biosDir = cwd; App.toast(App.importBios(e.path) ? 'BIOS added' : 'That isn\u2019t a 512 KB BIOS file'); }
-  else { localStorage.discDir = cwd; checkDisc(pickSlot, e); }
+  else { localStorage.discDir = cwd; pickedUse({slot: pickSlot, files: [e]}); }
   back();
 }
+function mb(n){ return n > 1e9 ? (n/1e9).toFixed(1)+' GB' : n > 1e6 ? Math.round(n/1e6)+' MB' : Math.round(n/1e3)+' KB'; }
+
 /* The wrong-disc guard (0.14, Dual Playbook 05): a picked file is looked at before it's chosen. Its own ID is the name of the program SYSTEM.CNF
    boots (rahash.js, RH.id). Another game, a disc that can't be read, or a disc that's already chosen never replaces the one there, and the
    line says what it is; another of Koudelka's four goes to its own place while that is empty. Kinds of file this page can't read
-   (.pbp, .ecm, .m3u...) go through: the app itself refuses another game's disc when it starts (psxlink.c). */
+   (.pbp, .ecm, .m3u..., and since 0.17 a .chd it can't, UNREAD) go through: the app itself refuses another game's disc when it starts (psxlink.c).
+   0.17: of several files picked at once each goes to its own place, over what's there; and after one good pick the rest of the set beside it fills the places that
+   are empty (DiscFinder.beside). A file with no path, where Android lets the app read only through its picker, is copied in if the player says so. */
 const DISC_IDS = ['SLUS01051', 'SLUS01100', 'SLUS01101', 'SLUS01102'];
-const pk = {busy: false, msg: '', col: 'c', run: 0};
-function pkSay(m, col){ pk.msg = m; pk.col = col || 'c'; }
-async function checkDisc(slot, e){
-  const run = ++pk.run, name = cut(e.name, 24), n = 'DISC ' + (slot + 1);
-  const put = i => { App.setDisc(i, e.path); };
-  if (!/\.(chd|bin|img|iso|cue)$/i.test(e.name)) { put(slot); pkSay(''); setTimeout(refresh, 40); return; }
-  pk.busy = true; pkSay('LOOKING AT ' + name + '...', 'y'); render();
-  let id = '', err = '';
+const READS = /\.(chd|bin|img|iso|cue)$/i, KINDS = /\.(chd|cue|pbp|m3u|iso|bin|img|ccd|ecm)$/i, POINTS = /\.(cue|m3u|ccd)$/i, PACKED = /\.(zip|7z|rar)$/i;
+/* busy: a pick is being looked at. run: bumped by the next one. n: the last pick taken from the app. far: {slot, files, many}, files to ask about copying */
+const pk = {busy: false, msg: '', col: 'c', also: '', of: '', run: 0, n: 0, far: null, many: false};
+/* what came of a pick, over the discs' names; also: why something wasn't taken, in red under it. of: the discs as they were when it was said */
+function pkSay(m, col, also){ pk.msg = m || also || ''; pk.col = m ? col || 'c' : 'r'; pk.also = m && also || ''; pk.of = discsNow(); }
+/* It's said only while it's still so (0.18): until the page is left (what ends while the player is on another page is said at the next visit), and until a disc comes or goes. To 0.17 it
+   stayed for good: "THAT IS DISC 3, WHICH IS CHOSEN ALREADY" with Disc 3 gone, or "FOUND ALL FOUR DISCS" with the card pulled out */
+function discsNow(){ return (S.discs||[]).map(d => d ? (d.path || '') + (d.ok ? '+' : '-') : '').join('|'); }
+function saidCheck(){ const d = discsNow(); if (pk.msg && !pk.busy && pk.of !== d) pkSay(''); if (fd.msg && fd.of !== d) fd.msg = ''; }
+function discsLeft(){ if (!pk.busy && !pk.far) pkSay(''); }
+function pkLines(){ return pk.msg ? [[pk.msg, pk.col]].concat(pk.also ? [[pk.also, 'r']] : []) : []; }
+function discsBusy(){ return pk.busy || !!S.picking || !!S.copy; }
+/* a .chd that chd.js can't read and the emulator's libchdr can: an older version, or one of the rarer kinds of compression */
+const UNREAD = /^Only version 5 CHD|^This CHD stores data with/;
+/* {id: a disc's own ID}, {err: why it can't be read}, or {blind: true}: a kind this page can't read and the emulator can */
+async function discId(e){
+  if (!READS.test(e.name)) return {blind: true};
   try {
     await new Promise(r => setTimeout(r, 0));
     const size = +App.pickSize(e.path);
     if (!(size > 0)) throw new Error('The file can\'t be opened.');
-    id = await RH.id(async (off, len) => { const b = App.pickRead(e.path, off, len); if (b.slice(0,4) === 'ERR:') throw new Error(b.slice(4)); return b64u8(b); }, size);
-  } catch(x) { err = String(x && x.message || x); }
-  try { App.pickDone(); } catch(x) {}
-  if (run !== pk.run) return;
+    return {id: await RH.id(async (off, len) => { const b = App.pickRead(e.path, off, len); if (b.slice(0,4) === 'ERR:') throw new Error(b.slice(4)); return b64u8(b); }, size)};
+  } catch(x) { const m = String(x && x.message || x); return UNREAD.test(m) ? {blind: true} : {err: m}; }
+  finally { try { App.pickDone(); } catch(x) {} }
+}
+/* the app has a pick for this page: from the picker, or a copy that's done. Not over a game: it waits for the launcher */
+function pickedCheck(){
+  const p = S.picked; if (!p || p.n === pk.n || S.running) return;
+  pk.n = p.n; App.pickedTaken(p.n);
+  if (p.copied) p.many = pk.many;
+  if (cur() !== 's-discs') { stack = ['s-launch', 's-discs']; show('s-discs'); }
+  pickedUse(p);
+}
+async function pickedUse(p){
+  const run = ++pk.run, slot = p.slot, n = 'DISC ' + (slot + 1), all = p.files, one = all.length === 1 && !p.many, at = i => (S.discs||[])[i] || {}, got = [], bad = [], far = [], more = [];
+  const kept = at(slot).name ? ' ' + n + ' IS AS IT WAS.' : ' ' + n + ' IS STILL TO PICK.', put = (i, e) => { App.setDisc(i, e.path); load(); };
+  let say = '', col = 'c', from = '';
+  findEnd(); fd.msg = ''; pk.far = null; pk.busy = true;
+  for (const e of all) {
+    const name = nm(e.name), same = c => e.name.toLowerCase().startsWith(c.name.replace(/\.[^.]*$/, '').toLowerCase());
+    if (PACKED.test(e.name)) { bad.push(name + ' IS PACKED. UNPACK IT FIRST.'); continue; }
+    if (!KINDS.test(e.name)) { bad.push(name + ' IS NOT A DISC IMAGE' + (one ? ' (.CHD, .BIN, .CUE, .ISO, .IMG OR .PBP).' : '.')); continue; }
+    if (e.path && /\.bin$/i.test(e.name) && all.some(c => c.path && /\.cue$/i.test(c.name) && same(c))) continue;   /* its .cue was picked too */
+    if (!e.path) {   /* the file that a .cue, .m3u or .ccd points to can't be found without a path: it has to be picked itself */
+      if (!POINTS.test(e.name)) far.push(e); else if (!all.some(c => !c.path && !POINTS.test(c.name))) bad.push(name + ' ONLY POINTS TO THE DISC. PICK THE .BIN OR THE .CHD.');
+      continue; }
+    pkSay('LOOKING AT ' + name + '...', 'y'); render();
+    const r = await discId(e); if (run !== pk.run) return;
+    const is = !r.blind ? DISC_IDS.indexOf(r.id) : one ? slot : e.slot >= 0 ? e.slot : -1;
+    if (is >= 0 && (one ? is === slot || !at(is).ok : got.indexOf(is) < 0)) { put(is, e); got.push(is); from = from || e.path;
+      if (one && is !== slot) { say = 'THAT IS DISC ' + (is+1) + ', SO IT WENT IN DISC ' + (is+1) + '\'S PLACE.' + kept; col = 'y'; } continue; }
+    if (p.copied) App.copyDrop(e.path);   /* a copy that's of no use goes again */
+    if (is >= 0) { if (one) { say = 'THAT IS DISC ' + (is+1) + ', WHICH IS CHOSEN ALREADY.' + kept; col = 'r'; } }
+    else if (one) { say = (r.id ? 'NOT KOUDELKA (USA): THAT DISC IS ' + cut(r.id, 12) + '.' : 'NOT CHOSEN: ' + r.err) + kept; col = 'r'; }
+    else bad.push(name + (r.id ? ' IS NOT KOUDELKA (USA): IT IS ' + cut(r.id, 12) + '.' : r.blind ? ' DOES NOT SAY WHICH DISC IT IS. PICK IT BY ITSELF.' : ' CAN\'T BE READ: ' + why1(r.err)));
+  }
+  /* the rest of the set, beside the first that went in: only where a place is empty */
+  if (from && [0,1,2,3].some(i => !at(i).ok)) {
+    let near = []; try { near = JSON.parse(App.discsBeside(from)) || []; } catch(e) {}
+    for (const e of near) {
+      if ([0,1,2,3].every(i => at(i).ok)) break;
+      const r = await discId(e); if (run !== pk.run) return;
+      const is = r.blind ? e.slot : DISC_IDS.indexOf(r.id);
+      if (is >= 0 && !at(is).ok) { put(is, e); more.push(is); }
+    }
+  }
   pk.busy = false;
-  const is = DISC_IDS.indexOf(id), d = S.discs || [], kept = (d[slot]||{}).name ? ' ' + n + ' IS AS IT WAS.' : ' ' + n + ' IS STILL TO PICK.';
-  if (is === slot) { put(slot); pkSay(''); }
-  else if (is >= 0 && !(d[is]||{}).ok) { put(is); pkSay('THAT IS DISC ' + (is+1) + ', SO IT WENT IN DISC ' + (is+1) + '\'S PLACE.' + kept, 'y'); }
-  else if (is >= 0) pkSay('THAT IS DISC ' + (is+1) + ', WHICH IS CHOSEN ALREADY.' + kept, 'r');
-  else if (id) pkSay('NOT KOUDELKA (USA): THAT DISC IS ' + cut(id, 12) + '.' + kept, 'r');
-  else pkSay('NOT CHOSEN: ' + err + kept, 'r');
-  setTimeout(refresh, 40);
+  if (!one || more.length) { col = got.length ? 'c' : 'r';
+    say = (got.length ? nums(got) + ' CHOSEN' + (more.length ? ', AND ' + nums(more) + ' BESIDE ' + (got.length > 1 ? 'THEM.' : 'IT.') : '.') : '') + (bad.length > 1 ? (got.length ? ' ' : '') + bad.length + ' FILES NOT CHOSEN.' : ''); }
+  if (far.length) pk.far = {slot: slot, files: far, many: !one};
+  pkSay(say, col, p.err ? (p.err === 'STOPPED.' ? 'THE COPY WAS STOPPED.' : 'NOT COPIED: ' + p.err) : bad.length ? bad[0] : all.length ? '' : 'WHAT YOU PICKED CAN\'T BE OPENED.' + kept); refresh();
+  if (pk.far) refocus('faryes');
+}
+function farYes(){ const f = pk.far; pk.far = null; if (!f) return; pk.many = f.many; pkSay(''); App.copyPicked(f.slot, JSON.stringify(f.files)); refresh(); refocus('find'); }
+function farNo(){ const f = pk.far; pk.far = null; pkSay('NOT COPIED, SO NOT CHOSEN.', 'g'); render(); refocus('pick' + (f ? f.slot : 0)); }
+/* a copy under way: S.copy is {name, at, of, done, total}, asked for anew while it lasts */
+let copying = false;
+function copyCheck(){ if (S.copy && !copying) copyLoop(); }
+async function copyLoop(){
+  copying = true;
+  for (;;) { await new Promise(r => setTimeout(r, 300)); let c = ''; try { c = App.copyState(); } catch(e) {} if (!c) break; S.copy = JSON.parse(c); copyShow(); }
+  copying = false; if (S.copy) refresh();
+}
+function copyStatus(){ const c = S.copy; return !c ? '' : lines([['COPYING ' + (c.of > 1 ? c.at + ' OF ' + c.of + ': ' : '') + nm(c.name), 'y'],
+  [(c.total ? Math.floor(c.done * 100 / c.total) + '%, ' + mb(c.done) + ' OF ' + mb(c.total) : mb(c.done)), 'c']]); }
+function copyShow(){ const h = copyStatus(); document.querySelectorAll('.cpst').forEach(e => { e.innerHTML = h; }); }
+
+/* ---------------- finding the discs (0.17) ----------------
+   The app goes through the device's storage and every card (DiscFinder.java), by itself while no disc is there and at FIND MY DISCS, and hands over what may be one of
+   the four, a folder at a time and the likeliest first. Here each file's own ID is read before it's chosen, and only a place that's empty is filled: what the player
+   picked stays. The folder that has Disc 1 goes before stray copies found earlier in the same search. It ends when all four are there, when there's nowhere left to
+   look, when a file is picked or when a game starts. */
+/* n: the app's number of the search this page is on or was. dirs: folders looked through. msg: what came of it, for the launcher while no disc is chosen; of: as pk's */
+const fd = {on: false, n: 0, run: 0, dirs: 0, at: 0, msg: '', col: 'c', of: ''};
+/* all four there: put back since the page was drawn. To 0.18 it went looking then, found nothing that was missing, and said NO MORE DISCS (0.19) */
+const ALL_THERE = 'ALL FOUR DISCS ARE THERE.';
+function findAsk(){ fd.at = performance.now(); fd.msg = ''; pkSay(''); load();
+  if ([0,1,2,3].every(i => ((S.discs||[])[i]||{}).ok)) { pkSay(ALL_THERE); refresh(); return; }
+  App.findDiscs(); }
+function findNo(){ if (performance.now() - fd.at < TAP_MS) return; const n = fd.dirs; findEnd(); pkSay('STOPPED AFTER ' + folders(n) + '.', 'g'); refresh(); }   /* a double tap on FIND MY DISCS isn't STOP */
+function findEnd(){ fd.run++; fd.on = false; try { App.findStop(); } catch(e) {} }
+function findCheck(){ if (S.find && S.find.n !== fd.n) findLoop(S.find); }
+function folders(n){ return cm(n) + (n === 1 ? ' FOLDER' : ' FOLDERS'); }
+function findStatus(){ return fd.on ? lines([['LOOKING FOR YOUR DISCS: ' + folders(fd.dirs), 'y']]) : ''; }
+function findShow(){ const h = findStatus(); document.querySelectorAll('.fdst').forEach(e => { e.innerHTML = h; }); }
+function discStatus(){ return '<div class="fdst">'+findStatus()+'</div><div class="cpst">'+copyStatus()+'</div>'; }
+function discMore(){ return (fd.on ? 1 : 0) + (S.copy ? 2 : 0); }
+async function findLoop(f){
+  const run = ++fd.run, by = {}, place = {}, other = [], bad = [], ok = i => !!((S.discs||[])[i]||{}).ok, four = [0,1,2,3]; let r = {}, lot = 0;
+  fd.n = f.n; fd.on = true; fd.dirs = 0; fd.msg = ''; fd.at = performance.now();
+  while (!r.over) {
+    if (four.every(ok)) { try { App.findStop(); } catch(e) {} break; }   /* they are back where they were: moved back, or their card came in (0.19) */
+    try { r = JSON.parse(App.findTake(f.n)); } catch(e) { r = {over: true, off: true}; }
+    if (r.off) { fd.on = false; refresh(); return; }   /* a game started, or the app called it off */
+    fd.dirs = r.dirs || 0; findShow();
+    for (const g of r.groups || []) {
+      const here = {}; lot++;
+      for (const e of g) {
+        const x = await discId(e); if (run !== fd.run) return;
+        const is = x.blind ? Math.max(0, e.slot) : DISC_IDS.indexOf(x.id);   /* one that can't be read goes by its name; with no number it's Disc 1 */
+        if (is < 0) { if (/koul?delka/i.test(e.path)) (x.id ? other : bad).push([e.name, x.id || x.err]); continue; }
+        if (!here[is] || here[is].blind && !x.blind) here[is] = Object.assign({blind: !!x.blind}, e);
+        if (four.every(i => here[i] ? !here[i].blind : ok(i) && !by[i])) break;
+      }
+      const lead = here[0] && !ok(0), put = four.filter(i => here[i] && (!ok(i) || lead && by[i]));
+      put.forEach(i => { App.setDisc(i, here[i].path); by[i] = lot; place[i] = here[i].where || ''; });
+      if (put.length) refresh();
+      if (run !== fd.run) return;
+      if (four.every(ok)) { try { App.findStop(); } catch(e) {} r = {over: true}; break; }
+    }
+    if (!r.over && !(r.groups||[]).length) await new Promise(z => setTimeout(z, 250));
+    if (run !== fd.run) return;
+  }
+  fd.on = false;
+  const got = four.filter(i => by[i] && ok(i)), left = four.filter(i => !ok(i)), w = got.length && got.every(i => place[i] === place[got[0]]) ? place[got[0]] : '';
+  const where = !w ? '' : /^SD card/.test(w) ? ' on the ' + w.replace(', ', ', in ') : ' in ' + w;   /* " on the SD card, in ROMs/psx" */
+  let m = '', col = 'c';
+  if (got.length) m = 'FOUND ' + nums(got) + cut(where, 48).toUpperCase() + '.' + (left.length ? ' STILL TO PICK: ' + nums(left) + '.' : '');
+  else if (!left.length) m = ALL_THERE;
+  else {
+    col = 'y';
+    if (other.length) m = 'FOUND KOUDELKA, BUT NOT THE USA DISCS: ' + nm(other[0][0]) + ' IS ' + cut(other[0][1], 12) + '.';
+    else if (bad.length) m = nm(bad[0][0]) + ' CAN\'T BE READ: ' + why1(bad[0][1]);
+    else if (r.packed) m = nm(r.packed) + ' IS PACKED. UNPACK IT, THEN PRESS FIND MY DISCS.';
+    else m = 'NO ' + (left.length < 4 ? 'MORE ' : 'KOUDELKA ') + 'DISCS IN ' + folders(fd.dirs) + (r.cut ? ' (NOT ALL OF THEM)' : '') + '. PICK THEM IN ANDROID\'S FILE PICKER.';
+  }
+  fd.msg = m; fd.col = col; fd.of = discsNow();
+  if (f.asked || cur() === 's-discs') pkSay(m, col);
+  else if (got.length) App.toast('Found ' + nums(got).toLowerCase().replace('disc', 'Disc').replace('all four Disc', 'all four disc') + where);
+  refresh();
 }
 
 /* ---------------- small actions: switches, numbers, fast forward, the big button ---------------- */
@@ -1078,6 +1240,15 @@ function discReader(slot, rest){
     const m = Math.min(AHEAD, all - o); if (!on || n >= m) return get(o, n);
     buf = get(o, m); at = o; return buf.slice(0, n); };
 }
+/* A read of a disc failed: is that its card, gone out (0.19)? The app knows it within a second or so of the first read that fails. Then nothing is wrong with the disc, and what was
+   being read (the pictures, the music, the hash) goes on by itself once the disc is there again. */
+async function discGone(slot, path){
+  for (let k = 0; k < 5 && ((S.discs||[])[slot]||{}).card; k++) {
+    if (k) await new Promise(r => setTimeout(r, 500));
+    load(); const d = (S.discs||[])[slot] || {}; if (!d.ok || d.path !== path) return true;
+  }
+  return false;
+}
 async function kitBuild(slot){
   const path = S.discs[slot].path, run = ++kit.run;
   const alive = () => { if (kit.run !== run || ((S.discs||[])[slot]||{}).path !== path) throw KIT_STOP; };   /* asked again, or another file chosen */
@@ -1122,7 +1293,7 @@ async function kitBuild(slot){
     if (r !== 'ok') throw new Error('Could not save the pictures\' list. ' + String(r).replace(/^ERR:/, ''));
     kit.man = man; kit.again = false; kit.done = {}; kit.map = false;
   } catch(e) {
-    if (e !== KIT_STOP) { kit.errFor = path; kit.err = String(e && e.message || e);
+    if (e !== KIT_STOP && !await discGone(slot, path)) { kit.errFor = path; kit.err = String(e && e.message || e);
       if (/\.cue/.test(kit.err)) kit.err = 'Disc pictures need the .bin or .chd, not the .cue.'; }
   }
   if (kit.run !== run) return;   /* a newer run took over */
@@ -1150,7 +1321,7 @@ function launcherUp(){ return !S.running && stack[0] === 's-launch'; }
 /* asked at every refresh; the app changes nothing when it's already so, and stays silent whatever this says while a game is on or the app is away */
 function music(){ try { App.titleMusic(launcherUp() && S.opts.music !== false && !S.opts.muted && S.titleMusic === 'ready'); } catch(e){} }
 function musicCheck(){ if (launcherUp() && S.opts.music !== false && S.titleMusic === 'none' && !mus.busy && !kit.busy && kitDisc() >= 0 && App.menuUp()) musicMake(false); }
-window.musicWake = function(){ load(); musicCheck(); music(); };   /* the app is back in front */
+window.musicWake = function(){ refresh(); };   /* the app is back in front: the music, and what has changed meanwhile, as a card pulled out (0.18; to 0.17 the page showed that at the next press) */
 async function musicMake(again){
   const slot = kitDisc(); if (slot < 0 || mus.busy) return;
   const path = S.discs[slot].path, run = +App.musicBegin(!!again); if (!run) return;
@@ -1163,7 +1334,7 @@ async function musicMake(again){
     const f = (await KDArt.iso(disc.sec)).files[KDMusic.FILE]; if (!f) throw new Error('That disc has no opening movie.');
     await KDMusic.make(disc.raw, f, rest, u => { const r = App.musicPut(run, u8b64(u));
       if (r !== 'ok') throw r === 'ERR:stopped' ? KIT_STOP : new Error('Could not save the music. ' + String(r).replace(/^ERR:/, '')); });
-  } catch(e) { if (e === KIT_STOP) off = true; else mus.err = String(e && e.message || e) || 'It can\'t be read.'; }
+  } catch(e) { if (e === KIT_STOP || await discGone(slot, path)) off = true; else mus.err = String(e && e.message || e) || 'It can\'t be read.'; }
   mus.busy = false;
   if (off) App.musicStopped(run); else App.musicEnd(run, mus.err);   /* the app refreshes this page */
 }
@@ -1246,14 +1417,14 @@ function tourSteps(){
   const has = k => !!document.querySelector('#s-launch [data-key="'+k+'"]');
   s.push(['WELCOME', 'Koudelka Dual plays your own Koudelka discs, with Koudelka Link beside the game: the party, their skills and items, every room\'s map, where to go next and each battle, read live from the game.', null]);
   if (!S.storage) s.push(['ALLOW FILE ACCESS', 'The app needs to read your files to find your discs and keep your saves. ALLOW FILE ACCESS asks for it.', 'allow']);
-  else if (!any) s.push(['YOUR DISCS', 'The app needs your own four Koudelka (USA) discs: .chd files, or .bin with .cue. Nothing from the game comes with the app.', 'line']);
-  else if (!ok) s.push(['DISCS NOT FOUND', 'The discs you picked are not where they were. CHANGE DISCS picks them again.', 'line']);
+  else if (!any) s.push(['YOUR DISCS', 'The app needs your own four Koudelka (USA) discs: .chd files, or .bin with .cue. It looks for them by itself, on an SD card too.', 'line']);
+  else if (!ok) s.push(['DISCS NOT FOUND', 'The discs you picked are not where they were. CHANGE DISCS picks them again, or finds them.', 'line']);
   else s.push(['THIS LINE', 'Where you left off, or which discs are ready. The first time, the app also makes its pictures and maps from your disc here; you can play meanwhile.', 'line']);
   const lit = ok ? '' : ' It lights up once a disc is chosen.';
   if (has('cont')) s.push(['CONTINUE', 'Picks up where you left off. The app keeps your place when you leave a game, and every 5 minutes while you play.' + lit, 'cont']);
   if (has('start')) s.push(['START GAME', 'Starts the disc from the beginning. A save on the memory card loads from the game\'s own CONTINUE.' + (r ? ' It asks first: press it again.' : '') + lit, 'start']);
   if (has('states')) s.push(['SAVE STATES', 'Four slots, each with a picture of where it was made. From here a slot starts the game; in the pause menu it saves too.' + (stUsed() ? '' : ' It lights up once you have saved one.'), 'states']);
-  if (has('discs')) s.push([any ? 'CHANGE DISCS' : 'PICK DISCS', 'Choose the image of each disc once: the app remembers them, and checks that each is the right one. INSERT DISC in the pause menu swaps them when the game asks.', 'discs']);
+  if (has('discs')) s.push([any ? 'CHANGE DISCS' : 'PICK DISCS', 'Choose the discs once, in Android\'s file picker or with FIND MY DISCS. The app remembers them, and checks that each is the right one. INSERT DISC in the pause menu swaps them when the game asks.', 'discs']);
   s.push(['SETTINGS', 'The picture and SCREEN LOOK, rewind and mods, Link, the buttons, the memory card, RetroAchievements and the BIOS. APP TOUR in GAMEPLAY shows this again.', 'settings']);
   if (has('exit')) s.push(['EXIT', 'Closes the app.', 'exit']);
   s.push(['IN PLAY', 'Back, a controller\'s Home button, SELECT and START together, or the button with three lines among the touch controls opens the pause menu. Hold L3 and press another button for save slot 1, fast forward and rewind.', null]);

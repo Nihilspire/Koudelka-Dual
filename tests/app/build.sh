@@ -25,8 +25,9 @@ C=
 cmp -s "$ROOT/work/host/libpcsx_rearmed.so" "$O/lib/libpcsx_rearmed.so" || { cp "$ROOT/work/host/libpcsx_rearmed.so" "$O/lib/"; echo "core updated"; }
 if [ ! -s "$O/lib/libkoudelkalink.so" ] || [ -n "$(find "$APP/jni" "$HERE/glue.c" -newer "$O/lib/libkoudelkalink.so" -name '*.[ch]' | head -1)" ]; then
   RC="$APP/jni/rcheevos"; mapfile -t RCS < <(find "$RC/src" -name '*.c' | LC_ALL=C sort)
+  CS=(); [ ! -f "$APP/jni/cardsig.c" ] || CS=("$APP/jni/cardsig.c")     # from 0.19: the real signal reaches the app here as well
   gcc -shared -fPIC -O1 -w -D_GNU_SOURCE -DRC_DISABLE_LUA=1 -DRC_HASH_NO_DISC -DRC_HASH_NO_ENCRYPTED -DRC_HASH_NO_ZIP -DNDEBUG -I"$J/include" -I"$J/include/linux" -I"$APP/jni" -I"$RC/include" -I"$RC/src" \
-    -o "$O/lib/libkoudelkalink.so" "$APP/jni/ra.c" "$APP/jni/rajni.c" "$HERE/glue.c" "${RCS[@]}" -L"$O/lib" -lpcsx_rearmed -Wl,-rpath,'$ORIGIN' -lpthread -lm &
+    -o "$O/lib/libkoudelkalink.so" "$APP/jni/ra.c" "$APP/jni/rajni.c" "${CS[@]}" "$HERE/glue.c" "${RCS[@]}" -L"$O/lib" -lpcsx_rearmed -Wl,-rpath,'$ORIGIN' -lpthread -lm &
   C=$!
 fi
 wait $A; wait $B; [ -z "$C" ] || wait $C

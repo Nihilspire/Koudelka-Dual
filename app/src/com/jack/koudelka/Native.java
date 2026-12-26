@@ -13,6 +13,10 @@ final class Native {
     // ---- start-up and core options
     /** Before init: a crash in native code writes what it was doing to this file (jni/crashlog.c; CrashReport reads it, 0.14). */
     static native void crashInstall(String path);
+    /** Waits until Android asks for the files on a card to be closed (jni/cardsig.c, 0.19: CardWatch's thread). The first call puts the handler in place; false when it can't. */
+    static native boolean cardAsked();
+    /** It wasn't for a card: the signal does what it always does, and ends the app. */
+    static native void cardNot();
     static native void init(String systemDir, String saveDir);
     static native void setVariable(String key, String value);
 
