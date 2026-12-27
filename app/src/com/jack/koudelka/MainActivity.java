@@ -85,7 +85,7 @@ public class MainActivity extends Activity implements TouchPad.Listener, Emu.Lis
         catch (Exception e) { android.util.Log.w("Dual", "focus frame stays on", e); }
     }
 
-    static final String VERSION = "0.19";
+    static final String VERSION = "0.20";
     /** Koudelka comes on four discs (prefs "disc1" to "disc4"). */
     static final int DISCS = 4;
     /** Files that can be chosen for a disc. */
@@ -924,7 +924,7 @@ public class MainActivity extends Activity implements TouchPad.Listener, Emu.Lis
             CrashReport.step("disc not loaded: " + (why == 4 ? "its ID is " + Native.badDisc() : why == 3 ? "the memory card can't be read" : "the core refused it"));
             toast(why == 4 ? pf.getName() + " isn't Koudelka (USA): its ID is " + Native.badDisc()
                     : why == 3 ? "The memory card file can't be read, so the game wasn't started: " + CrashCollect.shortPath(cardFile())
-                    : "Couldn't load " + pf.getName());
+                    : "Couldn't load " + pf.getName() + (path.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 255 ? ": its folders and name are too long together" : ""));      // the core's own limit (0.20)
             loadSaid(fromSlot, "");
             menuJs("musicWake()");                         // still the launcher
             return false;

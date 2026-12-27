@@ -224,6 +224,9 @@ def main():
                 px, py = ((x - PL['x0']) * PL['k'], (PL['z0'] - z) * PL['k']) if PL else (-1, -1)
                 check('real map: every room has a plan, long side 256; the leader inside this room\'s (%d, %d of %dx%d)' % (px, py, PL.get('w', 0), PL.get('h', 0)),
                       all(r.get('plan') and max(r['plan']['w'], r['plan']['h']) == 256 for r in M['rooms'].values()) and PL and 8 <= px <= PL['w'] - 8 and 8 <= py <= PL['h'] - 8)
+                for r, to, f in json.loads(subprocess.run(['node', '-e', 'process.stdout.write(JSON.stringify(require(process.argv[1]).FLOORS))', D + '/app/assets/link/guide.js'], check=True, capture_output=True).stdout):      # three doors whose floor is the lock (0.20: the page puts them on the map)
+                    for e in M['rooms'][str(r)]['exits']:
+                        if to in e['to']: e['lock'] = {'open': [[[f, True]]]}
                 shut = sum(1 for e in RR['exits'] if e.get('at') and e.get('lock') and not any(all(fl(f) == v for f, v in s) for s in e['lock']['open']))
                 got = sum(1 for i in RR['items'] if fl(i['f']))
                 seen = sum(1 for r in M['rooms'].values() if r['seen'] is not None and fl(r['seen']))
@@ -239,7 +242,7 @@ def main():
                       (pg.evaluate(row, 'ROOMS SEEN'), pg.evaluate(row, 'ITEMS TAKEN')))
                 check('real map: the arrow inside the map; nothing spills out of the side', q and q['arrowIn'] and not pg.evaluate("[...document.querySelectorAll('#main .mapside')].filter(e=>e.scrollWidth>e.clientWidth+1).length"))
                 # every lock in the game, as the page reads it on this save's flags, against the flags read here
-                pg_st = pg.evaluate("(()=>{var o=[],M=kitMap();for(var k in M.rooms)M.rooms[k].exits.forEach(function(e){if(e.lock)o.push(lockState(S(),e.lock))});return o})()")
+                pg_st = pg.evaluate("(()=>{var o=[],M=kitMap();for(var k in M.rooms)M.rooms[k].exits.forEach(function(e){if(e.lock)o.push(lockState(S(),e))});return o})()")
                 py_st = [0 if any(all(fl(f) == v for f, v in s) for s in e['lock']['open']) else 1 for r in M['rooms'].values() for e in r['exits'] if e.get('lock')]
                 check('real map: all %d locks, shut or open as the flags say (%d shut on this save)' % (len(py_st), sum(py_st)), pg_st == py_st, (pg_st, py_st))
                 pg.close()

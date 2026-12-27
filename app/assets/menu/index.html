@@ -1026,17 +1026,22 @@ function saidCheck(){ const d = discsNow(); if (pk.msg && !pk.busy && pk.of !== 
 function discsLeft(){ if (!pk.busy && !pk.far) pkSay(''); }
 function pkLines(){ return pk.msg ? [[pk.msg, pk.col]].concat(pk.also ? [[pk.also, 'r']] : []) : []; }
 function discsBusy(){ return pk.busy || !!S.picking || !!S.copy; }
-/* a .chd that chd.js can't read and the emulator's libchdr can: an older version, or one of the rarer kinds of compression */
-const UNREAD = /^Only version 5 CHD|^This CHD stores data with/;
+/* a .chd that chd.js can't read and the emulator's libchdr can: an older version (1 to 4: any other number is a damaged file, 0.20), or one of the rarer kinds of
+   compression */
+const UNREAD = /^Only version 5 CHD files can be read \(this one is version [1-4]\)|^This CHD stores data with/;
+/* the emulator opens no file whose whole path is over 255 bytes (a letter beyond the English ones takes two to four): up to 0.19 such a disc was called ready and
+   START GAME couldn't load it (0.20) */
+const PATH_MAX = 255, FAR_DOWN = 'Its folders and name are too long together. Use a shorter folder.';
 /* {id: a disc's own ID}, {err: why it can't be read}, or {blind: true}: a kind this page can't read and the emulator can */
 async function discId(e){
+  if (new TextEncoder().encode(e.path).length > PATH_MAX) return {err: FAR_DOWN};
   if (!READS.test(e.name)) return {blind: true};
   try {
     await new Promise(r => setTimeout(r, 0));
     const size = +App.pickSize(e.path);
     if (!(size > 0)) throw new Error('The file can\'t be opened.');
     return {id: await RH.id(async (off, len) => { const b = App.pickRead(e.path, off, len); if (b.slice(0,4) === 'ERR:') throw new Error(b.slice(4)); return b64u8(b); }, size)};
-  } catch(x) { const m = String(x && x.message || x); return UNREAD.test(m) ? {blind: true} : {err: m}; }
+  } catch(x) { const m = String(x && x.message || x); return UNREAD.test(m) ? {blind: true} : {err: /^Only version 5 CHD/.test(m) ? 'This .chd is damaged.' : m}; }
   finally { try { App.pickDone(); } catch(x) {} }
 }
 /* the app has a pick for this page: from the picker, or a copy that's done. Not over a game: it waits for the launcher */

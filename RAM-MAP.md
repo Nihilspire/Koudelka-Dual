@@ -391,17 +391,19 @@ slot 1, room 89, the leader stands on one of the floor's triangles; `tests/scrip
 
 **Flag *n* is bit *n* of G+0x124** (`0x801D93F0`): byte *n*/8, bit *n* mod 8. The numbers below are the scripts' own (routines 52-54), read
 from every room's script on the discs (2026-12-24); what each means is RA's notes and the room's script agreeing. In brackets the
-room whose script sets it. `app/assets/link/guide.js` is built on them, and `tests/guide/guide_test.js` holds it to the scripts.
+room whose script sets it. `app/assets/link/guide.js` is built on them. Since 2026-12-26 the scripts are run as the game runs them, on the rooms'
+own floors (`tests/guide/play.js`, "The rooms' scripts" below), and the story is played through in the guide's order (`play_test.js`; with
+`TRAIL=1` it prints every room, zone and flag of it). What that showed is in here; `guide_test.js` holds the guide's numbers to the scripts.
 
 | Flags | What they record |
 |---|---|
 | 0-91 | Rooms seen. 0-50 are rooms 0-50; there is no room 51, and rooms 89, 90, 91 and 92 have 88, 89, 90 and 91 |
-| 92-112 | Story scenes: 92 Edward joins (1), 93 the caretakers (7), 94 James joins (13, after 134), 95 the party shot at (14), 96 the possession (16), 97 Edward poisoned (9), 98 the argument (19), 99 Charlotte not calmed (22), 100 Charlotte (24), 101 the party agrees to meet in the library (62), 102 the treasures (32), 103 Edward and the thief (39), 104 the archives (48), 105 the reunion (49, needs 107), 106 James's mission (43), 107 prayed at St. Daniel's grave (69), 108 Elaine's spirit (72, after 147), 109 and 110 Roger's two talks (77), 111 the nitroglycerin (75, needs 112 and item 102), 112 the plan (81, after 148) |
-| 113-126, 132 | Movies: 113 = 1 (1), 114 = 5 (8), 115 = 2 (15), 116 = 3 (20), 117 = 11 (22), 118 = 10 (62), 119 = 4 (37), 120 = 6 (46), 121 = 7 (43), 122 = 8 (54), 123 = 9 (54), 132 = 12 (81), 124 = 13 (81), 125 = 14 (84), 126 = 15 (85). 16 and 17 belong to room 89, 18, 19 and 20 to room 92 |
+| 92-112 | Story scenes: 92 Edward joins (1), 93 the caretakers (7), 94 James joins (13, after 134), 95 the party shot at (14), 96 the possession (16), 97 Edward poisoned (9), 98 the argument (19), 99 Charlotte not calmed (22), 100 Charlotte (24), 101 the party agrees to meet in the library (62), 102 the treasures (32), 103 Edward and the thief (39), 104 the archives (48), 105 the reunion (49, needs 107), 106 James's mission (43), 107 prayed at St. Daniel's grave (69), 108 Elaine's spirit (72, after 147), 109 and 110 Roger's two talks (77: the second only on coming in again, after 108 and with item 118), 111 the nitroglycerin (75, needs 112 and item 102; it plays at the door from 74 and leaves the party in 74), 112 the plan (81, after 148) |
+| 113-126, 132 | Movies: 113 = 1 (1), 114 = 5 (8), 115 = 2 (15), 116 = 3 (20), 117 = 11 (22), 118 = 10 (62: the first trip down; it brings the party back up to 61, whose door down then stays shut until 277), 119 = 4 (37), 120 = 6 (46), 121 = 7 (43), 122 = 8 (54), 123 = 9 (54), 132 = 12 (81), 124 = 13 (81), 125 = 14 (84), 126 = 15 (85). 16 and 17 belong to room 89, 18, 19 and 20 to room 92 |
 | 129 | The last battle's only mark: set in room 92 as movie 18 starts |
-| 133-152 | Fights won: 133 Werewolf (1), 134 Giant Plant (13), 135 Seeker Trio (14), 136 Mummy Bride (17), 137 Doppelgangers (19), 138 Jailer (24), 139 Mad Fly (31), 140 Dark Young (37), 141 Alias (39), 142 Chimera (48), 143 Gug (64), 144 Gargoyle (54), 145 the Possessed Furniture or Charlotte's Wrath (22), 146 the mummies given their dolls (26: no fight then), 147 Scapegoat (72), 148 Apostle (83), 149 Vines (86), 150 Patrick's Vine (87), 151 Elaine (90), 152 Elaine again (91) |
-| 155-210 | Steps and key items: 155 Red Key used (6), 157 Rope Ladder used (15), 159 Rope Ladder (17), 160 Red Glass used (19), 161 Blue Key used (21), 162 Green Key used (26), 163 the Red Key at Alias's den (32), 164 Goat Statue (34), 165 the four marks (35), 166 Stone Tablet (36), 167 38 to 2 unbolted, 168 Daniel's Arm (38), 169 the tile puzzle (40: 301-308 all on), 170 Sophia's Letter (42), 171-174 music, 175 Relief Piece used (45), 176 Stone Tablet used (46), 177-179 the statues, 180 all of them (47), 181 all the glass (53), 182-186 its pieces, 187 the fountain drained (its treasures 188 ring, 189 necklace at 57, 190 earring at 58, 191 crown at 59), 192 the Pendant (59), 193 Sacnoth (60, needs 144), 194 Bottle of Blood (62), 195 used (65: opens 67), 197 prayed at Charlotte's grave (69), 198 70 to 57 unbolted, 200 Disk used (71), 201 the counterweight (73), 202 the scroll about the hearth (74), 203 nitroglycerin ready (74), 204 Empty Bottle, 205 Patrick's Memo, 206 the ladder under the hearth (75), 207 76 to 70 unbolted, 208 the statue moved (76: opens 77), 209 the dolls (79: 210 and 211 on, 212 and 213 off) |
-| 215-329 | 215 the candles, 216 Lifedrinker (82), 217 the organ (84), 222 Dragon Statue (7), 224 Valna's Doll (8), 236 Red Glass (19), 246 Bottle of Acid (29), 256 Lion Statue (36), 261 Ochre Glass (42), 262 Green Glass (44), 266 Blue Glass (47), 267 Disk (49), 270 Relief Piece (52), 277 Blue Key (61), 284 Vigna's Doll (69), 294 Tinderbox (78), 301-308 the floor tiles, 309 the puzzle's picture seen (33), 310 Monastery Map (0), 311 Music Box (33), 312-327 the creature's 16 hints, 328 the music puzzle (43), 329 Flare Brooch, 330 the doll table |
+| 133-152 | Fights won: 133 Werewolf (1), 134 Giant Plant (13), 135 Seeker Trio (14), 136 Mummy Bride (17), 137 Doppelgangers (19), 138 Jailer (24), 139 Mad Fly (31), 140 Dark Young (37), 141 Alias (39), 142 Chimera (48), 143 Gug (64), 144 Gargoyle (54), 145 the Possessed Furniture or Charlotte's Wrath (22), 146 the mummies given their dolls (26, items 133 and 134: no fight then, and item 112; without both the fight can't be won: three walkthroughs), 147 Scapegoat (72), 148 Apostle (83), 149 Vines (86), 150 Patrick's Vine (87), 151 Elaine (90), 152 Elaine again (91) |
+| 155-210 | Steps and key items: 155 Red Key used (6), 157 Rope Ladder used (15), 159 Rope Ladder (17), 160 Red Glass used (19), 161 Blue Key used (21), 162 Green Key used (26), 163 the Red Key at Alias's den (32), 164 Goat Statue (34, once 140 is set), 165 the four marks (35), 166 Stone Tablet (36), 167 38 to 2 unbolted, 168 Daniel's Arm (38), 169 the tile puzzle (40: 301-308 all on), 170 Sophia's Letter (42, once 181 is set), 171-174 music, 175 Relief Piece used (45), 176 Stone Tablet used (46), 177-179 the statues, 180 all of them (47), 181 all the glass (53), 182-186 its pieces, 187 the fountain drained (set with the last of its treasures, 188 ring, 189 necklace at 57, 190 earring at 58, 191 crown at 59), 192 the Pendant (59), 193 Sacnoth (60, needs 144), 194 Bottle of Blood (62), 195 used (65: opens 67), 197 prayed at Charlotte's grave (69), 198 70 to 57 unbolted, 200 Disk used (71: gives item 118), 201 the counterweight (73), 202 the scroll about the hearth (74; 206 needs it), 203 nitroglycerin ready (74), 204 Empty Bottle, 205 Patrick's Memo, 206 the ladder under the hearth (75), 207 76 to 70 unbolted, 208 the statue moved (76: opens 77; moved back it's clear again), 209 the dolls (79: 210 and 211 on, 212 and 213 off. The first look sets 330 and stands them 211 and 213 on; every move turns one flag round for good, and 209 goes with them, on or off) |
+| 215-329 | 215 the candles, 216 Lifedrinker (82), 217 the organ (84), 222 Dragon Statue (7), 224 Valna's Doll (8), 236 Red Glass (19), 246 Bottle of Acid (29), 256 Lion Statue (36), 261 Ochre Glass (42), 262 Green Glass (44), 266 Blue Glass (47), 267 Disk (49), 270 Relief Piece (52), 277 Blue Key (61), 284 Vigna's Doll (69), 294 Tinderbox (78), 301-308 the floor tiles (zones 129-136; a right one stays lit, any other tile, zone 128, clears all eight), 309 the puzzle's picture seen (33), 310 Monastery Map (0), 311 Music Box (33), 312-327 the creature's 16 hints, 328 the music puzzle (43), 329 Flare Brooch, 330 the dolls looked at (79) |
 | 959 | Room 54's fight: **temporary**, cleared on arriving in room 55. The guide goes by 123 there (144 wasn't set in the user's Disc 4 save) |
 
 **The Pendant** (item 96) decides the ending in room 89. Two ways to it: the drained fountain (room 59, flag 192, after 187), or the scripted
@@ -429,25 +431,62 @@ the default `0x80070D74`. The ones the app or its notes rely on:
 
 | Routine | What it does |
 |---|---|
-| 1, 2 | The event's result; the event's number: 10 arriving, 30 a step begins, 31 a message answered or closed, 36 a movie over, 37 a story scene over, 38 a battle over |
-| 3, 4 | The room; its section (P+0x150) |
-| 12, 13, 15; 14 | Go to a room or section; 14 the same after a scene |
-| 16 | Free the leader |
-| 25 | A scripted move |
+| 1, 2 | The event's value; its number (the events are listed below) |
+| 3, 4; 5, 6 | The room, its section (P+0x150); which of eight ways the leader faces, as a number and as a bit |
+| 10(type, bits, section or −1, event, zone, key), 11(key) | Put a zone on the script's list, take it off (type −1: that zone says nothing) |
+| 12, 13; 14; 15, 85 | The next section of this room (a camera's strip); another spot in this room; another room (15 a door, 85 a climb). The place is arguments 2, 3 and 4: x, y, z |
+| 16, 25, 76 | Free the leader; they also end a picture close by |
+| 21 | A picture close by (its own camera file) |
+| 30(id, ticks), 31(id) | Start a clock, stop it (rooms 21, 24, 41, 43, 45, 60, 65, 69, 84) |
 | 52, 53, 54 | Read, set, clear a flag |
+| 63, 64; 65 | A question's answers, the question; the save screens |
 | 60 | A message. All 1,193 of them in the 92 rooms are examine texts, captions, things found, locks and a few event lines: real conversations are only in movies and story scenes |
 | 91 | Start the room's battle |
+| 100 | Pick an item up |
+| 130 | Fade the picture out (rooms 20, 55, 81; in 20 that is what drops the party to 24 after movie 3) |
+| 140(group, shut) | Shut (1) or open (0) the floor triangles of a group (byte +37; "Room files") |
 | 93(n) | The party's size |
 | 95(n), 97(n), 98(x) | Movie n; story scene n; the end |
 | 115, 116, 118 | Give an item, take it, does the party have it |
 | 145, 146 | The battle's background and its music |
+
+**How a script runs** (code, 2026-12-26: one instruction at `0x80077C68`, what it does at `0x80077EA8`; `tests/guide/play.js` has every instruction and runs
+all 92). The file: u32 size, "SACNOTH RURI0110", the code's length at +20, the code from +24, then the texts' length and the texts. Every event starts it
+at its first instruction with an empty stack; it asks for the event (routine 2) and its value (1). Its variables are 0 when the room is loaded and stay
+until it's left. What speaks for it: the story, played on it in the guide's order, goes through to the last fight, and what it asks for on the way fits the
+user's saves and three walkthroughs.
+
+| Event | When | Value |
+|---|---|---|
+| 3, 5, 7 | Near a zone, on it, the button pressed at it. First the script's own list (routine 10) is asked at `0x8007D024`: zone, event, section, facing; a zone that isn't on it goes to the script all the same. Zones 64, 80, 146, 154 and 255 never do | The zone |
+| 10, 11, 14, 15 | The room is loaded; another section; moved within it; then, for all three, ready | |
+| 13 | The picture close by is up | |
+| 30, 31 | A message is closed; a question is answered | The message's number; the answer's |
+| 32 | A clock has run down | Its id |
+| 34, 35 | The save screens are closed; an item is picked up or left | |
+| 36, 37, 38 | A movie, a story scene, a battle is over | Its number; for a battle 1 won, 2 got away, 0 lost |
+| 39 | The picture has faded | |
+
+A camera's strips come in pairs across the way: the first turns the camera and with it the section, and that arms the second. In room 20 the
+second (zone 16, in section 0) is the trap; it spans the floor.
+
+**Save points** (zone 160, nine rooms): stepping on one starts what guards it, for as long as that fight's flag isn't set: 19 (137), 31 (139), 37 (140), 48 (142),
+64 (143), 72 (147), 83 (148). Room 13's has no guard, 88's only while the party hasn't got the Pendant.
+
+**Puzzles, as their scripts judge them:** room 24, zones 96 and 112 have to be looked at before the bars (144) do anything. 43, the last four different tiles
+have to be 130, 128, 129, 131 in this order; four wrong ones, or coming in again, clear 171-174. 73, the scale takes 25 (the third line, then the
+sixth). 84, the organ's list 3, 2, 1, 4. 79 and 40: flags 209 and 301-308 above. 16, the chest's four numbers can be tried at any time (the window in 19 shows them once 160 is set). None can be spoilt for good.
+
+**The hall in two:** room 50's floor between z −2567 and −2040 is shut until 107, so its doors to 49 and 52 (north) and to 68 (south) can't be reached from
+one another. The same routine keeps 56 from 61 until 187 and 65 from 67 until 195.
 
 **Rooms whose scripts start a battle (22):** 1, 13, 14, 17, 19, 22 (twice), 24, 26, 31, 37, 39, 48, 54 (twice), 64, 72, 83, 86, 87, 88, 90, 91, 92.
 Rooms 10, 38, 55 and 67 have such a fight's set on the disc (10 and 38 the same as 13's and 39's) that no script starts.
 **Story scenes:** *n* has flag 91 + *n* for 1 to 21; 22 follows the last battle's movie.
 **Room 22:** the furniture first; then with flag 197 and item 120, flag 145 and movie 11 and no second fight, else story scene 8,
 flag 99, a second fight and flag 145. **Room 54:** after the movie flag 123, a party of one and a fight; won: 144 and another spot in
-54; got away: room 55. **Rooms 90 and 91:** zones 2 (y −4000) and 3 (y −8000) bring a message, music 2 and the fights 0x19F and 0x1A1. **Room
+54; got away: room 55. Its strip (zone 16) leaves 28 units along the wall, so it can be walked past; flag 38 (room 55 seen) then says the nave is behind the
+party. The door back from 55 opens for the fight again with 105. **Rooms 90 and 91:** zones 2 (y −4000) and 3 (y −8000) bring a message, music 2 and the fights 0x19F and 0x1A1. **Room
 92:** zone 145, up its stairs, starts movie 18 and the last battle.
 
 ## Time
@@ -579,7 +618,7 @@ Its header has the full layout; in short:
 | Section 1, the floor | u16 count at +14, s32 x, y, z offset at +16, +20, +24; 40-byte triangles from +64: three (s16 x, y, z, 0) at +12, +20, +28, zone byte at +36, flag bits at +37 and +38 | Drawn x right, z up, it matches 0.7's 92 room pictures (made by the lost tool) at 0.98 overlap on average, 0.96 at worst, once the offset is added. The leader's position in slot 1's RAM falls on room 89's floor. Zone triangles can lie over floor ones (21 exact repeats). T |
 | Section 2, the script | `RURI0110` after "SACNOTH "; a stack machine; instruction lengths, the game routines used and the patterns are in `kdmap.js` | Every room's code reads through cleanly with those lengths, and every jump lands on an instruction. What each routine number does was read from how the rooms use it, then checked against 0.7's table (below). t |
 
-| Section 1's triangles | Byte 38 bit 7 (0x8000 of the u16 at +38): not walkable | The leader can't be walked onto them. T |
+| Section 1's triangles | Byte 38 bit 7 (0x8000 of the u16 at +38): not walkable. Byte 37: the group that routine 140 shuts and opens, 0 none. Bit 7 (0x80) of the same u16: a raised step that joins what it touches. Where triangles lie on one another the topmost decides (y grows downward) | The leader can't be walked onto them. T. The rest (code, 2026-12-26): with it every door and thing the story needs can be walked to when the script lets one, and not before |
 | Section 3, the monsters | 8-byte entries (u32 the disc sector, inside `MONSTER/BIM.AR`; u32 the length; 0 none), 5 of them, 10 in rooms 22 and 54. Of each five, the first is the scripted fight's set, the other four the random groups | 2026-12-24: every sector and length falls exactly on a set of `BIM.AR`; the driver's fights in rooms 1, 81, 90, 91 and 92 had the types listed. 90 rooms have monsters, at most 8 kinds in one, 121 kinds and 332 sets in all; 4 rooms list a fight no script starts ("The rooms' scripts"). T |
 | Sections 4 and 5 | Sound | By their heads. t |
 
@@ -594,13 +633,14 @@ What `kdmap.js` takes from them, and how it compares with Koudelka Link 0.7's ha
 - **Seen flag** (0.7's `mk`): the flag the room's starting routine sets first thing. 92 of 92.
 - **Exits**: a routine that calls a go-to-room routine (12, 13, 15; 14 is a scene and isn't counted), and the floor zone (or event)
   of the switch case it's called under. All 182 of 0.7's, at its spots (181 within 14 of its pixels; 0.7 has room 70's two
-  doors to 76 as one). 8 more that 0.7 didn't list (rooms 4, 70, 84, 86, 90-92); 5 exits are reached by an event, not a spot
-  on the floor (85 to 86 among them).
+  doors to 76 as one). 8 more that 0.7 didn't list (rooms 4, 70, 84, 86, 90-92); 5 have no spot on the floor (84 to 86, 86 to 84, 90 to
+  89, 91 to 90, 92 to 91): leftovers that nobody can take, so there is no way back from the wall and none down the tower (2026-12-26).
 - **Locks**: the flag tests (routine 52, compared with numbers, joined by && and ||) the go-to calls sit under. 30 open on the
   same flags as 0.7's (some written shorter, the same logic); 4 differ because the script says more than 0.7 had: 49 to 50
   (flag 107 only picks the room's version), 55 to 54 (also opens with 123 clear, to another version of 54), 61 to 62 (also
   opens once flag 277 is set), 70 to 76 (two doors). 10 locks 0.7 didn't have, mostly doors that do nothing until a story flag.
-  On slot 1's flags, the page and Python agree on all 45 (5 shut).
+  On slot 1's flags, the page and Python agree on all 45 (5 shut). Three doors have none but a floor that is shut: 50 to 68, 56 to 61, 65 to 67
+  (above; `guide.js` puts them on the map as locks, `mend`).
 - **Items**: all 99, by flag and item number, at 0.7's spots; hidden or not the same as 0.7 for all 81 with a spot (22 hidden,
   which 0.7 drew dashed: the pickup routine sets the flag itself instead of calling the helper that also takes the item's marker
   away). 17 have no spot: gifts (routine 115 next to a flag set), 2 of them unnamed (no message names them).
@@ -632,7 +672,6 @@ None in the app. In the driver a state is moved by walking it (`kd_walk.py`), or
 ## Unknowns
 - The camera.
 - Which disc is in (a RAM byte, or the room number's range).
-- The "save point enabled" bits' exact rule (where they are: "Room files").
 - Where the game shows TAROT.KD8's cards.
 
 ### Enemy names

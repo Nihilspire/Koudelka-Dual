@@ -2,7 +2,8 @@
    The steps, the rooms' names and the counting are guide.js's; this draws them:
    - NEXT, the strip under the MAP: the place the story goes to, which door leads there and how many rooms on. The hint itself waits for a tap.
      On the map the door is ringed, with a dotted line to it (maplive.js).
-   - the STORY tab: NEXT again, STILL OPEN (what the story lets you walk past), and PROGRESS: the story, bosses, items and rooms.
+   - the STORY tab: NEXT again, STILL OPEN (what the story lets you walk past: how far each is, and dim at the end what a shut door is in the
+     way of), and PROGRESS: the story, bosses, items and rooms. The story's count is the same everywhere: the steps behind you, of all.
    - the tab in the map's corner: what can attack in this room, from kit/foes.json (the menu makes it from the disc's room files). A kind not
      met yet is dimmed; one that waits for the story is only a "?". How often each comes isn't on the disc as far as anyone has read it, so
      nothing here says so. Kinds met are kept on this device (kd_met).
@@ -23,30 +24,32 @@ function side(P, x, z) {   /* where in the room, as the map shows it */
   return Math.hypot(dx, dz) < Math.max(w, h) * .1 ? 'MIDDLE' : KDGuide.dir(dx, dz);
 }
 const fill = h => h.replace(/\{(\d+)\}/g, (m, n) => itemName(+n));
+const the = n => (/'s /.test(n) ? '' : 'the ') + n;   /* the Blue Key, but Someone's Doll */
+const farOf = n => !n ? 'IN THIS ROOM' : n === 1 ? 'NEXT ROOM' : n + ' ROOMS';
 /* the way from the leader's room to another: {rooms, shut, spots: the doors to take in this one, door: "NE DOOR", far: "3 ROOMS"} or null */
 function wayTo(s, f, room, keys) {
-  const id = roomId(s), M = kitMap(), R = M && id != null ? M.rooms[id] : null, w = R ? KDGuide.route(M, f, id, room, keys) : null; if (!w) return null;
-  const at = w.exits.filter(e => e.at).map(e => e.at), p = leaderPos(s); let door = '';
+  const id = roomId(s), M = kitMap(), R = M && id != null ? M.rooms[id] : null, p = leaderPos(s), w = R ? KDGuide.route(M, f, id, room, keys, p) : null; if (!w) return null;
+  const at = w.exits.filter(e => e.at).map(e => e.at); let door = '';
   if (at.length && R.plan) { let b = at[0]; if (p) at.forEach(a => { if (Math.hypot(a[0] - p.x, a[1] - p.z) < Math.hypot(b[0] - p.x, b[1] - p.z)) b = a; }); door = side(R.plan, b[0], b[1]) + ' DOOR'; }
-  const n = w.rooms.length; return {rooms: w.rooms, shut: w.shut, spots: at, door, far: !n ? 'IN THIS ROOM' : n === 1 ? 'NEXT ROOM' : n + ' ROOMS'};
+  return {rooms: w.rooms, shut: w.shut, spots: at, door, far: farOf(w.rooms.length)};
 }
 /* null while the flags aren't in. room, place, far, door, spots (this room's, to mark), words, need, want, way, i of n, prog, asides */
 function look(s) {
   const b = s.G ? rd(s.G + 0x124, 128) : null, id = roomId(s); if (!b || id == null) return null;
-  const M = kitMap(), man = kitMan(), key = [id, M ? 1 : 0, man ? man.t : 0].concat(Array.from(b)).join();
+  const M = kitMap(), man = kitMan(), f = n => !!(b[n >> 3] >> (n & 7) & 1), p = leaderPos(s), key = [id, KDGuide.half(id, f, p), M ? 1 : 0, man ? man.t : 0].concat(Array.from(b)).join();
   if (memo.key === key) return memo.v;
-  const f = n => !!(b[n >> 3] >> (n & 7) & 1), a = KDGuide.at(f), st = a.step, R = M && M.rooms[id], here = id === a.room;
+  const a = KDGuide.at(f), st = a.step, R = M && M.rooms[id], here = id === a.room;
   const v = {i: a.i, n: KDGuide.STEPS.length, room: a.room, place: KDGuide.name(a.room), here, spots: [], door: '', far: here ? 'IN THIS ROOM' : '', f};
   v.way = wayTo(s, f, a.room, st && st.key ? [st.key] : []);
   if (v.way && !here) { v.spots = v.way.spots; v.door = v.way.door; v.far = v.way.far; }
   if (here && R) {   /* in the room: the thing to pick up, where the disc says where it lies */
     const to = a.need ? [a.need[0]] : st ? st.f : [], it = R.items.find(i => i.at && to.includes(i.f)); if (it) { v.spots = [it.at]; if (R.plan) v.door = side(R.plan, it.at[0], it.at[1]) + ','; }
   }
-  v.words = st ? fill(st.h) : 'The top of the tower, and the last fight. Winning it and losing it are two different endings.';
-  v.need = !a.need ? null : {place: KDGuide.name(a.need[1]), words: a.need[3] ? fill(a.need[3]) : 'You need the ' + itemName(a.need[2]) + ' first.'};
+  v.words = st ? fill(KDGuide.hint(st, f)) : 'The top of the tower, and the last fight. Winning it and losing it are two different endings.';
+  v.need = !a.need ? null : {place: KDGuide.name(a.need[1]), words: a.need[3] ? fill(a.need[3]) : 'You need ' + the(itemName(a.need[2])) + ' first.'};
   v.goal = st ? KDGuide.name(st.r) : v.place;
-  v.want = a.want.map(w => (w[2] ? itemName(w[2]) + ': ' : '') + KDGuide.name(w[1]));
-  v.asides = KDGuide.ASIDE.map((x, i) => ({i, flag: x[0], room: x[1], item: x[2], words: fill(x[4]), open: !f(x[0]) && (!x[3] || f(x[3]))})).filter(x => x.open);
+  v.want = a.want.map(w => (w[2] ? itemName(w[2]) : fill(w[3])) + ': ' + KDGuide.name(w[1]));
+  v.asides = KDGuide.waits(M, f, id, p).map(x => ({...x, words: fill(x.h), far: x.shut ? 'NOT NOW' : x.way ? farOf(x.way.rooms.length) : ''}));
   v.prog = KDGuide.progress(M, f, false);
   memo = {key, v}; return v;
 }
@@ -66,15 +69,16 @@ function marks(s) {
 }
 
 /* ---- the STORY tab ---- */
+const count = v => v.prog.story[0] + '/' + v.prog.story[1];
 function gauge(label, n) { return '<div class="gauge">' + row(T(label, 'o', 1) + SP + T(n[0] + '/' + n[1], n[0] === n[1] ? 'n' : 'w', 1)) + bar('xp', n[0], n[1]) + '</div>'; }
 function view(s) {
   const v = look(s); if (!v) return '<div class="pan" style="flex:1">' + T('Reading the story...', 'g') + '</div>';
   const p = v.prog; let h = '<div class="story">';
   if (CFG.next) {
-    h += '<div class="stcol"><div class="pan nextcard"' + tap('NEXT, ' + v.place + '. TAP FOR A HINT', "openPop({view:'hint'})") + '>' + ruled(T('NEXT', 'y'), T(Math.min(v.i + 1, v.n) + '/' + v.n, 'g', 1)) +
+    h += '<div class="stcol"><div class="pan nextcard"' + tap('NEXT, ' + v.place + '. TAP FOR A HINT', "openPop({view:'hint'})") + '>' + ruled(T('NEXT', 'y'), T(count(v), 'g', 1)) +
       row(T(v.place, 'w')) + row((v.door ? T(v.door, 'w', 1) : '') + T(v.far || '-', v.here ? 'n' : 'g', 1)) + row(T('TAP FOR A HINT', 'c', 1) + SP + '<i class="arrow"></i>') + '</div>';
     h += '<div class="pan openlist">' + ruled(T('STILL OPEN', 'y', 1), T(v.asides.length, 'g', 1)) + '<div class="oplist">' +
-      (v.asides.length ? v.asides.map(a => '<div class="oprow"' + tap(KDGuide.name(a.room), "openPop({view:'aside',i:" + a.i + '})') + '>' + pic(a.item) + T(KDGuide.name(a.room), 'w', 1) + SP + '<i class="arrow"></i></div>').join('') : row(T('Nothing else is waiting', 'g', 1))) + '</div></div></div>';
+      (v.asides.length ? v.asides.map(a => '<div class="oprow' + (a.shut ? ' notnow' : '') + '"' + tap(KDGuide.name(a.room) + (a.far ? ', ' + a.far : ''), "openPop({view:'aside',i:" + a.i + '})') + '>' + (pic(a.item) || (kitMan() ? '<span class="noic"></span>' : '')) + T(KDGuide.name(a.room), a.shut ? 'g' : 'w', 1) + SP + (a.far ? T(a.far, 'g', 1) : '') + '<i class="arrow"></i></div>').join('') : row(T('Nothing else is waiting', 'g', 1))) + '</div></div></div>';
   }
   h += '<div class="pan prog"' + (p.all === null ? '' : tap('PROGRESS, PART BY PART', "openPop({view:'parts'})")) + '>' + ruled(T('PROGRESS', 'y')) +
     (p.all === null ? '' : '<div class="pct">' + T(p.all + '%', p.all === 100 ? 'n' : 'w', 3) + '</div>') + gauge('STORY', p.story) + gauge('BOSSES', p.boss) +
@@ -127,10 +131,10 @@ function popup(it, s) {
   const v = look(s);
   if (it.view === 'lives') { const l = roomId(s) === it.room ? lives(s, it.room) : []; return l.length ? HEAD(T('WHAT LIVES HERE', 'y'), T(KDGuide.name(it.room), 'g', 1)) + '<div class="lives">' + l.map(lifeCard).join('') + '</div>' + FOOT : ''; }
   if (!v) return '';
-  if (it.view === 'hint') return HEAD(T('NEXT', 'o') + T(v.need ? v.goal : v.place, 'y'), T(Math.min(v.i + 1, v.n) + '/' + v.n, 'g', 1)) + words(v.words, 'w') +
+  if (it.view === 'hint') return HEAD(T('NEXT', 'o') + T(v.need ? v.goal : v.place, 'y'), T(count(v), 'g', 1)) + words(v.words, 'w') +
     (v.need ? ruled(T('FIRST', 'o', 1) + T(v.need.place, 'y', 1)) + words(v.need.words, 'w') : '') + (v.want.length ? ruled(T('GOOD TO HAVE', 'o', 1)) + v.want.map(w => words(w, 'w', 1)).join('') : '') +
     ruled(T('THE WAY', 'o', 1)) + wayHtml(v.way, kitMap()) + FOOT;
-  if (it.view === 'aside') { const a = v.asides.find(x => x.i === it.i); return a ? HEAD(T('STILL OPEN', 'o') + T(KDGuide.name(a.room), 'y')) + '<div class="withpic">' + pic(a.item) + words(a.words, 'w') + '</div>' + ruled(T('THE WAY', 'o', 1)) + wayHtml(wayTo(s, v.f, a.room, []), kitMap()) + FOOT : ''; }
+  if (it.view === 'aside') { const a = v.asides.find(x => x.i === it.i); return a ? HEAD(T('STILL OPEN', 'o') + T(KDGuide.name(a.room), 'y')) + '<div class="withpic">' + pic(a.item) + words(a.words, 'w') + '</div>' + ruled(T('THE WAY', 'o', 1)) + wayHtml(wayTo(s, v.f, a.room, [a.flag]), kitMap()) + FOOT : ''; }
   if (it.view === 'parts') { const p = v.prog; if (p.all === null) return '';
     return HEAD(T('PART BY PART', 'y'), T(p.all + '%', 'w', 1)) + '<div class="parts"><span></span>' + T('ROOMS', 'o', 1) + T('ITEMS', 'o', 1) +
       p.areas.map(a => a[1] ? T(a[0], a[1] === a[2] && a[3] === a[4] ? 'n' : 'w', 1) + T(a[1] + '/' + a[2], a[1] === a[2] ? 'n' : 'w', 1) + (a[4] ? T(a[3] + '/' + a[4], a[3] === a[4] ? 'n' : 'w', 1) : T('-', 'g', 1)) : T('NOT SEEN YET', 'g', 1) + T('-', 'g', 1) + T('-', 'g', 1)).join('') + '</div>' + FOOT; }

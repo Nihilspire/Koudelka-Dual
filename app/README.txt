@@ -6,6 +6,37 @@ KOUDELKA DUAL - Koudelka (PlayStation, 4 discs) with Koudelka Link on the second
   running game or your own disc, the letters are the app's own pixel font, and the pictures, the maps and the menu's music are made
   on the device from your disc.
 
+0.20 (2026-12-26): the story guide, gone through from the first room to the last fight: NEXT, its hints, STILL OPEN and PROGRESS.
+
+  HOW IT WAS CHECKED: the game's own room scripts were played on the PC in the guide's order, up to the last fight, and for over
+    4,000 things more in orders of their own, with the guide asked each time. Three walkthroughs were read beside it.
+  NEXT: every step can be done when it comes up, and says what has to be had or done first. A step that was missing is in: the first
+    trip down from the guillotine room, without which nobody gets the key for the second. One that did nothing is out. Three musts
+    weren't called that, or not named at all: both dolls for the two in the lowest hallway (nobody can beat them), the look at the
+    pillar before the tiled floor, the disk played on the gramophone before the hidden library's second visit. The pieces of glass are
+    asked for nearest first. That there is no way back from the cauldron is said before you go down; up to 0.19 the bell tower's hint
+    named a fountain nobody could get back to. And if you slip past the creature in the nave, NEXT goes on with you.
+  THE HINTS: none tells you to save at a guarded save point any more (most of them start a fight when you step on them; six hints
+    did). The scale's gives the right number, not the note's. The one for the six dolls goes by how they stand now, so it holds after
+    a wrong try too. In all 30 of the 52 hints have new words, clearer ones or right where a detail was wrong.
+  THE WAY, and the red doors on the map: three doors that open late count as shut until they do, and so does the far half of the hall
+    by the graveyard, which is cut in two until the saint's grave. Five doors that nobody can take, out on the church's wall and in the
+    bell tower, are out.
+  STILL OPEN: in the order in which things open up, each from when it can be had until it no longer matters, with how many rooms away
+    it is. What a shut door is in the way of stands at the end, dim, with NOT NOW. What no way leads to any more is left out. New: the
+    chest in the jail.
+  PROGRESS counts the story the same way everywhere. Up to 0.19 one place could say 49/52 and another 48/52.
+  ROOM NAMES: each room has its own (five were called STAIRS), and none gives a trap away.
+  DISCS: a damaged .chd is no longer taken for a good one. A disc whose folders and name are too long together for the emulator (over
+    255 bytes; Japanese and Chinese letters take three each) is refused with that reason. Up to 0.19 START GAME only said it couldn't
+    load it.
+  TESTED ON THE PC with the real app and the four discs (41 groups, 972 checks, with updates from the real 0.7, 0.9 and 0.13 to 0.19).
+    One group is new: it writes the whole story into the running game, one thing after another as the rooms' scripts do it, and reads
+    NEXT, every hint, STILL OPEN and the count off Link's screen. Also the menu's pages (881 checks) and Link's, the Java parts, the
+    disc readers, the core, and the story guide on its own (487 checks by its rules, 5,107 with the story played). The emulator and
+    the app's native code are 0.19's.
+  ONLY A DEVICE CAN CONFIRM, as for 0.19: a real SD card, and an older Android.
+
 0.19 (2026-12-25): an SD card that goes out or comes in while the app is open. The four faults of 0.18 with it are mended, and two
 more that came up on the way.
 

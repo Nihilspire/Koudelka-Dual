@@ -1,20 +1,25 @@
 #!/usr/bin/env python3
 """NEXT, the STORY tab, the hint sheets, what lives here, and how Link's MAP moves (0.14: story.js, maplive.js), on the player's second slot with a
 made-up kit and real touches.
-  python3 link_story_test.py rules             NEXT against the flags, step by step; the hint only after a tap; what to fetch first; the switches; no kit
+  python3 link_story_test.py rules             NEXT against the flags, step by step; the hint only after a tap; what to fetch first; the switches; no kit;
+                                               0.20: one count for the story everywhere, STILL OPEN by what can be reached, the words round an item's name
   python3 link_story_test.py lives             what lives here: met and not, the story's own fight unnamed, a battle remembered, a room left
   python3 link_story_test.py map               the map closer in: following, looking round, the glide, a new room, the panel shut
-  python3 link_story_test.py words [device..]  every hint, everything still open and part by part, at that shape: all on the page, nothing cut
+  python3 link_story_test.py words [device..]  every hint, everything still open and part by part, at that shape: all on the page, nothing cut; the strip and
+                                               the STORY tab at every step as well (0.20)
   python3 link_story_test.py [device..]        the strip, the tab, the sheets and the map's corners at link_kit.py's shapes"""
 import json, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from link_kit import *
 from playwright.sync_api import sync_playwright
 check, errs = Checks(), []
-# the story at step i: every step before it done, nothing else set (more: flags to set as well; need: what this step wants first is there too)
-STEP = """([i,need,more])=>{const s=S(),b=new Uint8Array(128),set=n=>{b[n>>3]|=1<<(n&7)},q=KDGuide.STEPS[i];KDGuide.STEPS.forEach((x,j)=>{if(j<i)x.f.forEach(set)});
- if(need&&q)(q.need||[]).concat(q.want||[]).forEach(x=>set(x[0]));(more||[]).forEach(set);const hex=v=>[...v].map(v=>('0'+v.toString(16)).slice(-2)).join('');window.__want=hex(b);window.__in=()=>{const r=rd(S().G+0x124,128);return !!r&&hex(r)===__want};__poke(s.G+0x124,__want);
+# the story at step i: every step before it done, nothing else set (more: flags to set as well; off: some to leave out; need: what this step wants first is there too)
+STEP = """([i,need,more,off])=>{const s=S(),b=new Uint8Array(128),set=n=>{b[n>>3]|=1<<(n&7)},q=KDGuide.STEPS[i];KDGuide.STEPS.forEach((x,j)=>{if(j<i)x.f.forEach(set)});
+ if(need&&q)(q.need||[]).concat(q.want||[]).forEach(x=>set(x[0]));(more||[]).forEach(set);(off||[]).forEach(n=>{b[n>>3]&=~(1<<(n&7))});const hex=v=>[...v].map(v=>('0'+v.toString(16)).slice(-2)).join('');window.__want=hex(b);window.__in=()=>{const r=rd(S().G+0x124,128);return !!r&&hex(r)===__want};__poke(s.G+0x124,__want);
  const a=KDGuide.at(n=>!!(b[n>>3]>>(n&7)&1));return {i:a.i,room:a.room,place:KDGuide.name(a.room),need:a.need&&a.need[1],want:a.want.length,n:KDGuide.STEPS.length,first:q&&(q.need||[]).length}}"""
+ROWS = "()=>[...document.querySelectorAll('.oprow')].map(e=>[[...e.querySelectorAll('[data-t]')].map(x=>x.dataset.t),e.classList.contains('notnow')])"
+WAITS = "()=>KDGuide.waits(kitMap(),n=>flag(S(),n),roomId(S())).map(x=>[KDGuide.name(x.room),x.way&&x.way.rooms.length,x.shut])"
+FAR = lambda n, shut: 'NOT NOW' if shut else 'IN THIS ROOM' if n == 0 else 'NEXT ROOM' if n == 1 else '%d ROOMS' % n
 LOOK = "()=>{const v=KDStory.look(S());return v&&{i:v.i,n:v.n,room:v.room,place:v.place,here:v.here,far:v.far,door:v.door,spots:v.spots.length,words:v.words.split(/\\s+/).join(' '),need:v.need,asides:v.asides.map(a=>a.i),prog:v.prog,way:v.way&&v.way.rooms}}"
 
 
@@ -27,8 +32,8 @@ def until(p, js, arg=None, ms=4000):
         p.wait(40)
 
 
-def at_step(p, i, need=False, more=()):
-    a = p.E(STEP, [i, need, list(more)]); until(p, "a=>{const v=__in()&&KDStory.look(S());return !!v&&v.i===a[0]&&v.room===a[1]}", [a['i'], a['room']]); p.wait(60); return a      # once the page has read these very flags
+def at_step(p, i, need=False, more=(), off=()):
+    a = p.E(STEP, [i, need, list(more), list(off)]); until(p, "a=>{const v=__in()&&KDStory.look(S());return !!v&&v.i===a[0]&&v.room===a[1]}", [a['i'], a['room']]); p.wait(60); return a      # once the page has read these very flags
 
 
 def page(b, kit, dev='duo-bottom', tab='map', R=None, **kw):
@@ -77,6 +82,30 @@ def rules(b, kit):
     check('a tap: part by part, the parts not entered yet unnamed', 'PART BY PART' in s and all((a in s) == (a in seen) for a in names) and s.count('NOT SEEN YET') == len(names) - len(seen), s); p.tap('#pop .sheet')
     check('STILL OPEN lists what the story lets you walk past', p.E("document.querySelectorAll('.oprow').length") == len(v['asides']) and len(v['asides']) > 0, v['asides'])
     p.tap('.oprow'); s = p.said('#pop'); check('a tap on one: its words and the way', 'STILL OPEN' in s and 'THE WAY' in s, s); p.tap('#pop .sheet')
+    # one number for the story wherever it stands: the steps done, also when one was left behind (the fountain, once the inner grounds are)
+    def counts():
+        c = '%d/%d' % tuple(p.E(LOOK)['prog']['story']); a = [p.said('.nextcard'), p.said('.prog')]; p.E("openPop({view:'hint'})"); p.wait(120); a.append(p.said('#pop')); p.E("closePop();setTab('map');0"); p.wait(200); a.append(p.said('.next')); p.E("setTab('story');0"); p.wait(200); return c, [x for x in a if c not in x]
+    c, bad = counts(); check('the story\'s count is the same on the card, in PROGRESS, on the hint and under the map (%s)' % c, not bad, bad)
+    k, j = p.E("[192,143].map(f=>KDGuide.STEPS.findIndex(s=>s.f.includes(f)))"); at_step(p, j, off=[192]); p.wait(300); c, bad = counts(); v = p.E(LOOK); check('and with a step left behind: that one isn\'t counted, the guide goes on (%s)' % c, not bad and v['i'] == j > k and v['prog']['story'][0] == j - 1 and v['place'] == 'UNDERGROUND HALL', (c, bad, v['i'], v['place']))
+    # STILL OPEN from the inner grounds with the nave's thing gone: the main gate can be walked to, the house, the jail and the office can't
+    p.poke(p.ram.P + 0x14C, 61); at_step(p, k + 2, more=[144, 187, 188, 189, 190, 191, 192]); p.wait(420); w = p.E(WAITS); r = p.E(ROWS); want = [[[q[0], FAR(q[1], q[2])], q[2]] for q in w]
+    check('STILL OPEN: how far each is; what a shut door is in the way of comes last, dim, NOT NOW', r == want and [q[2] for q in w] == sorted(q[2] for q in w) and w[0][0] == 'MAIN GATE' and [q[0] for q in w if q[2]] == ['ATTIC', 'JAIL', 'OFFICE'], (r, want))
+    p.tap('.oprow.notnow'); s = p.said('#pop'); check('a tap on a dim one: its words, and that a door is shut for now', 'STILL OPEN' in s and 'shut for now' in s, s); p.tap('#pop .sheet')
+    p.poke(p.ram.P + 0x14C, 60); p.wait(420); r = p.E(ROWS); check('in its room: IN THIS ROOM', r[0] == [['MAIN GATE', 'IN THIS ROOM'], False], r[:1])
+    p.poke(p.ram.P + 0x14C, 87); at_step(p, k + 2, more=[126, 144, 187]); p.wait(420); check('out on the wall nothing behind is still open', p.E(ROWS) == [] and 'Nothing else is waiting' in p.said('.openlist'), p.E(ROWS))
+    # the hall that's cut in two until the saint's grave is prayed at: which half the leader is in decides which of its doors they can take
+    T = p.ram.u32(p.ram.u32(p.ram.P + 0xC0) + 0x1B8); g = p.E("KDGuide.STEPS.findIndex(s=>s.f.includes(107))"); p.poke(p.ram.P + 0x14C, 50); at_step(p, g); red = "()=>[...document.querySelectorAll('#main .mapside .mi [data-t]')].map(e=>e.dataset.t).filter(t=>t.startsWith('TO ')).sort().join()"
+    def hall(z): p.E("setTab('map');0"); p.poke(T + 0x34, 0); p.poke(T + 0x3C, z & 0xFFFFFFFF); p.wait(450); d = p.E(red); p.E("openPop({view:'hint'})"); p.wait(120); s = p.said('#pop'); p.E("closePop();setTab('story');0"); p.wait(250); return p.E(LOOK)['way'], 'shut for now' in s, d, [q[0][-1] for q in p.E(ROWS)]
+    a, c = hall(-5000), hall(0); check('behind the graveyard gate: the way back is open, the hall\'s other doors are red, nothing past them can be had now', a[:3] == ([68, 69], False, 'TO 49,TO 52') and a[3][:2] == ['3 ROOMS', '2 ROOMS'] and len(a[3]) > 2 and set(a[3][2:]) == {'NOT NOW'}, a)
+    check('from the hall\'s other half: the gate is red, and STILL OPEN has things to walk to', c[2] == 'TO 68' and c[1] and c[3][0] != 'NOT NOW' and len(c[3]) == len(a[3]), (a, c)); at_step(p, g + 1); p.wait(300); c = hall(-5000); check('the grave prayed at: no door red any more', c[2] == '' and not c[1], c)
+    # the words: what isn't an item says what it is; the article only where it belongs
+    i = p.E("KDGuide.STEPS.findIndex(s=>s.f.includes(309))"); at_step(p, i); p.E("openPop({view:'hint'})"); p.wait(200); s = p.said('#pop')
+    check('GOOD TO HAVE: the things by name, what isn\'t one in our words', all(x in s for x in ('A look at the pillar: PILLAR STAIRS', 'Made-up Thing 130: STOREROOM STAIRS')) and not any(x in s for x in ('null', 'undefined', 'Item 0')), s); p.E('closePop()')
+    for f, name, says in ((162, 'Someone\'s Doll', 'You need Someone\'s Doll first.'), (176, 'Flat Stone', 'You need the Flat Stone first.')):
+        i, it = p.E("f=>{const i=KDGuide.STEPS.findIndex(s=>s.f.includes(f));return [i,KDGuide.STEPS[i].need[0][2]]}", f); at_step(p, i); p.E("([i,n])=>{kitMan().items[i]=n;openPop({view:'hint'})}", [it, name]); p.poke(p.ram.P + 0x14C, 44 + (f == 162)); p.wait(420); s = p.said('#pop'); check('to fetch first: %s' % says, says in s, s); p.E('closePop()')
+    i = p.E("KDGuide.STEPS.findIndex(s=>s.f.includes(209))"); at_step(p, i); p.E("openPop({view:'hint'})"); p.wait(200); a = p.said('#pop'); at_step(p, i, more=[330, 210, 211, 213]); p.wait(250); c = p.said('#pop')
+    check('the dolls: which to move goes by how they stand now, on the open sheet too', 'now, move the first and the fourth. You' in a and 'now, move the fourth. You' in c, (a, c)); p.E('closePop()')
+    p.poke(p.ram.P + 0x14C, 83)
     # done, and not begun
     at_step(p, n, more=range(0, 1024)); v = p.E(LOOK); s = p.said('#main'); q = v['prog']
     check('every flag set: the last fight, and still short of 100%, which only the ending gives', v['place'] == p.E("KDGuide.name(92)") and q['boss'][0] == q['boss'][1] - 1 and q['all'] == 98, (v['place'], q['boss'], q['all']))
@@ -85,6 +114,7 @@ def rules(b, kit):
     # without the disc pictures, and with an older kit
     p = page(b, None); w = p.said('.next'); check('no disc pictures yet: NEXT still says where', p.E(LOOK)['place'] in w and 'TAP FOR A HINT' in w, w)
     p.tap('.next'); check('and the hint', 'THE WAY' in p.said('#pop')); p.tap('#pop .sheet'); p.E("setTab('story')"); p.wait(300); s = p.said('.prog')
+    r = p.E(ROWS); check('STILL OPEN without the map: the names alone, none dim, no gap where a picture would be', len(r) > 1 and all(len(q[0]) == 1 and not q[1] for q in r) and not p.E("document.querySelectorAll('.oprow .noic').length"), r)
     check('PROGRESS: the story and the bosses, and where the rest comes from', '%' not in s and 'STORY' in s and 'BOSSES' in s and 'ITEMS' not in s and 'DISC PICTURES' in s.upper(), s)
     p.tap('.prog'); check('part by part has nothing to open yet', not p.seen('#pop')); p.close()
 
@@ -192,11 +222,21 @@ def words(b, kit, dev):
         for need in (False, True):
             a = p.E(STEP, [i, need, []])
             if need and not a['first']: continue
-            until(p, "a=>{const v=__in()&&KDStory.look(S());return !!v&&v.i===a[0]&&v.room===a[1]}", [a['i'], a['room']]); sheet({'view': 'hint'})
-    c = 0
+            until(p, "a=>{const v=__in()&&KDStory.look(S());return !!v&&v.i===a[0]&&v.room===a[1]&&(document.querySelector('.nextcard')||{getAttribute(){return ''}}).getAttribute('aria-label')==='NEXT, '+a[2]+'. TAP FOR A HINT'}", [a['i'], a['room'], a['place']]); sheet({'view': 'hint'})
+            m = p.clipped('#main') + p.over('#main')
+            if m: o.append(('the STORY tab at step %d' % (i + 1), m[:2]))
+    p.E("setTab('map');0"); p.wait(250)
+    for i in range(n + 1):              # the strip under the map: the place, the door and how far, on one line
+        a = p.E(STEP, [i, False, []]); until(p, "a=>__in()&&(document.querySelector('.next')||{getAttribute(){return ''}}).getAttribute('aria-label')==='NEXT, '+a+'. TAP FOR A HINT'", a['place']); m = p.clipped('.next') + p.over('.next')
+        if m: o.append(('the strip at step %d' % (i + 1), m[:2]))
+    p.E("setTab('story');0"); p.wait(250); c = 0
     for own in ([123], [144]):          # what can wait: with the thing in the nave there, and gone
         at_step(p, 0, more=[x for x in p.E('KDGuide.ASIDE.map(a=>a[3])') if x and x != 144] + own)
         for i in p.E('KDStory.look(S()).asides.map(a=>a.i)'): c += 1; sheet({'view': 'aside', 'i': i})
+        for r in (65, 60, 61):          # its rows from the room one of them is in (the longest row there is), and with some of them shut
+            p.poke(p.ram.P + 0x14C, r); p.wait(420); m = p.clipped('#main') + p.over('#main'); z = p.E("()=>[...document.querySelectorAll('.oprow')].map(e=>[e.clientHeight,e.scrollWidth-e.clientWidth]).filter(q=>q[0]<43||q[1]>1)")
+            if m or z: o.append(('STILL OPEN from room %d' % r, m[:2], z[:2]))
+        p.poke(p.ram.P + 0x14C, 83)
     at_step(p, 20, more=range(0, 92)); sheet({'view': 'parts'}); at_step(p, 0); sheet({'view': 'parts'})
     check('%s: every hint, the %d still open and part by part: nothing cut, nothing over another (the longest is %.1f of the page)' % (dev, c, tall), not o, o[:3]); p.close()
 

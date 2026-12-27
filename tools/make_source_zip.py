@@ -135,7 +135,13 @@ def main():
                 rel = rel_dir + f
                 p = os.path.join(dp, f)
                 if wanted(rel) and not os.path.islink(p):
-                    z.write(p, f"{TOP}/{rel}")
+                    with open(p, "rb") as h:
+                        data = h.read()
+                    e = zipfile.ZipInfo.from_file(p, f"{TOP}/{rel}", strict_timestamps=False)
+                    # What may be run is marked here (0.20): Windows' Python knows no such mark, and a zip made with it had none.
+                    e.create_system, e.compress_type = 3, zipfile.ZIP_DEFLATED
+                    e.external_attr = (0o100755 if data[:2] == b"#!" else 0o100644) << 16
+                    z.writestr(e, data)
                     count += 1
 
     passwords = pass_values()

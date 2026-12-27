@@ -11,9 +11,9 @@ from menu_discs_test import iso, raw, IDS
 from playwright.sync_api import sync_playwright
 check, errs = Checks(), []
 NONE = [{} for _ in range(4)]
-old_chd = b'MComprHD' + (108).to_bytes(4, 'big') + (4).to_bytes(4, 'big') + bytes(4000)      # a version 4 .chd's head
+chd_of = lambda v: b'MComprHD' + (108).to_bytes(4, 'big') + v.to_bytes(4, 'big') + bytes(4000)      # the head of a .chd of that version; 1 to 4 are old ones, others don't exist
 FILES = {'one.iso': iso(IDS[0]), 'two.bin': raw(iso(IDS[1])), 'three.img': raw(iso(IDS[2])), 'four.iso': iso(IDS[3]), 'one again.iso': iso(IDS[0]), 'one.cue': raw(iso(IDS[0])),
-         'europe.iso': iso('SLES_028.97'), 'other.iso': iso('SLUS_901.01'), 'blank.iso': bytes(128 * 2048), 'old (Disc 2).chd': old_chd, 'one.pbp': b'\0PBP' + bytes(4000), 'nameless.pbp': b'\0PBP' + bytes(4000)}
+         'europe.iso': iso('SLES_028.97'), 'other.iso': iso('SLUS_901.01'), 'blank.iso': bytes(128 * 2048), 'old (Disc 2).chd': chd_of(4), 'first (Disc 2).chd': chd_of(1), 'none (Disc 2).chd': chd_of(0), 'new (Disc 2).chd': chd_of(6), 'odd (Disc 2).chd': chd_of(0x5000000), 'one.pbp': b'\0PBP' + bytes(4000), 'nameless.pbp': b'\0PBP' + bytes(4000)}
 
 
 def f(name, slot=-1, path='/d/', **kw):
@@ -61,6 +61,14 @@ def g_picker(b):
     s, w = picks(m, 1, [f('Koudelka (USA) (Disc 1).7z')]); check('a packed disc: unpack it first', s == [] and 'Koudelka (USA) (Disc 1).7z IS PACKED. UNPACK IT FIRST.' in w, w)
     s, w = picks(m, 1, [f('holiday.jpg')]); check('a file that is no disc: the kinds that are', s == [] and 'holiday.jpg IS NOT A DISC IMAGE (.CHD, .BIN, .CUE, .ISO, .IMG OR .PBP).' in w, w)
     s, w = picks(m, 1, [f('old (Disc 2).chd', slot=1)]); check('an older .chd, which only the emulator can read, goes through', s == [(2, 'old (Disc 2).chd')], (s, w))
+    s, w = picks(m, 1, [f('first (Disc 2).chd', slot=1)]); check('the oldest kind too', s == [(2, 'first (Disc 2).chd')], (s, w))
+    for n, v in (('none', 0), ('new', 6), ('odd', 0x5000000)):      # 0.20: up to 0.19 a damaged one took the good disc's place
+        s, w = picks(m, 1, [f(n + ' (Disc 2).chd', slot=1)]); check('a .chd of version %d, which there is not: not chosen, the disc there stays' % v, s == [] and paths(m)[1] == 'first (Disc 2).chd' and 'NOT CHOSEN: This .chd is damaged. DISC 2 IS AS IT WAS.' in w, (s, w))
+    # 0.20: a path the emulator can't open: 255 bytes is the most
+    deep = lambda name, n: dict(f(name), path='/' + '\u30b3' * ((n - len(name) - 2) // 3) + 'x' * ((n - len(name) - 2) % 3) + '/' + name); a, z = deep('two.bin', 255), deep('two.bin', 256); m.E("p=>{p.forEach(x=>{__files[x]=__files['/d/two.bin']});0}", [a['path'], z['path']])
+    s, w = picks(m, 1, [a]); check('a path of 255 bytes, most of them in Japanese letters: chosen', s == [(2, 'two.bin')] and len(a['path'].encode()) == 255 and paths(m)[1] == 'two.bin', (s, w))
+    s, w = picks(m, 1, [z]); check('one of 256: not chosen, and the line says why', s == [] and len(z['path'].encode()) == 256 and 'NOT CHOSEN: Its folders and name are too long together. Use a shorter folder. DISC 2 IS AS IT WAS.' in w, (s, w))
+    s, w = picks(m, 0, [f('one.iso'), z], 600); check('one of several: the others are chosen, the line names it', s == [(1, 'one.iso')] and "two.bin CAN'T BE READ: Its folders and name are too long together." in w, (s, w))
     s, w = picks(m, 1, [f('europe.iso')]); check('the European disc: refused by its number', s == [] and 'NOT KOUDELKA (USA): THAT DISC IS SLES02897. DISC 2 IS AS IT WAS.' in w, w)
     s, w = picks(m, 0, []); check("a pick Android won't open at all: the line says so", s == [] and "WHAT YOU PICKED CAN'T BE OPENED." in w, w)
     m.E("__S.picking=true;refresh()"); m.wait(60); check('while the app looks at a pick: the line says so, the rows wait', 'LOOKING AT WHAT YOU PICKED...' in m.line() and m.off('pick0') and m.off('find'), m.line()); m.E("delete __S.picking;refresh()")
@@ -118,6 +126,7 @@ def g_search(b):
     m = page(b); m.E("__files['/d/Koudelka (Europe).iso']=__files['/d/europe.iso'];__files['/d/Koudelka broken.bin']=new Uint8Array(3000)"); m.go('s-discs')
     m.E("(v)=>{__finds=v}", [lot(True, 5, [f('Koudelka (Europe).iso')])]); m.press('find', 500); check('another version of the game: named, with its number', 'FOUND KOUDELKA, BUT NOT THE USA DISCS: Koudelka (Europe).iso IS SLES02897.' in m.line(), m.line())
     m.E("(v)=>{__finds=v}", [lot(True, 5, [f('Koudelka broken.bin')])]); m.press('find', 500); check("one that can't be read: named, with the reason", "Koudelka broken.bin CAN'T BE READ: This file is too small to be a disc." in m.line(), m.line())
+    m.E("(v)=>{__finds=v}", [lot(True, 5, [dict(f('one.iso'), path='/' + 'x' * 260 + '/Koudelka.iso', name='Koudelka.iso')])]); m.press('find', 500); check("one too far down for the emulator: named, with the reason", sets(m) == [] and "Koudelka.iso CAN'T BE READ: Its folders and name are too long together." in m.line(), m.line())
     m.E("(v)=>{__finds=v}", [lot(True, 5, [f('other.iso'), f('blank.iso')])]); m.press('find', 500); check('another game of the same length says nothing', 'NO KOUDELKA DISCS IN 5 FOLDERS.' in m.line() and sets(m) == [], m.line()); m.close()
     # what's there stays, what's missing is filled; Disc 1's folder goes before a stray copy
     m = start([lot(True, 7, four)], asked=True, discs=[disc(1), {}, disc(3, False), {}]); m.wait(700); check('some were there: only the empty and the missing ones are filled', sets(m) == [(2, 'two.bin'), (3, 'three.img'), (4, 'four.iso')] and paths(m)[0] == 'd1.chd' and 'FOUND DISCS 2, 3 AND 4 IN ROMS/PSX.' in m.line(), (sets(m), m.line())); m.close()

@@ -274,7 +274,7 @@ html.panelonly #railBtn::after{content:'';position:absolute;right:0;top:50%;widt
 .openlist{flex:1;display:flex;flex-direction:column;gap:2rem;padding:7rem 7rem 3rem}
 .oplist{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column}
 .oprow{display:flex;align-items:center;gap:5rem;min-height:max(23rem,44px);flex:none;border-bottom:1rem solid #50452f;cursor:pointer}
-.oprow .ic{width:18rem;height:18rem}
+.oprow .ic{width:18rem;height:18rem}.oprow.notnow .ic{opacity:.45}.oprow .noic{width:18rem;flex:none}
 .prog{width:140rem;flex:none;display:flex;flex-direction:column;gap:6rem;padding:7rem;cursor:pointer}
 .prog .gauge{flex:none}.prog .gauge .bar{width:100%;height:5rem}
 .pct{display:flex;justify-content:center;padding:4rem 0 2rem}
@@ -547,11 +547,11 @@ function walkTrack(s){if(!s.A||!inPlay(s))return;var id=roomId(s),p=leaderPos(s)
 var KMAP={m:null,at:0,t:-1},KGEO={},AREA=LS.get('area','');
 function kitMap(){if(!DUAL||!Native.genRead)return null;var man=kitMan(),t=man?man.t:0;
  if(KMAP.m?KMAP.t===t:Date.now()-KMAP.at<5000)return KMAP.m;KMAP.at=Date.now();KMAP.t=t;
- try{var m=JSON.parse(Native.genRead('kit/map.json')||'null');if(m&&(m.v===1||m.v===2)&&m.rooms){KMAP.m=m;KGEO={}}}catch(e){}
+ try{var m=JSON.parse(Native.genRead('kit/map.json')||'null');if(m&&(m.v===1||m.v===2)&&m.rooms){KMAP.m=KDGuide.mend(m);KGEO={}}}catch(e){}
  return KMAP.m}
 function flag(s,n){var v=s.G?u8(s.G+0x124+(n>>3)):null;return v==null?null:!!(v&(1<<(n&7)))}
-/* an exit's lock now: 1 shut, 0 open (or no lock), -1 not read yet. open: sets of [flag, value], any one whole set opens it */
-function lockState(s,l){if(!l)return 0;var unk=false,op=l.open.some(function(set){return set.every(function(c){var v=flag(s,c[0]);if(v==null)unk=true;return v===c[1]})});return op?0:unk?-1:1}
+/* an exit of this room now: 1 shut, 0 open (or no lock), -1 not read yet (guide.js: its lock's open: sets of [flag, value], any one whole set opens it) */
+function lockState(s,e){return KDGuide.door(e,function(n){return flag(s,n)},leaderPos(s))}
 /* a room's floor as one path (every triangle turned the same way, so where zones lie over the floor the fill stays whole), each
    zone's own path, and the box. The edge is that path stroked thick under its own fill: only the outer half of the stroke shows */
 function roomGeo(R){var f='',zp={},x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;
@@ -579,7 +579,7 @@ function planView(s,id,R,M){var P=R.plan,url=kitUrl('room/'+id),u=Math.max(P.w,P
  var ways=KDStory.marks(s);
  if(ways.length)g+='<g class="way"><line x1="0" y1="0" x2="0" y2="0" style="display:none" stroke="#ffd23c" stroke-width="'+1.8*u+'" stroke-linecap="round" stroke-dasharray="'+.1*u+' '+5*u+'"/>'+
   ways.map(function(w){return '<circle class="sc" cx="'+w[0]+'" cy="'+w[1]+'" r="'+8.5*u+'" fill="none" stroke="#ffd23c" stroke-width="'+2.4*u+'"/>'}).join('')+'</g>';
- R.exits.forEach(function(e){if(lockState(s,e.lock)!==1)return;locks.push(e);
+ R.exits.forEach(function(e){if(lockState(s,e)!==1)return;locks.push(e);
   if(e.at)g+='<rect class="door shut sc" x="'+(X(e.at[0])-4*u)+'" y="'+(Y(e.at[1])-4*u)+'" width="'+8*u+'" height="'+8*u+'" fill="#c33" stroke="#000" stroke-width="'+u+'"/>'});
  if(R.save&&R.save.at)g+='<circle class="save sc" cx="'+X(R.save.at[0])+'" cy="'+Y(R.save.at[1])+'" r="'+7*u+'" fill="none" stroke="#7e7" stroke-width="'+2*u+'"/>';
  R.items.forEach(function(it){if(!it.at||!CFG.mapitems)return;var tk=flag(s,it.f),x=X(it.at[0]),y=Y(it.at[1]),r=(tk?3:5)*u;
@@ -594,7 +594,7 @@ function planView(s,id,R,M){var P=R.plan,url=kitUrl('room/'+id),u=Math.max(P.w,P
  if(CFG.mapitems){R.items.forEach(function(it){var tk=flag(s,it.f),iu=kitUrl('it/'+it.item),nm=(it.name||itemName(it.item)).slice(0,24);
    MAPNM[it.item]=nm;side+='<div class="mi mitem" onclick="openMapItem('+it.item+',event)"'+(tk?' style="opacity:.45"':'')+'>'+(iu?'<img alt="" src="'+iu+'">':'')+Tw(nm,tk?'g':'w').replace('class="mw"','class="mw" style="flex:1;min-width:0"')+(!tk&&it.hid?T('?','y',1):'')+'</div>'});
   if(!R.items.length)side+='<div class="mi">'+T('No items here','g',1)+'</div>'}
- locks.forEach(function(e){side+='<div class="mi">'+T('LOCKED','r',1)+T('TO '+e.to.join('/'),'w',1)+'</div>'+(e.lock.msg?Tw(e.lock.msg,'g'):'')});
+ locks.forEach(function(e){side+='<div class="mi">'+T('LOCKED','r',1)+T('TO '+e.to.join('/'),'w',1)+'</div>'+(e.lock&&e.lock.msg?Tw(e.lock.msg,'g'):'')});
  var left=0,all=0,seen=0,rooms=0;for(var k in M.rooms){var Q=M.rooms[k];rooms++;if(Q.seen!=null&&flag(s,Q.seen))seen++;Q.items.forEach(function(it){all++;if(flag(s,it.f)===false)left++})}
  side+='<span class="sp"></span><div class="row">'+T('ITEMS LEFT','o',1)+'<span class="sp"></span>'+T(left+'/'+all,'w',1)+'</div><div class="row">'+T('ROOMS SEEN','o',1)+'<span class="sp"></span>'+T(seen+'/'+rooms,'w',1)+'</div>';
  return '<div class="map"><div class="pan mapbox"'+(bg?' onclick="mapBig=!mapBig;render()"':'')+'>'+(mapBig?'<img class="cam camv" alt="">':svg+KDMapLive.tag()+KDStory.corner(s,id))+'</div><div class="pan mapside'+(bg?' withcam':'')+'">'+side+'</div></div>'}
@@ -605,7 +605,7 @@ function mapView(s){var id=roomId(s),M=kitMap(),R=M&&id!=null?M.rooms[id]:null;i
  var w=G.x1-G.x0,h=G.z1-G.z0,big=Math.max(w,h,2400),u=big/200,m=big*.05,vb=[G.x0-m,-G.z1-m,w+2*m,h+2*m],g='',side='';
  g+='<path class="edge" d="'+G.f+'" fill="#c8a46a" stroke="#c8a46a" stroke-width="'+2.4*u+'" stroke-linejoin="round"/><path class="floor" d="'+G.f+'" fill="#3a2b1c"/>';
  var wr=WALK[id]||{};Object.keys(wr).forEach(function(k){var a=k.split(',');g+='<rect x="'+(+a[0]*CELL)+'" y="'+(-(+a[1]+1)*CELL)+'" width="'+CELL+'" height="'+CELL+'" fill="#6b5335" opacity=".45"/>'});
- var ex=R.exits.map(function(e){var st=lockState(s,e.lock);return{e:e,st:st,c:LOCKC[st<0?2:st]}});
+ var ex=R.exits.map(function(e){var st=lockState(s,e);return{e:e,st:st,c:LOCKC[st<0?2:st]}});
  ex.forEach(function(x){if(G.zp[x.e.zone])g+='<path d="'+G.zp[x.e.zone]+'" fill="'+x.c+'" opacity=".5"/>'});
  ex.forEach(function(x){var a=x.e.at;if(a)g+='<rect class="door'+(x.st===1?' shut':'')+'" x="'+(a[0]-4*u)+'" y="'+(-a[1]-4*u)+'" width="'+8*u+'" height="'+8*u+'" fill="'+x.c+'" stroke="#000" stroke-width="'+u+'"/>'});
  if(R.save&&R.save.at)g+='<circle class="save" cx="'+R.save.at[0]+'" cy="'+(-R.save.at[1])+'" r="'+7*u+'" fill="none" stroke="#7e7" stroke-width="'+2*u+'"/>';
@@ -617,7 +617,7 @@ function mapView(s){var id=roomId(s),M=kitMap(),R=M&&id!=null?M.rooms[id]:null;i
  side+='<div class="row">'+T('ROOM','o',1)+T(String(id),'y')+'</div>';
  if(R.cap||AREA)side+=Tw(R.cap||AREA,R.cap?'y':'g');
  ex.forEach(function(x){var to=x.e.to.join('/');side+='<div class="mi">'+T('TO '+to,x.st===1?'r':'w',1)+(x.st===1?T('SHUT','r',1):'')+(x.e.at?'':T('BY EVENT','g',1))+'</div>';
-  if(x.st===1&&x.e.lock.msg)side+=Tw(x.e.lock.msg,'g')});
+  if(x.st===1&&x.e.lock&&x.e.lock.msg)side+=Tw(x.e.lock.msg,'g')});
  if(R.save)side+='<div class="mi">'+T('SAVE','n',1)+'</div>'+(R.save.name?Tw(R.save.name,'n'):'');
  if(R.items.length){side+='<div class="mi">'+T('ITEMS','o',1)+T(got+'/'+R.items.length,got===R.items.length?'n':'w',1)+'</div>';
   if(CFG.mapitems)R.items.forEach(function(it){var tk=flag(s,it.f);side+=Tw(it.name||itemName(it.item),tk?'g':it.at?'y':'w')})}

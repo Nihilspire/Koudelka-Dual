@@ -873,6 +873,44 @@ def g_link():
     l.E("sv('mapitems','0');0") if l.E("typeof sv==='function'") else None; was = l.E("JSON.stringify(Object.keys(localStorage).sort())"); a.key('BACK'); a.press('tolaunch'); a.pause(500); t('kept over a restart of its page', a.link.E("JSON.stringify(Object.keys(localStorage).sort())") == was, was); clean(a, 'Link'); a.close()
 
 
+def g_story():
+    """the story guide all the way through: the flags as the rooms' own scripts set them, in the order they do (tests/guide/play_test.js), written into the running game one thing after another; NEXT, its hint, STILL OPEN and the count have to go along"""
+    p = subprocess.Popen(['node', ROOT + '/tests/guide/play_test.js'], env=dict(os.environ, TRAIL='only'), stdout=subprocess.PIPE, text=True); a = app(card=CARD, home=home(slot1=(S2, 2, 2))); a.press('states'); slot(a, 1, 'load'); a.until(a.playing, 15000); free(a); a.until(lambda: linked(a), 9000); l = a.link; walks(a)
+    out_ = p.communicate()[0]; do = [(int(m[1]), int(m[2]), int(m[3]), m[4], [(x[0] == '+', int(x[1:])) for x in re.findall(r'[+-]\d+', m[5])]) for m in re.finditer(r'^(\d+)  (\d+)/(\d+) (\w+): (.*)$', out_, re.M)]
+    n = l.E('KDGuide.STEPS.length'); t('the scripts play the story to its last fight', p.returncode == 0 and len(do) > 70 and do[-1][0] == n - 1, (p.returncode, len(do), out_[-300:]))
+    at_, rm, here, sc = a.u(G) + 0x124, a.u(a.u(A) + 0x328) + 0x14C, room(a), scene(a); was, fl = a.ram(at_, 128), bytearray(128); on = lambda f: fl[f >> 3] >> (f & 7) & 1; tab = lambda n: a.on('#bot .btn:nth-child(%d)' % n, 400)
+    names, ex = l.E('KDGuide.NAMES'), l.E('Object.fromEntries(Object.entries(kitMap().rooms).map(([k,r])=>[k,(r.exits||[]).map(e=>[e.zone,e.to])]))'); seen = l.E('Object.fromEntries(Object.entries(kitMap().rooms).map(([k,r])=>[k,r.seen]))'); aside = l.E('KDGuide.ASIDE.map(x=>[x[0],x[3],x[5]||0])')
+    CARDQ = "()=>{const q=(s,e)=>[...e.querySelectorAll(s)],w=e=>q('[data-t]',e).map(x=>x.dataset.t.replace(/\\u00a0/g,' ').trim()),c=document.querySelector('#main .nextcard')||document.querySelector('#main .next');return c?{say:c.getAttribute('aria-label'),w:w(c),open:q('.oprow',document).map(e=>[+/i:(\\d+)/.exec(e.getAttribute('onclick'))[1],e.className.includes('notnow'),w(e).pop()]),head:document.querySelector('.openlist')?w(document.querySelector('.openlist'))[1]:''}:{}}"
+    say = lambda place: 'NEXT, %s. TAP FOR A HINT' % place; count = lambda c: next((x for x in c.get('w', ()) if re.match(r'\d+/%d$' % n, x)), ''); bad, bado, badh, badc, hints, rows_, last = [], [], [], [], 0, 0, 0
+    def want(k):
+        """the places NEXT may name at that thing: its room, or the room behind the door it's done at; what's done on the way there goes by the step's next thing"""
+        s, r, z, why, _ = do[next((j for j in range(k, len(do)) if do[j][0] == do[k][0] and do[j][3] == 'do'), k)]; return [names[r]] + [names[x] for q, to in ex[str(r)] if q == z for x in to]
+    for turn in (4, 3):                 # the STORY tab for everything, then the strip under the map at each step's start
+        tab(turn); fl[:] = bytes(128)
+        for k, (s, r, z, why, sets) in enumerate(do):
+            f = seen[str(r)]; fl[f >> 3] |= 1 << (f & 7)          # the game does that as the party comes in
+            if turn == 4 or s != last:
+                a.poke(at_, bytes(fl)); a.poke(rm, r); w = want(k); c = {}
+                def told():
+                    c.clear(); c.update(l.E(CARDQ)); return c.get('say') in [say(x) for x in w] and count(c) == '%d/%d' % (s - 1, n) and (why != 'do' or c['say'] != say(names[r]) or 'IN THIS ROOM' in c['w'])
+                if not a.until(told, 3000, 40): bad.append((turn, s, r, w, c.get('say'), c.get('w')))
+                if turn == 4:
+                    o = c.get('open', []); rows_ += len(o); i = [q[0] for q in o if not q[1]], [q[0] for q in o if q[1]]
+                    if [q[1] for q in o] != sorted(q[1] for q in o) or list(i[0]) != sorted(i[0]) or list(i[1]) != sorted(i[1]) or any(on(aside[q][0]) or aside[q][1] and not on(aside[q][1]) or aside[q][2] and on(aside[q][2]) for q, *_ in o) or any((q[2] == 'NOT NOW') != q[1] for q in o) or c.get('head') != str(len(o)): bado.append((s, r, o, c.get('head')))
+                    if s != last:
+                        a.on('#main .nextcard', 60); a.until(lambda: l.E("document.getElementById('pop').className.includes('show')"), 1500, 30); h = said(l, '#pop'); hints += 1
+                        if len(' '.join(h)) < 60 or re.search(r'[{}]|undefined|NaN', ' '.join(h)) or h[0] != 'NEXT' or 'THE WAY' not in ' '.join(h): badh.append((s, h[:12]))
+                        l.E('closePop();0'); a.until(lambda: not l.E("document.getElementById('pop').className.includes('show')"), 1500, 30)
+            last = s
+            for up, f in sets: fl[f >> 3] = fl[f >> 3] | 1 << (f & 7) if up else fl[f >> 3] & ~(1 << (f & 7))
+        a.poke(at_, bytes(fl)); a.until(lambda: l.E(CARDQ).get('say') == say(names[92]), 3000, 40); c = l.E(CARDQ)
+        if c.get('say') != say(names[92]) or count(c) != '%d/%d' % (n - 1, n): bad.append((turn, 'the end', c))
+        last = 0
+    t('NEXT names the right place at each of %d things, with the count, in the STORY tab and under the map' % len(do), not bad, bad[:4]); t('all %d hints open, their items by name' % hints, hints == n - 1 and not badh, badh[:3])
+    t('STILL OPEN (%d lines on the way): only what can be done and isn\'t, in the order it opens up, what has to wait last' % rows_, rows_ > 100 and not bado, bado[:3])
+    a.poke(at_, was); a.poke(rm, here); tab(4); a.pause(600); c = l.E(CARDQ); t('its own flags back: this save\'s own place again, the game none the worse', room(a) == here and scene(a) == sc and walks(a) > 30 and a.playing(), (room(a), scene(a), c.get('say'))); print('  this save: %s %s' % (c.get('say'), c.get('w'))); clean(a, 'the story'); a.close()
+
+
 WIN = STATES + '/end_won.state'                                   # the movie after the last fight won, as the game got there
 def g_end():
     """the real ending on two screens and on one: the card by itself, signed with a finger, kept; SIGNED CARDS in the pause menu, drawn again, deleted"""
