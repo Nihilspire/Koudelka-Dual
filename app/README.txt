@@ -6,6 +6,15 @@ KOUDELKA DUAL - Koudelka (PlayStation, 4 discs) with Koudelka Link on the second
   running game or your own disc, the letters are the app's own pixel font, and the pictures, the maps and the menu's music are made
   on the device from your disc.
 
+0.21 (2026-12-26): the same app as 0.20, with comments in its source reworded.
+
+  WHAT DIFFERS from 0.20's APK, held against it file by file: the version number, the signature, and words inside comments in four of
+    the pages' files. The emulator, the app's own native code and the program are 0.20's.
+  IN THE SOURCE: tools/make_source_zip.py looks for private remarks in comments now, besides keys and passwords.
+  TESTED ON THE PC with everything, as 0.20 was: the real app and the four discs (41 groups, 985 checks, with updates from the real
+    0.7, 0.9 and 0.13 to 0.20), the menu's pages and Link's, the Java parts, the disc readers, the core and the story guide.
+  ONLY A DEVICE CAN CONFIRM, as for 0.19 and 0.20: a real SD card, and an older Android.
+
 0.20 (2026-12-26): the story guide, gone through from the first room to the last fight: NEXT, its hints, STILL OPEN and PROGRESS.
 
   HOW IT WAS CHECKED: the game's own room scripts were played on the PC in the guide's order, up to the last fight, and for over

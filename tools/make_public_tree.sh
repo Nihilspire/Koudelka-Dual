@@ -12,7 +12,7 @@
 # old builds off a device, and Claude's notes (no CLAUDE.md on GitHub, ever: Dual Playbook, rule 17). What the build scripts
 # say about those is turned to BUILDING.md. No LICENSE: none is chosen for our own code yet (the core's GPL-2.0 text is in
 # app/assets/licence).
-# The source zip is make_source_zip.py's, which refuses keys and passwords; this only takes files away, adds the two pages and
+# The source zip is make_source_zip.py's, which refuses keys, passwords and chat quotes; this only takes files away, adds the two pages and
 # looks again: key files, discs, cards and states, built things, pictures but the icon, paths on this machine, the user's
 # details. Those details aren't in here (this script is public too): ~/kd-publish/private.txt has them, one a line, never
 # zipped. (After Wario Land 2's and Secret of Mana's scripts of the same name.)
@@ -78,13 +78,13 @@ refuse "the private file's details" "$(grep -v '^$' "$PRIV" | grep -railF -f - .
 
 P=$(mktemp -d); ln -s "$OUT" "$P/koudelka-dual"
 (cd "$P" && zip -qr -X "$OUT.zip" koudelka-dual/ -x 'koudelka-dual/.git/*'); rm -rf "$P"
-# the finished zip once more, with the source zip's own look for keys, passwords and Claude's notes. It prints no password
+# the finished zip once more, with the source zip's own look for keys, passwords, Claude's notes and chat quotes. It prints no password
 PYTHONDONTWRITEBYTECODE=1 python3 - "$HERE/tools" "$OUT.zip" <<'E' || { rm -f "$OUT.zip"; exit 1; }
 import sys
 sys.path.insert(0, sys.argv[1]); import make_source_zip as m
 pw = m.pass_values(); bad = m.problems(sys.argv[2], pw)
 for b in bad: print('refusing:', b)
 if not pw: print('refusing: no .pass file to look for')
-sys.exit(1 if bad or not pw else print('no key, no Claude notes, nor the %d password(s) of the .pass files' % len(pw)))
+sys.exit(1 if bad or not pw else print('no key, no Claude notes, no chat quote, nor the %d password(s) of the .pass files' % len(pw)))
 E
 echo "$OUT: $(find . -type f | wc -l) files; $OUT.zip $(( $(stat -c %s "$OUT.zip") / 1024 )) KB"

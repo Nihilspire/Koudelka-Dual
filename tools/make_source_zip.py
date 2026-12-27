@@ -9,7 +9,8 @@ It leaves out signing keys and their passwords, discs, memory cards, states, APK
 app/out/lib/arm64-v8a/lib*.so so the core needn't be rebuilt. Then it opens the finished zip and checks every entry.
 If a key or a password got in, it deletes the zip and stops. Standard library only.
 Claude's notes (CLAUDE.md, any claude*.md, a .claude folder) are left out too, at any depth, and a zip with one in it is
-refused: no CLAUDE.md on GitHub, ever (Dual Playbook, rule 17; here from 0.14).
+refused: no CLAUDE.md on GitHub, ever (Dual Playbook, rule 17; here from 0.14). So is one with a chat quote in a comment, by its
+shape (rule 18; here from 0.21).
 (The playbook's template, as Mega Man Legends Dual adapted it for the PS1 layout; copied 2026-12-08.)
 """
 import argparse
@@ -38,6 +39,18 @@ LITERAL = re.compile(rb"--(?:ks|key)-pass\s+pass:[^\s\"'$]|-(?:store|key)pass\s+
 # Claude's notes never go to GitHub, and these zips can (Dual Playbook, rule 17), at any depth and in any case.
 NOTES = re.compile(r"(^|/)(claude[^/]*\.md|\.claude)(/|$)", re.I)
 
+# No chat quotes in what can go out (Dual Playbook, rule 18): a comment says what a thing does and why in words of its own, not what was typed in a
+# chat, by whom or when. Found by shape only: the name, or "user" beside a date, a quote or a wish. (The one with the device is "the player" here.)
+DAY = r"(?:\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.? \d|20\d\d-\d\d)"
+CHAT = re.compile(
+    r"(?<![\w=/\\.])[J]ack\b"                                         # not the package's name, nor the one in a key
+    r"|\b[Uu]ser(?:['’]s)?[ ,:;(]+" + DAY +
+    r"|\b[Tt]he +user(?:['’]s)?[ ,:;(]+(?:\"[^\"\n]* [^\"\n]*\"|“[^”\n]* [^”\n]*”|`[^`\n]* [^`\n]*`)"
+    r"|\b[Tt]he +user +(?:asked|said|wrote|decided|named|approved|declined|agreed)\b"
+    r"|\b[Tt]he +user['’]s +(?:own +)?(?:wish(?:es)?|rules?|decision|words?)\b")
+WRAP = re.compile(r"\r?\n[ \t]*(?:\*(?!/)|//+|#+|--+|;+)?[ \t]*")      # a comment going on in the next line
+THEIRS = re.compile(r"(^|/)(rcheevos|licen[cs]es?|third_party|sysroot)/|(^|/)(libretro\.h|(licen[cs]e|copying)[^/]*)$", re.I)     # other people's files
+
 
 def named(name, patterns):
     low = name.lower()
@@ -59,6 +72,15 @@ def is_keystore(data):
     if data[:4] == b"\xfe\xed\xfe\xed":                                  # JKS
         return True
     return data[:2] == b"\x30\x82" and data[4:7] == b"\x02\x01\x03"       # PKCS12
+
+
+def chat(name, data):
+    """The places in a text file that look like a chat quote: "line: the words"."""
+    if THEIRS.search(name) or b"\0" in data[:4000]:
+        return []
+    text = data.decode("utf-8", "replace")
+    flat = WRAP.sub(lambda m: " " * len(m[0]), text)                  # as long as before, so a place here is one there
+    return ["%d: %s" % (text.count("\n", 0, m.start()) + 1, " ".join(flat[m.start():m.end() + 60].split())) for m in CHAT.finditer(flat)]
 
 
 def problems(zip_path, passwords):
@@ -88,6 +110,7 @@ def problems(zip_path, passwords):
                 if (len(p) >= 12 and p in data) or shape.search(data):
                     found.append(f"{e.filename}: holds a password from a .pass file")
                     break
+            found += [f"{e.filename}:{c}  <- a chat quote, or who asked" for c in chat(e.filename, data)]
     return found
 
 
@@ -153,7 +176,7 @@ def main():
             print("  " + b)
         sys.exit(1)
     os.replace(tmp, final)
-    print(f"{final}: {count} files, {os.path.getsize(final) // 1024} KB, no keys in it, nor the {len(passwords)} password(s) of this folder's .pass files")
+    print(f"{final}: {count} files, {os.path.getsize(final) // 1024} KB, no keys and no chat quotes in it, nor the {len(passwords)} password(s) of this folder's .pass files")
     if not passwords:
         print("NOTE: no .pass file here, so only keys and passwords on signing commands were looked for")
 

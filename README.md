@@ -1,4 +1,4 @@
-# Koudelka Dual 0.20
+# Koudelka Dual 0.21
 
 *Koudelka* (PlayStation, USA, four discs) on two screens: the game on the main screen, and a companion page (the Link
 screen) on the other. The Link screen shows a map of the room you're in with its doors and items, every enemy's HP and
@@ -161,7 +161,7 @@ The goal of these projects is to take the most common complaints of a game and s
   RetroAchievements.org account (it needs an internet connection). Unlocks show as cards over the game.
 
 ## Install
-1. Download `Koudelka.Dual.0.20.apk` from the Assets of the latest release: <https://github.com/Nihilspire/Koudelka-Dual/releases/latest>
+1. Download `Koudelka.Dual.0.21.apk` from the Assets of the latest release: <https://github.com/Nihilspire/Koudelka-Dual/releases/latest>
 2. Open it on the device. The first time, Android asks you to allow installs from the app you opened it with (your
    browser or file manager).
 3. Start **Koudelka Dual** and allow it to read your storage. On the first start it looks for the discs itself, on the
@@ -290,7 +290,7 @@ passwords, account names or saves.
 
 ## Source and licence
 Koudelka Dual is built on the PCSX-ReARMed core, which is free software under the GNU General Public License, version
-2. The source for this version is `Koudelka.Dual.0.20.source.zip`, beside the APK. On Linux (or WSL), its `setup.sh`
+2. The source for this version is `Koudelka.Dual.0.21.source.zip`, beside the APK. On Linux (or WSL), its `setup.sh`
 gets what the build needs and `tools/build_wsl.sh` builds the app, signed with a key of your own.
 
 ## Credits
