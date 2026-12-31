@@ -6,6 +6,34 @@ KOUDELKA DUAL - Koudelka (PlayStation, 4 discs) with Koudelka Link on the second
   running game or your own disc, the letters are the app's own pixel font, and the pictures, the maps and the menu's music are made
   on the device from your disc.
 
+0.23 (2026-12-30): SKILLS lists the spells the party really has while some are still to be learned.
+
+  LINK'S SKILLS PAGE: until the last spell was learned it left out some that everybody has and listed some that nobody had yet. In a new
+    game it showed Heal, two of the eight Fortifies and the six spells still to come. The game keeps what is learned in the order of the
+    list in a fight, and the page took it for the order of the skills. Now it shows Heal and the eight Fortifies there, and each other
+    spell from when it is learned. Only this page was wrong: the game's own lists, the practice beside each spell and the saves were not.
+  WHAT DIFFERS from 0.22's APK, held against it file by file: the version number, the signature and one table in Link's page.
+  TESTED ON THE PC with everything: the real app and the four discs (42 groups, 1,042 checks, with updates from the real 0.7, 0.9 and
+    0.13 to 0.22), the menu's pages and Link's, the Java parts, the disc readers, the core and the story guide. New: the game itself is
+    asked for the order (31 fights in a new game's first battle; each row of the list is cast, and the practice that rises says which
+    spell it was), and Link is shown a party that still lacks some. No test had one: every save kept for testing is from the end of the
+    game, where all are learned. The new checks fail on 0.22.
+  ONLY A DEVICE CAN CONFIRM, as for 0.19 to 0.22: a real SD card, and an older Android.
+
+0.22 (2026-12-27): a missing BIOS file is no longer reported as if something were wrong.
+
+  AT START GAME: with no PlayStation BIOS file added, the emulator's own line "No PlayStation BIOS file found - add for better
+    compatibility" came up at the first game after every start of the app. One is built in and no file is needed, so the app keeps that
+    line back. What else the emulator has to say still shows, and a diagnostics report still has the line.
+  SETTINGS > SYSTEM > BIOS: with the built-in one the row says that no file is needed, and that a press adds your own.
+  WHAT DIFFERS from 0.21's APK, held against it file by file: the version number, the signature, that row of the menu's page and one
+    condition in the program. The emulator and the app's own native code are 0.21's.
+  TESTED ON THE PC with everything, and from now on without a BIOS file, as on most devices; up to 0.21 the tests had one, so none of
+    them ever saw the line. The real app and the four discs (42 groups, 1,027 checks, with updates from the real 0.7, 0.9 and 0.13 to
+    0.21), the menu's pages and Link's, the Java parts, the disc readers, the core and the story guide. New: the game's own saving at a
+    save point. It writes its save and loads it again, without a BIOS file and with one.
+  ONLY A DEVICE CAN CONFIRM, as for 0.19 to 0.21: a real SD card, and an older Android.
+
 0.21 (2026-12-26): the same app as 0.20, with comments in its source reworded.
 
   WHAT DIFFERS from 0.20's APK, held against it file by file: the version number, the signature, and words inside comments in four of

@@ -85,7 +85,7 @@ public class MainActivity extends Activity implements TouchPad.Listener, Emu.Lis
         catch (Exception e) { android.util.Log.w("Dual", "focus frame stays on", e); }
     }
 
-    static final String VERSION = "0.21";
+    static final String VERSION = "0.23";
     /** Koudelka comes on four discs (prefs "disc1" to "disc4"). */
     static final int DISCS = 4;
     /** Files that can be chosen for a disc. */
@@ -1480,7 +1480,10 @@ public class MainActivity extends Activity implements TouchPad.Listener, Emu.Lis
         ui.post(codeTick);
         return "";
     }
-    @Override public void onCoreMessage(String msg) { toast(msg); }
+    /** What the core has to say, as a short message. Its line about a missing BIOS file ("No PlayStation BIOS file found - add for better compatibility", at the first
+     *  game after every start of the app) is kept back (0.22): one is built in and no file is needed, so it told most players of a fault that isn't there.
+     *  SETTINGS > SYSTEM > BIOS says which one there is, and the core's log keeps the line for a report. */
+    @Override public void onCoreMessage(String msg) { if (msg.indexOf("BIOS") < 0) toast(msg); }
 
     /** Leaving the app: pause, then save the memory card and where you are, at once (see saveOnLeave). */
     @Override protected void onPause() {

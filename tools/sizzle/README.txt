@@ -42,3 +42,21 @@ Good to know
   After a change to film.py, film a take twice and compare the pictures: what differs besides sparks and the launcher's night ran in real time.
   A finger that draws needs a real frame of the page's before each picture (film.py, breathe): a touch still on its way when the picture is taken lands
   at the picture's scale, not the page's. The end card's takes measure their ink against the finger's path and say so if a point is off.
+
+The release reel (release/, made for 0.22 on 2026-12-30): 14 scenes on the launcher's night, each with a small banner that names the feature
+  What came out is in Renders/Sizzle reel renders 2026-12-30 release (its README.md says what each file shows, what was set up and what was cut).
+  Everything there holds the game's art, and the MP4 its music.
+  With the three folders set as above and REL=tools/sizzle/release (that very folder, not the studio's copy; the scripts take the app's source from KDROOT):
+    bash tools/sizzle/setup.sh                      the studio, as for the GIFs
+    python3 $REL/early.py base                      then: red living -- stairs gallery -- tunnel fight blows level -- workshop shrine -- hall -- store spell
+                                                    (those groups can go side by side, inside one the order counts), credits, and ways TAG... for ups.json
+    python3 $REL/scenes.py NAME... [-r]             the takes; -r rehearses without pictures. AT MOST FOUR AT ONCE: a take keeps its pictures in memory,
+                                                    and six filled WSL's 8 GB
+    python3 $REL/cut.py plan | gif FOLDER [NO...] | overview FOLDER | reel FOLDER MUSIC.wav | sheet OUT.jpg NO...
+    node $REL/music.js MUSIC.wav                    the opening movie's sound off disc 1, both sides, at its own rate
+    python3 $REL/check.py FOLDER [gifs|stills|reel] the finished files by numbers: size, length, loop, dark or frozen stretches, jumps, the sound
+  look.py has the names, the lettering, the banner and the layout; night.js draws the launcher's scene (app/assets/menu/scene.js) at any moment of it.
+  To look at the layout use KD_FAKE=1 with scenes.py and cut.py (made-up pictures on Link), and blank the game's screen: Koudelka's own pictures stay in a take.
+  Good to know: the cuts go by the marks a take keeps (cut.py, SCENES), not by frame numbers, so they hold when a fight goes another way.
+  The party, its bag and its practice are made up in early.py. All its spells are learned (G+0x1F9 = 0): Link's SKILLS page listed the
+  wrong ones while some were still to be learned, up to 0.22.

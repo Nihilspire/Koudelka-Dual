@@ -674,7 +674,8 @@ function renderCard(){
 function renderSystem(){
   const o = S.opts, bios = S.bios || [], rec = launcherUp() ? [musicRow()] : [];
   stdPage('s-system', [
-    {label:'BIOS', val: bios.length ? cut(bios[0], 16) : 'BUILT-IN', js:'pickBios()', key:'bios', note:'Press to add a 512 KB PlayStation BIOS file.'},
+    {label:'BIOS', val: bios.length ? cut(bios[0], 16) : 'BUILT-IN', js:'pickBios()', key:'bios', note: bios.length
+      ? 'Press to add a 512 KB PlayStation BIOS file.' : 'One is built in, so no file is needed. Press to add your own 512 KB PlayStation BIOS.'},
     {label:'BUILT-IN BIOS ONLY', val: onoff(o.hleBios), js:"flip('hleBios')", key:'hle'},
     {label:'DISC PICTURES', val: kitVal(), js: kit.busy ? '' : 'kitAgain()', key:'kit', note: kitNote()}].concat(rec, [
     {label:'MENU BACKDROP', val: sceneOn() ? 'NIGHT SCENE' : 'TITLE PICTURE', js:'sceneNext()', key:'scene', note: sceneOn()

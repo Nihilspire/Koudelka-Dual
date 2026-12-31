@@ -106,13 +106,15 @@ class Floor {
     const key = JSON.stringify([shut, hot]); if (!this.known.has(key)) this.known.set(key, new Parts(this, shut, hot)); return this.known.get(key);
   }
 }
+/* the whole story works out some 320 floors with two million cells: cells with the same zones share one set (0.23; with one each a thread took a quarter more memory) */
+const SETS = new Map(), zoneSet = z => { const k = z.join(); if (!SETS.has(k)) SETS.set(k, new Set(z)); return SETS.get(k); };
 class Parts {
   constructor(F, shut, hot) {
     const T = F.t, off = this.off = T.map(t => t[11] && shut[t[11]] !== undefined ? shut[t[11]] : !!(t[10] & 0x8000)); this.F = F; this.nodes = new Map(); this.zones = []; this.memo = new Map();
     for (const [k, l0] of F.cells) {
       const l = l0.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]), out = [];
       for (let i = 0, j; i < l.length; i = j) { j = i; while (j < l.length && l[j][0] - l[i][0] < 120) j++; if (off[l[i][1]] || hot.length && l.slice(i, j).some(([, t]) => !off[t] && hot.includes(T[t][9]))) continue;
-        const z = new Set(); for (let n = i; n < j; n++) if (!off[l[n][1]] && T[l[n][1]][9]) z.add(T[l[n][1]][9]); out.push({y: l[i][0], z, step: !!(T[l[i][1]][10] & 0x80) || [...z].some(LEDGE)}); }
+        const z = []; for (let n = i; n < j; n++) { const c = T[l[n][1]][9]; if (!off[l[n][1]] && c && !z.includes(c)) z.push(c); } out.push({y: l[i][0], z: zoneSet(z), step: !!(T[l[i][1]][10] & 0x80) || z.some(LEDGE)}); }
       if (out.length) this.nodes.set(k, out);
     }
     for (const [k, l] of this.nodes) for (const q of l) { if (q.p !== undefined) continue;

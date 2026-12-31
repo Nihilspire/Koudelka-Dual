@@ -469,6 +469,9 @@ function nameById(s,id){return cname(id,charById(s,id))}
 /* spells: 15 records 0x8C apart from 0x800AEBFE, in the skills' order (driver: the same in the new game and both saves). Fixed once read */
 var spellNames=null;
 function spells(){if(spellNames)return spellNames;var o=[];for(var k=0;k<15;k++){var s=asciiAt(ROOT.SPELLS+k*0x8C,16);if(!s||!/^[A-Za-z][A-Za-z ]{1,15}$/.test(s))return null;o.push(s)}return spellNames=o}
+/* G+0x1F9 has a bit for each spell still to be learned, and those go by the order of the fight's own list, not by the skills' (RAM-MAP, "Which spells are
+   learned"): the bit of each of the 15 above. Up to 0.22 the skills' order was taken for both, so a party without all the spells was shown the wrong ones */
+var SPBIT=[0,7,8,13,9,11,12,10,14,5,1,2,3,4,6];
 /* a short label for the skills grid: an initial and a closing run of capitals (as in a name like "AbcXYZ"), else the first five letters */
 function spellAbbr(nm){var m=/^([A-Z])[a-z]+([A-Z]{2,})$/.exec(nm);return m?m[1]+'.'+m[2]:nm.toUpperCase().replace(/ /g,'').slice(0,5)}
 /* items: the inventory holds each item's name; one seen there is remembered by its ID, so a drop can be named. The ID is the kind of
@@ -703,7 +706,7 @@ function skillCard(s,i){
  var h='<div class="pan card training"><div class="student">'+face(i,'',c)+T(cname(i,c),'y',1)+'</div><div class="col">'+ruled(T('WEAPONS','y',1))+'<div class="sk">';
  for(var k=0;k<10;k++)h+=cell(WPN[k],o.wsk[k]);
  h+='</div>'+ruled(T('MAGIC','c',1))+'<div class="sk mag">';var any=0;
- for(k=0;k<15;k++){if(nl>>k&1)continue;any++;h+=cell(sn?spellAbbr(sn[k]):'SP'+(k+1),o.msk[k])}
+ for(k=0;k<15;k++){if(nl>>SPBIT[k]&1)continue;any++;h+=cell(sn?spellAbbr(sn[k]):'SP'+(k+1),o.msk[k])}
  return h+'</div>'+(any?'':T('No spells learned yet','g',1))+'</div></div>'
 }
 

@@ -4,7 +4,7 @@ KDROOT: the build root (default: this checkout; the build copy is ~/.cache/koude
 KOUDELKA_WORK: discs, cards and the BIOS (default ~/koudelka-work): disc/disc1.chd..disc4.chd, saves/*.mcd, host/sys.
 Pictures are only measured here (mean brightness), never kept or shown: they're the game's art.
 """
-import hashlib, os, subprocess, tempfile
+import atexit, hashlib, os, shutil, subprocess, tempfile
 
 KDROOT = os.environ.get('KDROOT') or os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 WORK = os.environ.get('KOUDELKA_WORK') or os.path.expanduser('~/koudelka-work')
@@ -20,7 +20,7 @@ class D:
     def __init__(s, sysdir=None, savedir=None):
         s.p = subprocess.Popen(['./' + os.environ.get('KD_DRIVE', 'drive')], cwd=os.path.join(KDROOT, 'work', 'host'), stdin=subprocess.PIPE,
                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, bufsize=1)
-        s.tmp = tempfile.mkdtemp(prefix='kd-')
+        s.tmp = tempfile.mkdtemp(prefix='kd-'); atexit.register(shutil.rmtree, s.tmp, True)                                   # gone when the test ends
         s.sys = sysdir or os.path.join(WORK, 'host', 'sys')
         s.save = savedir or os.path.join(s.tmp, 'save')
         os.makedirs(s.save, exist_ok=True)

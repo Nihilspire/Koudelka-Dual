@@ -9,8 +9,8 @@
    Then the numbers and warnings in the words, also after a wrong try: the organ, the scale, the dolls, the tiles, the pendant, the letter and the
    prayer, the guarded save points.
    guide_test.js has the rules that need no playing.  node tests/guide/play_test.js   (KOUDELKA_WORK; GUIDE: another guide.js to hold against
-   the disc; LANES: how many workers look at 2 to 4, else 4; TRAIL=1 prints what each step does, room/zone and flags, TRAIL=only nothing else (the rig's
-   `story` goes by it); about half a minute) */
+   the disc; LANES: how many workers look at 2 to 4, else one: each more takes 800 MB and saves no time (four, up to 0.22: 5.7 GB in all);
+   TRAIL=1 prints what each step does, room/zone and flags, TRAIL=only nothing else (the rig's `story` goes by it); about half a minute) */
 'use strict';
 const path = require('path'), os = require('os'), {Worker, isMainThread, parentPort, workerData} = require('worker_threads'), P = require('./play.js');
 const ROOT = process.env.KDROOT || path.join(__dirname, '../..'), WORK = process.env.KOUDELKA_WORK || path.join(os.homedir(), 'koudelka-work'), A = path.join(ROOT, 'app/assets');
@@ -49,7 +49,7 @@ if (!isMainThread) {   /* 2, 3 and 4, at a step's start */
 } else (async () => {
   const t0 = Date.now(), D = await P.read(path.join(WORK, 'disc/disc1.chd'), A), W = P.world(D), M = G.mend(D.M), last = G.STEPS.length - 1, until = t0 + 170000, sec = () => Math.round((Date.now() - t0) / 1000) + ' s';
   let bad = 0, n = 0; const ok = (c, m) => { n++; if (!c) { bad++; console.log('FAIL ' + m); } }, sum = {list: 0, want: 0, ways: 0}, saved = [], back = [];
-  const only = process.env.TRAIL === 'only', lanes = Array.from({length: only ? 0 : +(process.env.LANES || 4)}, () => new Worker(__filename, {workerData: D})), wait = {};
+  const only = process.env.TRAIL === 'only', lanes = Array.from({length: only ? 0 : +(process.env.LANES || 1)}, () => new Worker(__filename, {workerData: D})), wait = {};
   lanes.forEach(w => { w.on('message', m => { m.bad.forEach(b => ok(false, 'step ' + (m.n + 1) + ': ' + b)); for (const s in sum) { sum[s] += m[s]; n += m[s]; } wait[m.n](); }); w.on('error', e => { ok(false, 'a worker: ' + e.stack); Object.values(wait).forEach(r => r()); }); });
   const look = k => only || back.push(new Promise(r => { wait[k] = r; lanes[k % lanes.length].postMessage({n: k, at: saved[k]}); }));
 

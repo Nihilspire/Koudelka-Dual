@@ -24,7 +24,7 @@ window.Native = {
     }, 15);
   },
   send: function(h,p,c){ __sends.push(c); },
-  version: function(){ return '0.21'; },
+  version: function(){ return '0.23'; },
   // 0.9: the game's FF (-1 reads, 0 off, 1 on, 2 toggles; changes recorded as ff0/ff1/ff2), PAUSE GAME, and the playtest codes
   __ff: 0, ff: function(m){ if(m!==-1)__sends.push('ff'+m); if(m===0||m===1)this.__ff=m; else if(m===2)this.__ff=1-this.__ff; return this.__ff; },
   pauseGame: function(){ __sends.push('pause'); },

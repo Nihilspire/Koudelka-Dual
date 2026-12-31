@@ -2,13 +2,16 @@
 """PARTY and SKILLS on Link's page (0.15: SKILLS is a strip under the party's cards; until 0.14 it was a tab), with a made-up kit and real touches.
   python3 link_party_test.py [device ...]   at link_kit.py's shapes, with one, two and three in the party: every line and picture inside its card, clear of the
       gold frame, and none over the next, the strip 44 px high and clear of the cards; a tap on it opens SKILLS, the PARTY tab leads back; four tabs
-  python3 link_party_test.py rules          what stays: a fight and after it, another tab and back, a restart, 0.14's saved SKILLS tab, the level-up page"""
+  python3 link_party_test.py rules          the spells that are learned and no others; what stays: a fight and after it, another tab and back, a restart, 0.14's saved SKILLS tab, the level-up page"""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from link_kit import *
 from playwright.sync_api import sync_playwright
 check, errs = Checks(), []
 TABS = ['PARTY', 'ITEMS', 'MAP', 'STORY', 'FF']
+# the rows of the fight's own list, by their places among the 15 names Link reads: a spell still to be learned has the bit of its row set (RAM-MAP, "Which spells are learned"; kd_spells_test.py asks the game)
+LIST = [0, 10, 11, 12, 13, 9, 14, 1, 2, 4, 7, 5, 6, 3, 8]
+MAG = "()=>[...document.querySelectorAll('#main .training')].map(c=>[...c.querySelectorAll('.mag .skc')].map(e=>e.querySelector('[data-t]').dataset.t.replace(/\\u00a0/g,' ').trim()))"
 # what is wrong with the cards on the page: a line, a picture or a skill out of its card or on its frame (3 of Link's pixels), a line over the next; and
 # where the cards and the strip are
 CARDS = """()=>{const R=e=>{const r=e.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom]},m=document.getElementById('main'),q=s=>[...m.querySelectorAll(s)],bad=[],n=e=>e.dataset.t||e.className,u=parseFloat(document.documentElement.style.fontSize),f=2.9*u;
@@ -47,6 +50,13 @@ def rules(b, R, kit):
     p = Link(b, R, 'duo-bottom', kit, errs, wait=700); tabs = lambda n: p.tap('#bot .btn:nth-child(%d)' % n)
     names = [''.join(chr(c) for c in bytes(R.b[0xAEBFE + k * 0x8C:0xAEBFE + k * 0x8C + 16]).split(b'\0')[0]).replace('_', ' ') for k in range(15)]
     p.tap('#main .skbtn', wait=700); check('SKILLS: the 15 spells by the game\'s own names', p.E('spellNames') == names and len(names[0]) > 2, p.E('spellNames'))
+    # every save kept for testing is from the end of the game, where nothing is left to learn (the word is 0): so an early party's word is put there
+    short = p.E('spellNames.map(spellAbbr)')
+    def left(v): p.poke(R.G + 0x1F9, v, 2); p.wait(420); return p.E(MAG)
+    def want(v): return [[short[k] for k in range(15) if not v >> LIST.index(k) & 1]] * 3
+    a = left(0x7E); check('SKILLS early in the game: the nine spells everybody starts with, for each of the three', a == want(0x7E) and [len(x) for x in a] == [9, 9, 9] and a[0] == short[:9], (a, want(0x7E)))
+    bad = [b for b in range(15) if left(1 << b) != want(1 << b)]; check('SKILLS with one still to be learned: all but that one, each of the 15 in turn', not bad, 'bits %s' % bad)
+    a = left(0x7FFF); check('SKILLS with none learned says so', a == [[]] * 3 and p.said('#main').count('No spells learned yet') == 3, a); a = left(0); check('SKILLS with all learned: the 15', a == [short] * 3, a)
     p.poke(R.A + 0x368, 2); p.wait(500); a = p.E("!!document.getElementById('bat')"), p.words('#bot'); p.poke(R.A + 0x368, 1); p.wait(500)
     check('a fight takes the page, and SKILLS is back after it', a == (True, ['FF']) and p.E('tab') == 'skills' and p.seen('#main .training'), (a, p.E('tab')))
     tabs(2); a = p.E('tab'), p.E(LIT); tabs(1); check('another tab and back: PARTY\'s cards', a == ('items', ['ITEMS']) and p.E('tab') == 'party' and p.seen('#main .summary') and p.seen('#main .skbtn'), a)

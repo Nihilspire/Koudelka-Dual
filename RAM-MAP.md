@@ -224,7 +224,7 @@ perfect squares), so show five digits. Max MP 250, 202 and 640.
 | +0x67 | 8 | Level | T | RA note (Koudelka only); driver, all three |
 | +0x140 | 32 | Equipped weapon (a pointer) | T | RA notes, all three; driver: the first of the four equipment pointers below |
 | +0x150 to +0x163 | 16 each | Weapon proficiency: bare hands/knuckles, clubs, knives, one-handed swords, two-handed swords, axes, spears, gloves, rifles/shotguns/crossbows, pistols | N | RA notes, all three |
-| +0x168 to +0x185 | 16 each | Spell proficiency: Heal, Fortify STR VIT AGL DEX PIE MND INT LUC, Revive, Flare, Geyser, Tornado, Megalith, Reflect | N | RA notes, all three |
+| +0x168 to +0x185 | 16 each | Spell proficiency: Heal, Fortify STR VIT AGL DEX PIE MND INT LUC, Revive, Flare, Geyser, Tornado, Megalith, Reflect. Another order than the learned bits' (below) | T | RA notes, all three; driver, 2026-12-30: 14 of the 15 rose as Koudelka cast them |
 
 These offsets are from RA's record start. The old page reads the same fields from the character object, 0x410
 earlier, and a few more (C, offsets from the character object; the matching record offset in brackets):
@@ -246,6 +246,18 @@ earlier, and a few more (C, offsets from the character object; the matching reco
 
 The character objects, from the matches above (D): James `0x801CDBC8`, Edward `0x801CF5C0`, Koudelka `0x801D0FB8`.
 
+**Which spells are learned:** G+0x1F9 (`0x801D94C5`), 16 bits, one word for all three. Driver, 2026-12-30 (T): a bit is set while its spell is
+still to be learned, and the bits go by the order of the fight's own list, not by the proficiencies': 0 Heal, 1 Flare, 2 Geyser, 3 Tornado,
+4 Megalith, 5 Revive, 6 Reflect, then Fortify 7 STR, 8 VIT, 9 DEX, 10 INT, 11 PIE, 12 MND, 13 AGL, 14 LUC. `0x7E` in the new game (Heal and the
+eight Fortifies are there from the start), 0 in the saves. How: in a fight in room 32 Koudelka cast the list's rows one by one, and the
+proficiency that rose said which spell each was; then with one bit set at a time, row *n* gave the spell after it. Revive casts nothing while
+nobody is down: its place is the one left over. The same in a new game's first battle (`kd_spells_test.py`, 31 fights): with the word as the game
+sets it her list has nine rows and goes round after the last, and with another word there before her menu opens it follows that word. **Link's SKILLS page up to
+0.22 read the bits in the proficiencies' order**, so until every spell was learned it listed the wrong ones; from 0.23 it has the bit of each (`SPBIT` in
+`index.html`). When the story clears which bit hasn't been looked at.
+
+A spell goes off on its caster's next turn. Its MP, the enemy's HP and the practice all change as that turn begins, about ten seconds before the
+game has shown it (Geyser: 620 frames; driver, 2026-12-30).
 **Whether to show:** P+0xC0 holds up to three pointers, so the party is whoever has one (C). G+0x1FB is the party
 size (C). James and Edward join by story (event bits below).
 
@@ -521,12 +533,17 @@ How to get there in the driver, all by RAM and frame brightness (no pictures loo
   The save is in RAM at once. If it's from a later disc the game then waits on a still screen until that disc is in:
   the app's pause-menu disc swap (driver: `setdisc`) is enough, no lid prompt to answer.
 - **After a load** one message is open (menus 1); CROSS closes it and the pad walks.
+- **Saving at a save point** (2026-12-27, `tests/scripts/kd_save_test.py`): step on zone 160; CROSS closes the message, CROSS takes the card in slot 1, and the
+  list of places comes up. DOWN to a free one, CROSS, CROSS for the first line of the box that opens; the question then starts on NO, so UP and CROSS. The
+  screens, by how many menus deep and how bright: the card 2 and 64, the list 1 and 64, the box 2 and 66, the question 3 and 63, saved 1 and 77. With a
+  PlayStation's BIOS "reading the card" comes between them (1 and 55; at CONTINUE 1 and 16, then 37). The built-in one reads at once, so a count of presses
+  that fits the one is wrong for the other: wait for the screen.
 - **The core needs `pcsx_rearmed_memcard1 = libretro`** (MainActivity sets it). Without it the core plugs in no
   card at all; `tests/scripts/kd.py` sets the same options as the app.
 
 What reads right in all three states is marked T in the tables above. Seen since (2026-12-24): doors, in-game movies, the epilogue's
 scene, random battles, a save point's message and save screens (room 88, stand at (−3540, 5993); CROSS closes the message, 95
-frames later the screens are up), the level-up screen (2026-12-25). Still to see: a save written at a save point.
+frames later the screens are up), the level-up screen (2026-12-25), a save written at a save point (2026-12-27).
 
 **Walking in the driver** (`tests/scripts/kd_walk.py`): the leader goes to a zone of the room by the kit's map, in steps of up to 260
 units; the game ignores a direction pressed again within two frames of letting it go, for as long as it's held (so the app rests

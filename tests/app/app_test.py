@@ -439,6 +439,17 @@ def g_pickno():
     clean(a, 'the BIOS'); a.close()
 def one2(f): gme(f, 1071); return f
 
+def g_nobios():
+    """no PlayStation BIOS file, as on most devices: the core reports that as a lack at every start of the app, and the app says nothing of it, since one is built in (0.22); what else the core has to say still shows"""
+    for n, bios, more in (('no file', False, {}), ('no file, BUILT-IN BIOS ONLY on', False, {'hleBios': True}), ('a file added', True, {})):
+        a = app(card=CARD, bios=bios, prefs=dict(more, padType=2)); m = a.menu; w = a.toasts()
+        def said(*rows): ok = begin(a, *rows); f = a.frames(); return a.toasts() if ok and a.until(lambda: a.frames() > f + 150, 9000) else None      # None: it didn't start
+        r = said(); t(n + ': the launcher and START GAME say nothing of it', not any('BIOS' in x for x in w) and r == [], (w, r)); log = m.E('App.diagnostics()'); t(n + ': a report has it all the same', ('No BIOS files found' in log) == (not bios), log[-1500:])
+        a.down('BUTTON_THUMBL', 'BUTTON_THUMBR'); a.pause(200); a.up('BUTTON_THUMBL', 'BUTTON_THUMBR'); a.pause(200); w = a.toasts(); t(n + ': the core\'s other messages come (L3 and R3 on a DualShock)', w in (['ANALOG ON'], ['ANALOG OFF']), w)
+        a.key('BACK'); a.press('reset'); a.pause(450); a.press('reset'); f = a.frames(); ok = a.until(lambda: a.playing() and a.frames() > f + 150, 9000); w = a.toasts(); t(n + ': nor does RESET', ok and w == [], (ok, w))
+        a.key('BACK'); a.press('tolaunch'); a.pause(300); a.toasts(); r = said('cont'); t(n + ': nor CONTINUE', r == [], r); a.key('BACK'); a.press('psettings', 'system'); w = (m.label('bios'), m._q('bios', "e.dataset.note||''"))
+        t(n + ': SETTINGS > SYSTEM says which one there is', w == (('BIOS: scph5501.bin', 'Press to add a 512 KB PlayStation BIOS file.') if bios else ('BIOS: BUILT-IN', 'One is built in, so no file is needed. Press to add your own 512 KB PlayStation BIOS.')), w); clean(a, n); a.close()
+
 # ---------------------------------------------------------------- a card that goes out, or comes in, while the app is open (0.19)
 MEDIA, WENT, KEPT = 'android.intent.action.MEDIA_', 'THE SD CARD CAME OUT, SO THE GAME WAS CLOSED.', ' YOUR PLACE IS KEPT.'
 def part(f):
@@ -850,6 +861,8 @@ def g_link():
     x = pics(l, '#main'); t('their tarot cards from the disc', len(x) >= 3 and all(n > 0 for _, n in x), x); hp = a.u(who[0] + 0x410, 2); a.poke(who[0] + 0x410, hp - 111, 2); t('a hit shows within a second', a.until(lambda: str(hp - 111) in said(l, '#main'), 1000)); a.poke(who[0] + 0x410, hp, 2)
     a.on('#main .summary', 400); t('a tap: the details', l.E("document.getElementById('pop').className.includes('show')") and 'EXP' in said(l, '#pop'), said(l, '#pop')[:8]); a.on('#popin', 300)
     a.on('#main .skbtn', 500); sp = [ascii(a, 0x800AEBFE + k * 0x8C, 16).strip() for k in range(15)]; t('SKILLS: the spells by the game\'s own names', l.E('tab') == 'skills' and l.E('spellNames') is not None and [x.strip() for x in l.E('spellNames')] == sp, (l.E('spellNames'), sp))
+    mag = lambda: [[x.replace('\u00a0', ' ').strip() for x in c] for c in l.E("()=>[...document.querySelectorAll('#main .training')].map(c=>[...c.querySelectorAll('.mag .skc')].map(e=>e.querySelector('[data-t]').dataset.t))")]; short = l.E('spellNames.map(spellAbbr)'); own = a.u(g + 0x1F9, 2)
+    a.poke(g + 0x1F9, 0x7E, 2); t('SKILLS early in the game: the nine spells everybody starts with', a.until(lambda: mag() == [short[:9]] * 3, 2000) and own == 0, (own, mag())); a.poke(g + 0x1F9, own, 2); t('and all 15 once they are learned', a.until(lambda: mag() == [short] * 3, 2000), mag())
     tab(1); t('PARTY\'s tab leads back to the cards', l.E('tab') == 'party' and l.E("document.querySelectorAll('#main .summary').length") == 3 and said(l, '#bot')[:4] == ['PARTY', 'ITEMS', 'MAP', 'STORY'], said(l, '#bot'))
     tab(2); b = bag(a); nrows = lambda: l.E("document.querySelectorAll('#main .it').length"); a.until(lambda: nrows() == len(b), 4000); t('ITEMS: all %d of the bag, %d letters and diaries last' % (len(b), sum(k > 47 for k in b)), nrows() == len(b) and max(b) > 47 and 'LETTERS AND DIARIES' in said(l, '#main') and all(q > 0 for _, q in pics(l, '#main')), (nrows(), len(b), said(l, '#main')[-8:]))
     a.on('#main .it', 600); x = pics(l, '#pop'); t('a tap: the game\'s own description', any('desc' in u and q > 0 for u, q in x), x); a.on('#popin', 300)

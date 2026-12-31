@@ -76,8 +76,10 @@ class Page:
 
 
 class App:
-    def __init__(s, device='duo', pads=True, prefs=None, discs=(1, 2, 3, 4), home=None, bios=True, card=None, states=None, kit=False, tours=False, rig=None, src=None, **cfg):
-        """rig, src: another version's build (build.sh with KD_APPDIR) and its app/ folder"""
+    def __init__(s, device='duo', pads=True, prefs=None, discs=(1, 2, 3, 4), home=None, bios=False, card=None, states=None, kit=False, tours=False, rig=None, src=None, **cfg):
+        """rig, src: another version's build (build.sh with KD_APPDIR) and its app/ folder. bios: with a PlayStation's BIOS file; without one, as most devices are, from 0.22
+        on (KD_BIOS=1: with it everywhere, as up to 0.21)"""
+        bios = bios or bool(os.environ.get('KD_BIOS'))
         s.old, s.pages, s.seen, s.src = [], {}, not tours, src or APP; rig = rig or OUT
         s.home = home or tempfile.mkdtemp(prefix='run-', dir=OUT); s.own = home is None; storage(s.home)
         s.sd = s.home + '/sdcard/Koudelka'
@@ -91,7 +93,7 @@ class App:
         for n, f in (states or {}).items(): shutil.copyfile(f, '%s/states/Koudelka.%s.state' % (s.sd, n))
         if kit and os.path.isdir(OUT + '/kit') and not os.path.isdir(s.home + '/files/gen'): os.makedirs(s.home + '/files/gen'); os.symlink(OUT + '/kit', s.home + '/files/gen/kit')
         if prefs is not None: json.dump({k: ['v', v] for k, v in prefs.items()}, open(s.home + '/prefs/koudelka.json', 'w'))
-        c = {'home': s.home, 'assets': s.src + '/assets', 'package': 'com.jack.koudelka', 'activity': 'com.jack.koudelka.MainActivity', 'versionName': '0.21', 'versionCode': 21,
+        c = {'home': s.home, 'assets': s.src + '/assets', 'package': 'com.jack.koudelka', 'activity': 'com.jack.koudelka.MainActivity', 'versionName': '0.23', 'versionCode': 23,
              'displays': [{'id': i, 'w': w, 'h': h, 'density': d, 'hz': 60, 'name': 'Screen %d' % i} for i, (w, h, d) in enumerate(SCREENS[device] if isinstance(device, str) else device)],
              'pads': [PAD] if pads is True else (pads or [])}
         c.update(cfg); json.dump(c, open(s.home + '/config.json', 'w'))
