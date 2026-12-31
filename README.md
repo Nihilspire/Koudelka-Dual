@@ -5,6 +5,8 @@ screen) on the other. The Link screen shows a map of the room you're in with its
 weak points, the party's stats and skills, what each item does, which monsters live in a room, and where the story
 goes next. Primariliy for Dual screen handhelds; but works with single screen ones via a slide-out LINK panel.
 
+<img width="1280" height="640" alt="social-preview" src="https://github.com/user-attachments/assets/43d3c6ce-b904-4b7c-9854-7252fdc022ed" />
+
 ## AI assisted?
 - Feel free to skip if you feel strongly about the topic. Initial RAM mapping and code was done with assistance of
   Claude's `Opus 5.5` and `Opus 5.6` models. Code is open source so feel free to human it up if you want to.
