@@ -93,7 +93,7 @@ class App:
         for n, f in (states or {}).items(): shutil.copyfile(f, '%s/states/Koudelka.%s.state' % (s.sd, n))
         if kit and os.path.isdir(OUT + '/kit') and not os.path.isdir(s.home + '/files/gen'): os.makedirs(s.home + '/files/gen'); os.symlink(OUT + '/kit', s.home + '/files/gen/kit')
         if prefs is not None: json.dump({k: ['v', v] for k, v in prefs.items()}, open(s.home + '/prefs/koudelka.json', 'w'))
-        c = {'home': s.home, 'assets': s.src + '/assets', 'package': 'com.jack.koudelka', 'activity': 'com.jack.koudelka.MainActivity', 'versionName': '0.23', 'versionCode': 23,
+        c = {'home': s.home, 'assets': s.src + '/assets', 'package': 'com.jack.koudelka', 'activity': 'com.jack.koudelka.MainActivity', 'versionName': '0.25', 'versionCode': 25,
              'displays': [{'id': i, 'w': w, 'h': h, 'density': d, 'hz': 60, 'name': 'Screen %d' % i} for i, (w, h, d) in enumerate(SCREENS[device] if isinstance(device, str) else device)],
              'pads': [PAD] if pads is True else (pads or [])}
         c.update(cfg); json.dump(c, open(s.home + '/config.json', 'w'))

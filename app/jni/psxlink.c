@@ -1,13 +1,14 @@
 /*
  * Koudelka Dual's native frontend (libkoudelkalink.so): a small libretro host for the bundled pcsx_rearmed core
- * (libpcsx_rearmed.so: c881679 plus Dual's core/ws additions, inert: nothing here turns them on).
+ * (libpcsx_rearmed.so: c881679 with the changes in core/. Those of core/ws are inert: nothing here turns them on).
  * Forked from Xenogears Dual 0.51 (2026-12-09) without its analog installer, widescreen hooks and developer warp,
  * which patch Xenogears' own code.
  * Java drives the frame loop (Emu.vsync -> runFrame); this file owns:
  *   - the libretro callbacks: core options, log, video and audio hand-off buffers, input
  *   - helpers: memory card format, reading and writing files safely, Java strings
+ *   - which pictures are wide (0.25): told from the running game, before every frame
  *   - REWIND's history (0.14): the last minute or so of states, each kept as its difference from the next
- *   - JNI, in this order: rewind; start-up and options; loading a game and the pad type; the diagnostics report; running
+ *   - JNI, in this order: rewind; the wide picture; start-up and options; loading a game and the pad type; the diagnostics report; running
  *     a frame, timing, picture and sound; input; RAM for Link and the core's messages; memory card and save states;
  *     reset and GameShark codes; discs; analog mode and card status; the live memory card; unloading.
  * What it's doing is noted for a crash report (W(...), crashlog.h, 0.14).
@@ -44,6 +45,8 @@ extern core_cpu_t *psxCpu;
  * "not formatted" (Xenogears' did) (loading still works). The card in the slot never changes behind the game's back here,
  * so the flag is cleared after every frame. */
 extern unsigned char McdFlag[2];
+/* the wide picture's sides (0.25) */
+#include "../../core/wide/kd_wide.h"
 /* RetroAchievements, softcore (ra.c, 0.49): a frame's check after each retro_run, progress beside save states */
 #include "ra.h"
 /* what native code is doing, for a crash report (crashlog.c, 0.14). The PC driver has none unless it asks for it. */
@@ -67,9 +70,14 @@ static pthread_mutex_t g_var_lock = PTHREAD_MUTEX_INITIALIZER;
 #define FB_MAX (2048 * 1024)
 static uint16_t g_fb[FB_MAX];          /* latest frame, RGB565, tightly packed */
 static int g_fb_w = 0, g_fb_h = 0, g_fb_seq = 0;
+static int g_fb_wide = 0;              /* it's a wide one: its columns beside the game's 320 (0.25) */
 static pthread_mutex_t g_fb_lock = PTHREAD_MUTEX_INITIALIZER;
 static enum retro_pixel_format g_pixfmt = RETRO_PIXEL_FORMAT_0RGB1555;
 static struct retro_system_av_info g_av;
+
+/* ---------- the wide picture (0.25; its own section below) ---------- */
+static volatile int g_wide_cols = 0;   /* the columns there's room for, 320 to KD_WIDE_MAX; 0: WIDESCREEN is off */
+static int g_wide_kind = KD_WIDE_OFF, g_wide_now = 0;   /* what this frame is, and the columns it's drawn for */
 
 /* ---------- audio ring (stereo int16 frames) ---------- */
 #define AR_FRAMES 16384
@@ -217,6 +225,7 @@ static void video_cb(const void *data, unsigned w, unsigned h, size_t pitch)
       }
    }
    g_fb_w = w; g_fb_h = h; g_fb_seq++;
+   g_fb_wide = g_wide_kind != KD_WIDE_OFF && w > 320 && (int)w == g_wide_now && h == KD_WIDE_ROWS ? (int)w - 320 : 0;
    pthread_mutex_unlock(&g_fb_lock);
 }
 
@@ -352,12 +361,40 @@ static const char *jstr(JNIEnv *e, jstring s, char *out, size_t n)
 
 #define J(name) Java_com_jack_koudelka_Native_##name
 
+/* ================= the wide picture (0.25) =================
+ * The game draws a fight past both edges of its picture, and the core keeps what falls there when it's told to
+ * (core/wide/kd_wide.c). Which pictures those are is read from the game before every frame (RAM-MAP "Scenes"; A is
+ * [0x800AF470]): its scene at A+0x368, whether it's loading at A+0x398 (1), the story scene's number at A+0x334.
+ *   2, a fight: wide from the moment it has loaded. Up to there the room it began in fades out, and that is 4:3.
+ *   0, the title and what opens from it, and the screen that waits for a disc; 5, GAME OVER and THE END; 4 with number
+ *   22, the credits: flat screens. Their sides are black, or their own painting's.
+ * Everything else is 4:3. So is a movie, whatever the scene: the core looks at the display for that.
+ * Scenes change while the picture is black. From one flat screen to the next it stays wide while the new one loads, or the
+ * border would come and go round a black picture. The title after a 4:3 picture waits in the core until there's something to
+ * see (kd_wide_set): at power-on a black second of its scene comes before the opening movie. */
+static int wide_kind(void)
+{
+   const uint8_t *ram = g_loaded ? (const uint8_t *)retro_get_memory_data(RETRO_MEMORY_SYSTEM_RAM) : NULL;
+   uint32_t A, scene, number, load; int kind;
+   if (!ram || g_wide_now <= 320) return KD_WIDE_OFF;
+   memcpy(&A, ram + 0xAF470, 4);
+   if ((A >> 21) != (0x80000000u >> 21) || (A & 3) || (A & 0x1FFFFF) + 0x39C > 0x200000) return KD_WIDE_OFF;
+   A &= 0x1FFFFF;
+   memcpy(&number, ram + A + 0x334, 4); memcpy(&scene, ram + A + 0x368, 4); memcpy(&load, ram + A + 0x398, 4);
+   kind = scene == 2 ? KD_WIDE_FIGHT : scene == 0 ? KD_WIDE_TITLE : scene == 5 || (scene == 4 && number == 22) ? KD_WIDE_BLACK : KD_WIDE_OFF;
+   if (load == 1 && (kind == KD_WIDE_FIGHT || g_wide_kind == KD_WIDE_OFF)) return KD_WIDE_OFF;
+   return kind;
+}
+static void wide_frame(void) { g_wide_now = g_wide_cols; g_wide_kind = wide_kind(); kd_wide_set(g_wide_kind, g_wide_now); }
+
 /* ================= rewind (0.14, as Symphony of the Night Dual 0.22's) =================
  * Every g_rw_every frames the core's state is taken. The newest is kept whole (g_rw_cur); each older one as the bytes that
  * differ from the one after it: runs of (bytes the same, bytes that differ, those bytes XORed), the lengths as varints.
  * Holding REWIND puts the newest difference back into g_rw_cur, loads that and runs one frame from it for the picture, with
  * no buttons (g_rw_stepping), so letting go carries on from there. The history is dropped, oldest first, past g_rw_budget
  * bytes. A load, a reset and a new game clear it; the memory card isn't part of it. All on the emulator thread.
+ * From 0.25 the wide picture's sides come after the core's part (g_rw_core bytes): they're no part of a state, and a step
+ * back would show the sides of the frame it was made from.
  * The game ignores a direction pressed again within two frames of letting it go, for as long as it's held (seen in the
  * driver with no rewind at all), so a walk held through REWIND would leave the leader standing: RW_REST more frames go
  * without buttons after it's let go. */
@@ -365,7 +402,7 @@ static const char *jstr(JNIEnv *e, jstring s, char *out, size_t n)
 #define RW_REST 4
 static int g_rw_on, g_rw_every = 2;
 static volatile int g_rw_hold;
-static size_t g_rw_budget = (size_t)64 << 20, g_rw_size, g_rw_bytes, g_rw_scap;
+static size_t g_rw_budget = (size_t)64 << 20, g_rw_size, g_rw_core, g_rw_bytes, g_rw_scap;
 static uint8_t *g_rw_cur, *g_rw_new, *g_rw_scratch;
 static struct { uint8_t *d; size_t n; } g_rw_ring[RW_CAP];
 static int g_rw_first, g_rw_n, g_rw_have, g_rw_count, g_rw_last = -1;
@@ -428,11 +465,13 @@ static void rw_take(void)
    if (!g_rw_size) {
       size_t n = retro_serialize_size();
       if (!n) return;
+      g_rw_core = n; n += KD_WIDE_KEPT;
       g_rw_cur = malloc(n); g_rw_new = malloc(n);
       if (!g_rw_cur || !g_rw_new) { free(g_rw_cur); free(g_rw_new); g_rw_cur = g_rw_new = NULL; return; }
       g_rw_size = n; g_rw_have = 0;
    }
-   if (!retro_serialize(g_rw_new, g_rw_size)) return;
+   if (!retro_serialize(g_rw_new, g_rw_core)) return;
+   kd_wide_keep(g_rw_new + g_rw_core);
    if (g_rw_have) {
       size_t n = rw_encode(g_rw_new, g_rw_cur, g_rw_size);
       uint8_t *d = n == (size_t)-1 ? NULL : malloc(n ? n : 1);
@@ -462,7 +501,8 @@ static int rw_step(void)
       g_rw_bytes -= g_rw_ring[at].n; free(g_rw_ring[at].d); g_rw_ring[at].d = NULL; g_rw_n--;
       r = 1;
    }
-   if (!retro_unserialize(g_rw_cur, g_rw_size)) { rw_clear(); return -1; }
+   if (!retro_unserialize(g_rw_cur, g_rw_core)) { rw_clear(); return -1; }
+   wide_frame(); kd_wide_back(g_rw_cur + g_rw_core);
    g_rw_stepping = 1; g_rw_count = 0; g_rw_rest = RW_REST;
    return r;
 }
@@ -487,6 +527,14 @@ JNIEXPORT void JNICALL J(rewindInfo)(JNIEnv *e, jclass c, jintArray out)
                   (jint)(g_rw_budget >> 20), g_rw_on, g_rw_last, 0 };
    jint n = (*e)->GetArrayLength(e, out);
    (*e)->SetIntArrayRegion(e, out, 0, n < 10 ? n : 10, v);
+}
+
+/* ---- the wide picture ----
+ * setWide: how many of the game's columns there's room for beside each other (320 to 432, even), 0 for WIDESCREEN off. It
+ * counts from the next frame on. */
+JNIEXPORT void JNICALL J(setWide)(JNIEnv *e, jclass c, jint columns)
+{
+   g_wide_cols = columns <= 320 ? 0 : columns > KD_WIDE_MAX ? KD_WIDE_MAX : columns & ~1;
 }
 
 /* ---- start-up and core options ---- */
@@ -572,6 +620,7 @@ JNIEXPORT jboolean JNICALL J(loadGame)(JNIEnv *e, jclass c, jstring jpath, jstri
    }
    g_loaded = 1;
    rw_free();
+   kd_wide_clear();
    kd_ra_live(1);
    W("between frames");
    LOGI("loaded %s id=%s fps=%f", path, CdromId, g_av.timing.fps);
@@ -605,7 +654,7 @@ JNIEXPORT jstring JNICALL J(diagnostics)(JNIEnv *e, jclass c)
    uint8_t *ram = g_loaded ? (uint8_t *)retro_get_memory_data(RETRO_MEMORY_SYSTEM_RAM) : NULL;
    uint8_t *card = g_loaded ? (uint8_t *)retro_get_memory_data(RETRO_MEMORY_SAVE_RAM) : NULL;
 #define P(...) do { if (o < sizeof(out)) o += snprintf(out + o, sizeof(out) - o, __VA_ARGS__); } while (0)
-   P("loaded %d  game %s  cheats %d\n", g_loaded, g_loaded ? CdromId : "-", g_cheats_set);
+   P("loaded %d  game %s  cheats %d  wide %d columns, kind %d\n", g_loaded, g_loaded ? CdromId : "-", g_cheats_set, g_wide_cols, g_wide_kind);
    if (ram) {
       /* A = [0x800AF470] (scene at A+0x368: 1 field, 2 battle), G = [0x800B4DD0] */
       uint32_t A, G, scene = 0;
@@ -636,12 +685,14 @@ JNIEXPORT jstring JNICALL J(diagnostics)(JNIEnv *e, jclass c)
 
 /* ---- running a frame, timing, picture and sound ----
  * runFrame clears the cards' "new card" flag first (see McdFlag above), runs one frame, then RetroAchievements'
- * check. With REWIND held it steps back first and runs the frame from there; else the frame may be kept for it. */
+ * check. With REWIND held it steps back first and runs the frame from there; else the frame may be kept for it.
+ * Before the frame the core is told whether it's one of the wide ones. */
 JNIEXPORT void JNICALL J(runFrame)(JNIEnv *e, jclass c)
 {
    if (!g_loaded) return;
    if (g_rw_hold) { W("a REWIND step (loading the state a moment back)"); g_rw_last = rw_step(); }
    McdFlag[0] &= ~8; McdFlag[1] &= ~8;
+   wide_frame();
    W("running a frame (the core)");
    retro_run();
    if (g_rw_rest && !g_rw_stepping) g_rw_rest--;
@@ -666,21 +717,23 @@ JNIEXPORT jfloat JNICALL J(aspect)(JNIEnv *e, jclass c)
 }
 
 /* Copies the newest frame into a direct ByteBuffer if it changed since lastSeq.
- * Returns packed (w << 16 | h), or 0 if nothing new. */
+ * Returns packed (w << 16 | h), or 0 if nothing new. seqOut: its number, and if there's a second place, how many of its
+ * columns are beside the game's own 320 (0: an ordinary picture, 4:3 whatever its size). */
 JNIEXPORT jint JNICALL J(copyFrame)(JNIEnv *e, jclass c, jobject buf, jint lastSeq, jintArray seqOut)
 {
    uint16_t *dst = (*e)->GetDirectBufferAddress(e, buf);
    jlong cap = (*e)->GetDirectBufferCapacity(e, buf);
-   jint r = 0, seq;
+   jint r = 0, seq, wide;
    if (!dst) return 0;
    pthread_mutex_lock(&g_fb_lock);
-   seq = g_fb_seq;
+   seq = g_fb_seq; wide = g_fb_wide;
    if (seq != lastSeq && g_fb_w && (jlong)g_fb_w * g_fb_h * 2 <= cap) {
       memcpy(dst, g_fb, (size_t)g_fb_w * g_fb_h * 2);
       r = (g_fb_w << 16) | g_fb_h;
    }
    pthread_mutex_unlock(&g_fb_lock);
    (*e)->SetIntArrayRegion(e, seqOut, 0, 1, &seq);
+   if ((*e)->GetArrayLength(e, seqOut) > 1) (*e)->SetIntArrayRegion(e, seqOut, 1, 1, &wide);
    return r;
 }
 
@@ -852,13 +905,13 @@ JNIEXPORT jboolean JNICALL J(loadState)(JNIEnv *e, jclass c, jstring jpath)
       free(buf);
    }
    fclose(f);
-   if (ok) { rw_clear(); kd_ra_state_loaded(path); }   /* its RetroAchievements progress, or every count starts again */
+   if (ok) { rw_clear(); kd_wide_clear(); kd_ra_state_loaded(path); }   /* its RetroAchievements progress, or every count starts again */
    W("between frames");
    return ok;
 }
 
 /* ---- reset and GameShark codes (mods) ---- */
-JNIEXPORT void JNICALL J(reset)(JNIEnv *e, jclass c) { if (g_loaded) { W("restarting the disc (retro_reset)"); retro_reset(); rw_clear(); kd_ra_reset(); W("between frames"); } }
+JNIEXPORT void JNICALL J(reset)(JNIEnv *e, jclass c) { if (g_loaded) { W("restarting the disc (retro_reset)"); retro_reset(); rw_clear(); kd_wide_clear(); kd_ra_reset(); W("between frames"); } }
 
 JNIEXPORT void JNICALL J(setCheat)(JNIEnv *e, jclass c, jint index, jboolean enabled, jstring code)
 {

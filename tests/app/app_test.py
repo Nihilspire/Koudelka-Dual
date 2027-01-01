@@ -52,7 +52,7 @@ def g_kit():
     """the first start with discs: the launcher makes the disc's pictures itself, and Link shows them"""
     a = App(prefs={}, card=CARD); a.pause(500); t('the first start: START there, and the line says the disc is being read', a.menu.keys()[0] == 'start' and 'READING THE DISC' in a.menu.line(), a.menu.line())
     ok = a.until(lambda: a.menu.E('kitReady()'), 150000, 400); g = a.home + '/files/gen/kit'
-    m = json.load(open(g + '/manifest.json')) if ok else {}; t('the kit is made in the launcher', ok and m['v'] == 7 and m['disc'] == 1 and len(m['pics']) > 850, (ok, a.menu.line(), len(m.get('pics', ()))))
+    m = json.load(open(g + '/manifest.json')) if ok else {}; t('the kit is made in the launcher', ok and m['v'] == 8 and m['disc'] == 1 and len(m['pics']) > 850, (ok, a.menu.line(), len(m.get('pics', ()))))
     none = [k for k, p in m.get('pics', {}).items() if not p.get('none') and not os.path.getsize('%s/%s.%s' % (g, k, p.get('f', 'png')))]
     t('every picture it lists is there, with the map and the monsters', not none and all(os.path.getsize('%s/%s.json' % (g, x)) > 5000 for x in ('map', 'foes')), none[:4])
     t('no half-written file is left', not glob.glob(g + '/**/*.part', recursive=True)); a.pause(600)
@@ -61,7 +61,7 @@ def g_kit():
     t('Link\'s quiet screen has them too, without a restart', a.until(lambda: a.link.E("[...document.querySelectorAll('#wait img')].some(e=>e.naturalWidth>0)"), 9000), a.link.E("document.getElementById('wait')&&document.getElementById('wait').innerHTML.length"))
     a.press('settings', 'system'); t('SYSTEM > DISC PICTURES: MADE', a.menu.label('kit') == 'DISC PICTURES: MADE', a.menu.label('kit'))
     clean(a, 'the kit')
-    if ok and not os.path.isdir(OUT + '/kit'): shutil.copytree(g, OUT + '/kit.new'); os.rename(OUT + '/kit.new', OUT + '/kit')
+    if ok and (not os.path.isdir(OUT + '/kit') or json.load(open(OUT + '/kit/manifest.json'))['v'] != m['v']): shutil.copytree(g, OUT + '/kit.new'); shutil.rmtree(OUT + '/kit', True); os.rename(OUT + '/kit.new', OUT + '/kit')
     a.close()
 
 
@@ -99,7 +99,7 @@ def g_settings():
     a = app(card=CARD, home=home(slot1=(S1, 3, 3))); m = a.menu
     def prefs(): return a.cmd('prefs', name='koudelka')
     first = prefs(); a.press('settings')
-    PAGES = {'picture': {'layout': 3, 'swap': 2, 'look': 4, 'hires': 2, 'smooth': 2, 'integer': 2, 'bezel': 2, 'fps': 2}, 'game': {'mute': 2, 'res': 2, 'rewind': 2, 'fast': 2, 'sas': 2},
+    PAGES = {'picture': {'layout': 3, 'swap': 2, 'wide': 2, 'look': 4, 'hires': 2, 'smooth': 2, 'integer': 2, 'bezel': 3, 'fps': 2}, 'game': {'mute': 2, 'res': 2, 'rewind': 2, 'fast': 2, 'sas': 2},
              'link': {'linkon': 2}, 'controls': {'pad': 3, 'sdp': 2, 'spn': 14, 'touch': 3, 'stick': 3, 'op': 17}, 'system': {'hle': 2, 'scene': 2}}
     for p, rows in PAGES.items():
         a.press(p)
@@ -111,7 +111,7 @@ def g_settings():
             t('%s > %s: %d values and round again' % (p, k, n), len(set(seen[:n])) == n and seen[n] == seen[0], seen)
         a.key('BACK')
     last = prefs(); odd = {k: (first.get(k), v) for k, v in last.items() if k in first and first[k] != v}; t('nothing else changed on the way', not odd, odd)
-    t('they are kept as prefs', all(k in last for k in ('layout', 'swapScreens', 'screen', 'hires', 'smooth', 'integer', 'bezel', 'showFps', 'muted', 'resume', 'rewind', 'overclock', 'showAtStart', 'link',
+    t('they are kept as prefs', all(k in last for k in ('layout', 'swapScreens', 'wide', 'screen', 'hires', 'smooth', 'integer', 'bezel', 'showFps', 'muted', 'resume', 'rewind', 'overclock', 'showAtStart', 'link',
                                                        'padType', 'stickThreshold', 'touchMode', 'stickMode', 'opacity', 'hleBios', 'scene')), sorted(last))
     a.press('system', 'lic'); a.pause(300); lic = m.E("document.querySelector('.lic').textContent"); t('LICENCES: the texts from the app', len(lic) > 20000 and 'GNU GENERAL PUBLIC LICENSE' in lic and 'rcheevos' in lic, len(lic)); a.key('BACK'); a.key('BACK')
     a.press('buttons'); a.press('bind0'); t('CONTROLLER BUTTONS: a cell waits for its button', a.get('bindWait') == 0 and 'PRESS A BUTTON' in m.label('bind0'), m.label('bind0'))
@@ -711,6 +711,153 @@ def g_one():
     f = a.frames(); a.pause(500); t('the game plays on its half', a.playing() and a.frames() - f > 20); clean(a, 'one screen'); a.close()
 
 
+# ---------------------------------------------------------------- the border (0.24)
+def rim(a):
+    """the game's pane as the app draws it, by numbers: the picture's place, whether the border shows, how many of the picture's dots it covers, how light it is on the whole and at its brightest,
+    how many colours it has, the line at the picture's edge (the dot next to it and the last of the room's line), and a mark of all of it"""
+    from PIL import Image
+    import numpy as np
+    f = a.home + '/pane.png'; p = a.cmd('pane', f=f); x = np.asarray(Image.open(f).convert('RGB')).astype(int); os.remove(f); X, Y, W, H = p['pic']
+    pic = np.zeros(x.shape[:2], bool); pic[max(0, Y):Y + H, max(0, X):X + W] = True; out = x[~pic]; n = max(2, int(2 * H / 240 + .5)); p.update(over=int((pic & (x != (255, 0, 255)).any(2)).sum()), light=0, top=0, colours=0, line=None, mark='')
+    if len(out):
+        p.update(light=round(float((out @ (299, 587, 114)).mean()) / 1000, 1), top=int(out.max()), colours=len(np.unique(out @ (65536, 256, 1))), mark=hashlib.md5(out.astype('uint8').tobytes()).hexdigest()[:8])
+        p['line'] = [tuple(int(v) for v in (x[Y + H // 2, X - d] if X > n else x[Y - d, X + W // 2] if Y > n else x[Y + H - 1 + d, X + W // 2])) for d in (1, n, n + 1)]      # to its left, else above it, else below
+    return p
+def isroom(p): return p['on'] and not p['over'] and 16 <= p['light'] <= 23 and p['top'] < 150 and p['colours'] > 500 and p['line'][:2] == [(14, 10, 6), (78, 57, 38)] and max(p['line'][2]) < 40
+def isgold(p): return p['on'] and not p['over'] and p['top'] > 200
+def isbare(p): return not p['over'] and p['light'] == 0
+def shut(a):
+    """the app put away, then ended by Android: the way it's mostly left"""
+    a.cmd('life', to='pause'); a.pause(200); a.p.kill(); a.p.wait(); a.close()
+def isown(p): return p['on'] and p['top'] == 200 and p['light'] > 50 and p['over'] <= 4 * p['pic'][2]      # stretched, so its middle has a soft edge: two of the picture's lines above and below
+def shows(a, kind, ms=4000): a.until(lambda: kind(rim(a)), ms, 100); p = rim(a); return kind(p), p
+def borderline(m): return m.E("document.querySelector('.screen.on [data-key=bezel]').dataset.note")
+def png(f, hole=(60, 10, 420, 260), size=(480, 270), colour=(200, 30, 30)):
+    """a border as a player would make one: a plain colour with a see-through middle"""
+    from PIL import Image
+    im = Image.new('RGBA', size, colour + (255,)); im.paste((0, 0, 0, 0), hole); os.makedirs(os.path.dirname(f), exist_ok=True); im.save(f)
+def g_border():
+    """PICTURE > BORDER: a room of the game's own unless something else is chosen, and never over the picture; the gold frame, OFF, a player's own PNG; swapped screens and INTEGER SCALING; in the game"""
+    a = app(card=CARD, home=home(slot1=(S1, 3, 3))); m = a.menu; ok, r = shows(a, isroom); t('the room by itself, there before the game starts, the picture as large as without a border', ok and r['pic'] == [240, 0, 1440, 1080], r)
+    a.press('settings', 'picture'); t('BORDER: BLOODSTAINED ROOM, and its line', m.label('bezel') == 'BORDER: BLOODSTAINED ROOM' and 'wherever the screen leaves space' in borderline(m), (m.label('bezel'), borderline(m)))
+    a.press('bezel'); ok, p = shows(a, isgold); t('GAME WINDOW: the gold frame, the picture smaller inside it', ok and p['pic'] == [300, 45, 1320, 990] and m.label('bezel') == 'BORDER: GAME WINDOW', (m.label('bezel'), p))
+    a.press('bezel'); a.pause(200); p = rim(a); t('OFF: none', isbare(p) and not p['on'] and p['pic'] == r['pic'] and m.label('bezel') == 'BORDER: OFF', (m.label('bezel'), p))
+    a.press('bezel'); ok, p = shows(a, isroom); t('and the room again, dot for dot', ok and p['mark'] == r['mark'] and a.cmd('prefs', name='koudelka')['bezel'] == 'room', p)
+    a.press('swap'); a.pause(500); p = rim(a); t('the game on the second screen, 4:3: all of it is the picture\'s', isbare(p) and [p['w'], p['h']] == [1280, 960] and p['pic'] == [0, 0, 1280, 960], p); a.press('swap'); ok, p = shows(a, isroom); t('and back', ok and p['mark'] == r['mark'], p)
+    f = a.sd + '/bezels/Mine.png'; png(f); m.E('refresh()'); a.press('bezel'); a.press('bezel'); a.pause(200); p = rim(a); t('a player\'s own PNG: over all of the pane, the picture in its middle', m.label('bezel') == 'BORDER: Mine' and isown(p) and p['pic'] == [293, 40, 1333, 1000], (m.label('bezel'), p))
+    clean(a, 'the borders'); h = a.home; shut(a); os.rename(f, f + '.away')
+    a = app(home=h, prefs=None); m = a.menu; ok, p = shows(a, isroom); t('that PNG gone at the next start: the room', ok and p['mark'] == r['mark'] and m.E('S.bezel') == 'room', (m.E('S.bezel'), p)); shut(a); os.rename(f + '.away', f)
+    a = app(home=h, prefs=None); m = a.menu; p = rim(a); t('and back in the folder: the player\'s own again', isown(p) and m.E('S.bezel') == 'Mine.png', p); a.press('settings', 'picture', 'bezel', 'bezel'); shows(a, isroom); [a.key('BACK') for _ in range(2)]
+    t('START', begin(a)); a.pause(500); n = len(a.get('bezel.sheets')); f0, t0 = a.frames(), time.time(); a.pause(3000); fps = (a.frames() - f0) / (time.time() - t0); p = rim(a); t('in the game: the room beside it, not made again, and as many pictures a second', isroom(p) and p['mark'] == r['mark'] and len(a.get('bezel.sheets')) == n <= 2 and 55 < fps < 65, (fps, n, p))
+    a.key('BACK'); a.press('psettings', 'picture', 'swap'); a.pause(400); [a.key('BACK') for _ in range(3)]; a.pause(300); p = rim(a); a.key('BACK'); a.press('psettings', 'picture', 'swap'); [a.key('BACK') for _ in range(3)]; ok, q = shows(a, isroom); t('swapped there and back while it runs', isbare(p) and p['w'] == 1280 and ok and q['mark'] == r['mark'] and a.playing(), (p, q))
+    a.key('BACK'); a.press('psettings', 'picture', 'integer'); ok, p = shows(a, lambda p: isroom(p) and p['pic'] == [320, 60, 1280, 960]); a.press('integer'); ok2, q = shows(a, lambda p: isroom(p) and p['mark'] == r['mark'])
+    t('INTEGER SCALING: on all four sides of the smaller picture, there while the menu is still up; and off again', ok and ok2 and p['mark'] != r['mark'], (p, q)); [a.key('BACK') for _ in range(3)]; t('and the game goes on', a.playing()); clean(a, 'in the game'); a.close()
+def g_borderfit():
+    """the border on other screens, beside the picture or above and below it, with the touch pad under it; what an older version's setting becomes"""
+    # the pane, and the picture in it: with the touch pad on an upright screen the picture is at the top, and the pad starts under the line round it
+    for dev, pads, pic, what in (('konkr', True, [53, 0, 853, 640], 'one screen of 960 x 640'), ('tablet', True, [0, 0, 1024, 768], 'a 4:3 screen'), ([(2340, 1080, 2.75)], True, [450, 0, 1440, 1080], 'a phone on its side'),
+                                 ([(1080, 2340, 2.75)], True, [0, 765, 1080, 810], 'a phone upright'), ([(1080, 2340, 2.75)], False, [0, 0, 1080, 810], 'a phone upright with the touch pad')):
+        a = app(dev, pads=pads, card=CARD, home=home()); four = pic[2:] == [1024, 768]; ok, p = shows(a, isbare if four else isroom); t(what + (': no border, the picture fills it' if four else ': the room beside the picture'), ok and p['pic'] == pic, p)
+        if not pads:
+            n = a.get('pad.gameBottom'); a.press('settings', 'picture', 'bezel'); shows(a, isgold); q = rim(a); w = a.get('pad.gameBottom'); a.press('bezel'); a.pause(200); o = a.get('pad.gameBottom')
+            t('  the pad starts under the picture and what is round it', n == 810 + 7 and w == q['pic'][1] + q['pic'][3] + 34 and o == 810, (n, w, o, q['pic']))
+        clean(a, what); a.close()
+    # what an older version kept: GAME WINDOW was the default, so it becomes the room, once; anything else stays, and so does what is chosen from then on
+    for was, now, kind in ((None, 'room', isroom), ('window', 'room', isroom), ('off', 'off', isbare), ('Mine.png', 'Mine.png', isown)):
+        h = home(); png(h + '/sdcard/Koudelka/bezels/Mine.png'); a = app(home=h, prefs=dict({'defaults': 14, 'touchMode': 0, 'stickMode': 0, 'opacity': 45}, **({'bezel': was} if was else {}))); ok, p = shows(a, kind); q = a.cmd('prefs', name='koudelka')
+        t('an update from 0.14 to 0.23 with BORDER %s: %s' % (was or 'never touched', now), ok and a.menu.E('S.bezel') == now and q['defaults'] == 24 and q['opacity'] == 45 and q.get('bezel') == (was if was != 'window' else None), (q, p))
+        if was == 'window':
+            a.press('settings', 'picture', 'bezel'); a.pause(200); shut(a); a = app(home=h, prefs=None); ok, p = shows(a, isgold); t('  GAME WINDOW chosen after it: it stays at the next start', ok and a.menu.E('S.bezel') == 'window', p)
+        a.close()
+def g_borderart():
+    """where the border's room comes from: the gold frame until a disc is there, then the first thing read from it; the map's JPEG of it from an older kit until then; damaged files, and making them again"""
+    def discs(a, h): put(h, 'Koudelka discs'); a.press('discs', 'find')
+    K = lambda h: h + '/files/gen/kit'
+    h = home(); os.makedirs(h + '/Koudelka discs', exist_ok=True); shutil.rmtree(h + '/Koudelka discs'); a = app(home=h, discs=(), kit=False); m = a.menu; looked(a); ok, p = shows(a, isgold)
+    t('no disc: the gold frame stands in', ok and p['pic'] == [300, 45, 1320, 990] and m.E('S.bezel') == 'room' and m.E('S.borderArt') is False, p); a.press('settings', 'picture'); t('and the line under BORDER says when the room comes', m.label('bezel') == 'BORDER: BLOODSTAINED ROOM' and 'once the app has read your disc' in borderline(m), borderline(m)); [a.key('BACK') for _ in range(2)]
+    put(h, 'storage/emulated/0/Koudelka discs'); a.press('discs', 'find'); ok = a.until(lambda: m.E('S.borderArt'), 20000, 30); w = m.E('[kit.busy,kit.n]'); k = os.path.isfile(K(h) + '/manifest.json'); ok2, p = shows(a, isroom)
+    t('the discs are there: the room is the first thing made, long before the rest', ok and w[0] and w[1] < 20 and not k and ok2 and p['pic'] == [240, 0, 1440, 1080], (ok, w, k, p)); r = p['mark']
+    [a.key('BACK') for _ in range(2)]; t('START with the rest still to do', begin(a) and not os.path.isfile(K(h) + '/manifest.json') and isroom(rim(a)), rim(a)); clean(a, 'the first start'); a.close()
+
+    # 0.14's to 0.23's kit: everything but the border's own picture
+    h = home(); shutil.copytree(OUT + '/kit', K(h)); os.remove(K(h) + '/border.png'); man = json.load(open(K(h) + '/manifest.json')); man['v'] = 7; del man['pics']['border']; json.dump(man, open(K(h) + '/manifest.json', 'w'))
+    a = app(home=h, discs=(), kit=False); m = a.menu; looked(a); ok, p = shows(a, isroom); j = p['mark']; t('a kit of 0.14 to 0.23: the room at once, out of the map\'s JPEG', ok and m.E('S.borderArt') is True and j != r, p)
+    was = {os.path.join(d, x): os.stat(os.path.join(d, x)).st_mtime_ns for d, _, fs in os.walk(K(h)) for x in fs}; put(h, 'storage/emulated/0/Koudelka discs'); t0 = time.time(); a.press('discs', 'find'); ok = a.until(lambda: json.load(open(K(h) + '/manifest.json'))['v'] == 8, 20000, 60); s = time.time() - t0
+    now = {os.path.join(d, x): os.stat(os.path.join(d, x)).st_mtime_ns for d, _, fs in os.walk(K(h)) for x in fs}; new = sorted(os.path.relpath(f, K(h)) for f in now if now[f] != was.get(f)); ok2, p = shows(a, lambda p: isroom(p) and p['mark'] == r)
+    t('with a disc its own picture is made, that one alone (%.1f s), and the border is the better one' % s, ok and new == ['border.png', 'manifest.json'] and ok2, (new, p)); clean(a, 'an older kit'); a.close()
+
+    # damaged files
+    b = open(K(h) + '/border.png', 'rb').read(); open(K(h) + '/border.png', 'wb').write(b[:len(b) // 2]); a = app(home=h, prefs=None, kit=False); ok, p = shows(a, isroom); t('half a file: the JPEG instead', ok and p['mark'] == j, p); a.close()
+    open(K(h) + '/cam/67727.jpg', 'wb').write(b'\xff\xd8\xff nothing'); a = app(home=h, prefs=None, kit=False); m = a.menu; ok, p = shows(a, isgold); t('both damaged: the gold frame', ok and m.E('S.borderArt') is False, p)
+    a.press('settings', 'system', 'kit'); ok = a.until(lambda: m.E('S.borderArt'), 20000, 30); w = m.E('kit.busy'); ok2, p = shows(a, lambda p: isroom(p) and p['mark'] == r); t('SYSTEM > DISC PICTURES brings the room back at once', ok and w and ok2, (ok, w, p)); clean(a, 'damaged files'); a.close()
+
+
+# ---------------------------------------------------------------- the wide picture (0.25)
+RND = STATES + '/rnd81.state'                                     # a random fight, Disc 3
+def look(a):
+    """the newest picture the game gave the screen, by numbers: its shape, how light its own 320 columns are, and what lies to their left and right"""
+    from PIL import Image
+    import numpy as np
+    f = a.home + '/look.png'; p = a.cmd('frame', f=f); x = np.asarray(Image.open(f).convert('RGB')).astype(float) @ (.299, .587, .114); os.remove(f); s = (p['w'] - 320) // 2 if p['h'] == 240 and p['w'] > 320 else 0
+    mean = lambda q: round(float(q.mean()), 1) if q.size else None; return dict(size=(p['w'], p['h']), mid=mean(x[:, s:p['w'] - s]), left=mean(x[:, :s]), right=mean(x[:, p['w'] - s:]) if s else None, across=x.mean(0))
+def told(q): return {k: v for k, v in q.items() if k != 'across'}
+def drawn(a, cols, ms=9000):
+    """waits for a picture of so many columns with something in it; a wide one's sides too"""
+    def ok(): q = look(a); return q['size'] == (cols, 240) and q['mid'] > 3 and (cols == 320 or q['left'] > .5 and q['right'] > .5)
+    return bool(a.until(ok, ms, 60)), look(a)
+def film(a): return a.u(0x800AC734) == 0x00F001E0                 # a movie plays
+def fight(a, n=2): a.key('BACK'); a.press('states'); slot(a, n, 'load'); a.until(a.playing, 15000)
+def backs(a, n): [a.key('BACK') for _ in range(n)]
+def g_wide():
+    """WIDESCREEN on the Pocket Duo's top screen: the title and fights over all of it, the border gone meanwhile, rooms as before; the switch in the middle of a fight; a state's picture"""
+    FULL, FOUR = [-3, 0, 1926, 1080], [240, 0, 1440, 1080]; a = app(card=CARD, home=home(slot1=(S1, 3, 3), slot2=(RND, 2, 2))); m = a.menu; ok, r = shows(a, isroom); a.press('settings', 'picture'); note = lambda k='wide': m.E("(k)=>document.querySelector('.screen.on [data-key='+k+']').dataset.note", k)
+    t('WIDESCREEN is on by itself, and its line says what is wide', ok and m.label('wide') == 'WIDESCREEN: ON' and 'Fights show more at both sides' in note() and 'wide' not in a.cmd('prefs', name='koudelka'), (m.label('wide'), note())); backs(a, 2)
+    seen = set(); marks = set(); begin(a)
+    looks = []
+    def until_film(): q = a.cmd('frame'); seen.add((q['w'], q['h'])); marks.add(rim(a)['mark']); looks.append(1); return film(a)
+    t('START: up to the opening movie nothing is wide, and the border stays', a.until(until_film, 15000, 20) and (428, 240) not in seen and len(looks) > 4 and marks == {r['mark']}, (seen, len(looks), marks, r['mark'])); a.pause(700); q = look(a); p = rim(a); t('the movie is 4:3, the border beside it', q['size'] == (320, 240) and isroom(p) and p['mark'] == r['mark'] and p['pic'] == FOUR, (told(q), p))
+    a.key('BUTTON_START'); ok = a.until(lambda: look(a)['size'] == (428, 240) and look(a)['mid'] > 8, 9000); q = look(a); p = rim(a); t('the title goes over the whole screen, black at its left, no border', ok and q['left'] == 0 and q['right'] > .2 and p['pic'] == FULL and isbare(p), (told(q), p))
+    fight(a); ok, q = drawn(a, 428); p = rim(a); t('a fight: 428 columns over the whole screen, something at both sides, no border', ok and scene(a) == 2 and p['pic'] == FULL and isbare(p), (told(q), p)); fps = []
+    while len(fps) < 4 and not (fps and 55 < fps[-1] < 65): f0, t0 = a.frames(), time.time(); a.pause(1500); fps.append((a.frames() - f0) / (time.time() - t0))          # asked again on a full PC
+    t('at the game\'s own speed', 55 < fps[-1] < 65, fps)
+    for _ in range(8):                                            # the fight has a few black pictures of its own about a second after this state
+        drawn(a, 428); a.key('BACK'); a.pause(200); q = look(a)
+        if q['mid'] > 3 and q['left'] > .5: break
+        a.key('BACK'); a.pause(250)
+    p = rim(a); a.press('states'); slot(a, 3, 'save', 700); from PIL import Image; import numpy as np; j = Image.open(a.sd + '/states/Koudelka.slot3.jpg'); x = np.asarray(j.convert('RGB')).astype(float) @ (.299, .587, .114); off = [round(float(np.abs(x.mean(0) - np.interp((np.arange(x.shape[1]) + .5) * n / x.shape[1] - .5 + at_, np.arange(428), q['across'])).mean()), 2) for at_, n in ((54, 320), (0, 320), (108, 320), (0, 428))]     # its columns against the middle of the wide picture, its left and right part, all of it
+    t('the pause menu over it; a state saved there has the 4:3 part for its picture', p['pic'] == FULL and abs(j.width / j.height - 4 / 3) < .01 and off[0] < .7 and off[0] * 2 < min(off[1:]) and q['mid'] > 3, (p['pic'], j.size, off, told(q))); size = j.size; a.key('BACK')
+    a.press('psettings', 'picture'); hr = note('hires'); was = a.get('wideN'); a.press('wide'); a.pause(200); w = (m.label('wide'), note(), note('hires'), was, a.get('wideN')); backs(a, 3); ok, q = drawn(a, 320); ok2, p = shows(a, isroom)
+    t('switched off in the middle of the fight: 4:3 with the border, as before 0.25', w[0] == 'WIDESCREEN: OFF' and w[1] == 'Off: all of the game in 4:3, as it was made.' and w[3:] == (428, 0) and a.cmd('prefs', name='koudelka')['wide'] is False and ok and ok2 and scene(a) == 2 and p['pic'] == FOUR and p['mark'] == r['mark'], (w, told(q), p)); t('HIGH-RES 3D\'s line says that fights go without it, only while it is on', 'Fights go without it' in hr and 'Fights' not in w[2], (hr, w[2]))
+    a.key('BACK'); a.press('psettings', 'picture', 'wide'); backs(a, 3); ok, q = drawn(a, 428); p = rim(a); t('and on again: wide at once', ok and p['pic'] == FULL and isbare(p), (told(q), p))
+    fight(a, 1); ok, q = drawn(a, 320); ok2, p = shows(a, isroom); t('a room: 4:3, the same border as ever', ok and ok2 and scene(a) == 1 and p['pic'] == FOUR and p['mark'] == r['mark'] and len(a.get('bezel.sheets')) <= 2, (told(q), p, len(a.get('bezel.sheets'))))
+    a.key('BACK'); a.press('states'); slot(a, 4, 'save', 700); j = Image.open(a.sd + '/states/Koudelka.slot4.jpg'); t('and its state\'s picture is as large as the fight\'s', j.size == size, (j.size, size)); t('the trail has it, for a crash report', 'widescreen with 428 columns' in a.trail(), a.trail()[-300:]); clean(a, 'the wide picture'); a.close()
+def g_widemore():
+    """a wide picture with the other settings of PICTURE: INTEGER SCALING, the looks, the gold frame and a player's own border, the game on the second screen; and the launcher after a fight"""
+    FULL = [-3, 0, 1926, 1080]; a = app(card=CARD, home=home(slot1=(S1, 3, 3), slot2=(RND, 2, 2))); m = a.menu; note = lambda k='wide': m.E("(k)=>document.querySelector('.screen.on [data-key='+k+']').dataset.note", k); a.press('states'); slot(a, 1, 'load'); a.until(a.playing, 15000)
+    # INTEGER SCALING: four times the game's lines; all 432 columns there are, and the room round them
+    a.key('BACK'); a.press('psettings', 'picture', 'integer'); backs(a, 3); ok, p = shows(a, lambda p: isroom(p) and p['pic'] == [320, 60, 1280, 960]); fight(a); ok2, q = drawn(a, 432); ok3, w = shows(a, lambda p: isroom(p) and p['pic'] == [96, 60, 1728, 960])
+    t('INTEGER SCALING: 432 columns, four dots each, and the border round that', ok and ok2 and ok3 and w['mark'] != p['mark'], (p, told(q), w)); a.key('BACK'); a.press('psettings', 'picture', 'integer')
+    # the looks, and the borders that are made for a 4:3 picture
+    for _ in range(4): a.press('look'); a.pause(120)
+    a.press('bezel'); backs(a, 3); ok, q = drawn(a, 428); p = rim(a); fight(a, 1); ok2, q2 = drawn(a, 320); ok3, w = shows(a, isgold); t('the gold frame stays away from a wide picture, and is there in a room', ok and p['pic'] == FULL and isbare(p) and ok2 and ok3 and w['pic'] == [300, 45, 1320, 990], (told(q), p, w))
+    png(a.sd + '/bezels/Mine.png'); a.key('BACK'); m.E('refresh()'); a.press('psettings', 'picture', 'bezel'); w = note('bezel'); backs(a, 3); ok2, p = shows(a, isown); fight(a); ok, q = drawn(a, 428); g = rim(a); t('a player\'s own border the same, and its line says so', ok2 and ok and g['pic'] == FULL and isbare(g) and w.endswith('Wide pictures go without it.'), (p, told(q), g, w))
+    # the other screen is 4:3
+    a.key('BACK'); a.press('psettings', 'picture', 'swap'); a.pause(300); w = note(), note('bezel'), m.label('wide'); backs(a, 3); ok, q = drawn(a, 320); p = rim(a); t('the game on the second screen, 4:3: no wide picture, and the line says why', ok and [p['w'], p['h']] == [1280, 960] and 'needs a wide screen' in w[0] and 'Wide' not in w[1] and w[2] == 'WIDESCREEN: ON', (told(q), p, w))
+    a.key('BACK'); a.press('psettings', 'picture', 'swap'); backs(a, 3); ok, q = drawn(a, 428); p = rim(a); t('and back: wide', ok and p['pic'] == FULL and a.playing(), (told(q), p))
+    a.key('BACK'); a.press('tolaunch'); a.pause(500); a.press('start'); a.pause(450); a.press('start') if not a.get('running') else None; ok = a.until(a.playing, 20000); ok2 = a.until(lambda: look(a)['size'] != (428, 240), 5000); ok3, p = shows(a, isown); t('QUIT TO TITLE out of a fight, and another start: 4:3 with its border', ok and ok2 and ok3, (ok, told(look(a)), p)); clean(a, 'wide with the other settings'); a.close()
+def g_widefit():
+    """WIDESCREEN on other screens: as many columns as there is room for, the border beside them where the screen is wider still, and none on a 4:3 screen or an upright one; with HIGH-RES 3D; off from the start"""
+    DEV = (('konkr', True, 360, [0, 0, 960, 640], [53, 0, 853, 640], 'one screen of 960 x 640'), ('tablet', True, 320, [0, 0, 1024, 768], [0, 0, 1024, 768], 'a 4:3 screen'), ([(2340, 1080, 2.75)], True, 432, [198, 0, 1944, 1080], [450, 0, 1440, 1080], 'a phone on its side'),
+           ([(2340, 1080, 2.75)], False, 432, [198, 0, 1944, 1080], [450, 0, 1440, 1080], 'a phone on its side with the touch pad'), ([(1080, 2340, 2.75)], True, 320, [0, 765, 1080, 810], [0, 765, 1080, 810], 'a phone upright'))
+    for dev, pads, cols, wide, four, what in DEV:
+        a = app(dev, pads=pads, card=CARD, home=home(slot1=(S1, 3, 3), slot2=(RND, 2, 2))); a.press('states'); slot(a, 2, 'load'); a.until(a.playing, 15000); ok, q = drawn(a, cols); free_ = wide[2] * wide[3] < (wide[2] + 2 * wide[0]) * (wide[3] + 2 * wide[1]); ok2, p = shows(a, isroom if free_ else isbare)
+        t(what + ': a fight of %d columns%s' % (cols, ', the border where there is space left' if free_ else ''), ok and ok2 and p['pic'] == wide, (told(q), p)); here = a.menu.E('refresh(),S.wideHere'); t('  and the menu knows', here is (cols > 320), here)
+        fight(a, 1); ok, q = drawn(a, 320); p = rim(a); ok2 = a.until(lambda: rim(a)['pic'] == four, 3000); t('  a room is 4:3', ok and ok2, (told(q), p)); clean(a, what); a.close()
+    a = app(card=CARD, home=home(slot1=(S1, 3, 3), slot2=(RND, 2, 2)), prefs={'hires': True}); a.press('states'); slot(a, 2, 'load'); a.until(a.playing, 15000); ok, q = drawn(a, 428); p = rim(a); fight(a, 1); ok2 = a.until(lambda: look(a)['size'] == (640, 480) and look(a)['mid'] > 3, 9000); ok3, w = shows(a, isroom)
+    t('with HIGH-RES 3D: a fight in the game\'s own dots, wide, and a room in twice as many, 4:3', ok and p['pic'] == [-3, 0, 1926, 1080] and ok2 and ok3 and w['pic'] == [240, 0, 1440, 1080], (told(q), p, told(look(a)), w)); clean(a, 'HIGH-RES 3D'); a.close()
+    a = app(card=CARD, home=home(slot1=(S1, 3, 3), slot2=(RND, 2, 2)), prefs={'wide': False}); m = a.menu; ok, r = shows(a, isroom); a.press('states'); slot(a, 2, 'load'); a.until(a.playing, 15000); ok2, q = drawn(a, 320); p = rim(a); t('switched off and started again: fights in 4:3 with the border', ok and ok2 and isroom(p) and p['mark'] == r['mark'] and a.get('wideN') == 0 and m.E('refresh(),S.opts.wide') is False, (told(q), p)); t('and nothing of it in the trail', 'widescreen' not in a.trail()); clean(a, 'off'); a.close()
+
+
 # ---------------------------------------------------------------- speed and time
 def g_speed():
     """fast forward from everywhere, rewind, NO SLOWDOWN in a fight only, SOUND off"""
@@ -795,9 +942,9 @@ def g_life():
 def g_permit():
     """storage not allowed: refused, then allowed; refused for good (Android stops asking) and allowed in its settings"""
     a = app(card=CARD, storage=False, askStorage=True); m = a.menu; q = a.cmd('question'); t('the first start asks for storage', q and 'READ_EXTERNAL_STORAGE' in q['permission'][0], q)
-    t('ALLOW FILE ACCESS is first', m.keys()[0] == 'allow' and not a.get('running'), m.keys()); a.cmd('permit', yes=False); a.pause(300); t('refused: the row is still there', m.keys()[0] == 'allow', m.keys())
+    t('ALLOW FILE ACCESS is first', m.keys()[0] == 'allow' and not a.get('running'), m.keys()); ok, r = shows(a, isroom); t('the border needs no storage', ok, r); a.cmd('permit', yes=False); a.pause(300); t('refused: the row is still there', m.keys()[0] == 'allow', m.keys())
     a.cmd('question', clear=True); a.press('allow'); q = a.cmd('question'); t('pressed: asked again, and no settings page', q is not None and not [x for x in a.past(False) if 'opens' in x], (q, a.past(False)))
-    a.cmd('permit', yes=True); ok = a.until(lambda: 'ALL FOUR DISCS READY' in m.line(), 9000); a.pause(200); t('allowed: the four discs are found', ok and m.keys()[0] == 'start' and not m.off('start'), (m.keys(), m.line())); t('START GAME', begin(a)); clean(a, 'storage'); a.close()
+    a.cmd('permit', yes=True); ok = a.until(lambda: 'ALL FOUR DISCS READY' in m.line(), 9000); a.pause(200); t('allowed: the four discs are found', ok and m.keys()[0] == 'start' and not m.off('start'), (m.keys(), m.line())); ok, p = shows(a, isroom); t('and the border is the same', ok and p['mark'] == r['mark'], p); t('START GAME', begin(a)); clean(a, 'storage'); a.close()
     a = app(card=CARD, storage=False, neverAsk=True); m = a.menu; t('refused for good: nothing opens by itself', m.keys()[0] == 'allow' and not a.past(False), (m.keys(), a.past(False))); a.press('allow'); a.pause(300); p, w = a.past(), a.toasts()
     t('ALLOW FILE ACCESS opens the app\'s page in Android\'s settings and says why', any('APPLICATION_DETAILS_SETTINGS package:com.jack.koudelka' in x for x in p) and any('Permissions' in x for x in w), (p, w))
     a.cmd('life', to='pause'); a.cmd('storage', yes=True); a.cmd('life', to='resume'); ok = a.until(lambda: 'ALL FOUR DISCS READY' in m.line(), 9000); a.pause(200); t('allowed there: the discs are found on coming back', ok and m.keys()[0] == 'start' and not m.off('start'), (m.keys(), m.line())); t('START GAME there too', begin(a)); clean(a, 'refused for good'); a.close()
@@ -973,9 +1120,11 @@ def g_old():
     """an update over each older version there is (old.sh): its own real app makes the settings, the bindings, a state, the card and the place it was left; the new one starts on them"""
     if not olds(): print('SKIP no older version here: tests/app/old.sh makes them'); return
     for v, src, rig in olds():
-        n = v + ': '; now = ver(v) >= [0, 14]; a = app(card=CARD, home=home(), rig=rig, src=src, kit=False); m = a.menu; h = a.home; a.press('settings')
+        n = v + ': '; now = ver(v) >= [0, 14]; H = home(); edge = ('window', 'off', 'Mine.png')[ver(v)[1] % 3]; own = ver(v) >= [0, 24]; goes = edge == 'window' and not own      # what its BORDER is left on: GAME WINDOW (until 0.23 the default, which goes; from 0.24 the player's choice, which stays), OFF, or a PNG of the player's
+        if edge == 'Mine.png': png(H + '/sdcard/Koudelka/bezels/Mine.png')
+        a = app(card=CARD, home=H, rig=rig, src=src, kit=False); m = a.menu; h = a.home; a.press('settings')
         a.press(*(('picture', 'swap', 'layout') if now else ('swap', 'link', 'picture')))          # 0.14 has its settings in the pages of today
-        for k in ('hires', 'smooth', 'integer'): a.press(k)
+        for k in ('hires', 'smooth', 'integer', *('bezel',) * (1 + (edge == 'window') if not own else 2 - (edge == 'window'))): a.press(k)
         a.key('BACK', wait=150); a.press('controls'); [a.press(k) for k in ('pad', 'sdp', 'spn', 'touch', 'stick', 'op')]; a.key('BACK', wait=150); a.press('buttons'); a.press('bind0'); a.pause(150); a.key('BUTTON_X'); a.pause(150); a.press('hot2'); a.pause(150); a.key('BUTTON_THUMBL'); a.pause(150)
         ob = rows(a) ; a.key('BACK', wait=150); a.press('system'); a.press(*(('scene',) if now else ('mute', 'scene'))); a.key('BACK', wait=150)
         if now: a.press('game', 'mute'); a.key('BACK', wait=150)
@@ -983,8 +1132,9 @@ def g_old():
         a.press('start'); ok = a.until(a.playing, 20000); a.pause(2500); a.key('BACK', wait=300); a.press('states'); a.press('ss1'); a.pause(700); f = a.files('states'); a.key('BACK', wait=150); a.key('BACK', wait=150); a.pause(500); a.cmd('life', to='pause'); a.pause(500); old = a.cmd('prefs', name='koudelka'); fr = a.u(0x800A4540); a.cmd('life', to='destroy'); a.pause(200); a.p.kill(); a.p.wait(); a.close()
         t(n + 'its app played, saved slot 1 and kept its place', ok and 'Koudelka.slot1.state' in f and os.path.isfile(h + '/sdcard/Koudelka/states/Koudelka.resume.state'), (ok, f))
         a = app(home=h, prefs=None); m = a.menu; a.pause(1500); new = a.cmd('prefs', name='koudelka'); t(n + 'the new one starts: CONTINUE first, no crash box', m.keys()[0] == 'cont' and a.cmd('box') is None, (m.keys(), a.cmd('box')))
-        d = {k: (x, new.get(k)) for k, x in old.items() if new.get(k) != x}; t(n + 'every setting as it was', not d, d); p, c, g, b = rows(a, 'settings', 'picture'), rows(a, 'settings', 'controls'), rows(a, 'settings', 'game'), rows(a, 'settings', 'buttons'); y = rows(a, 'settings', 'system')
-        same_ = {k: (o[k], w.get(k)) for o, w, ks in ((op, p, ('hires', 'smooth', 'integer')), (oc, c, ('pad', 'sdp', 'spn', 'touch', 'stick', 'op'))) for k in ks if o[k].split(': ')[-1] != (w.get(k) or '').split(': ')[-1]}; t(n + 'and its pages say the same', not same_ and 'SINGLE' in p['layout'] and g['mute'] == 'SOUND: OFF' and 'TITLE' in y['scene'], (same_, p, g['mute'], y['scene']))
+        d = {k: (x, new.get(k)) for k, x in old.items() if new.get(k) != x and k != 'defaults' and not (goes and (k, x) == ('bezel', 'window'))}; t(n + 'every setting as it was', not d, d)
+        t(n + 'BORDER left on %s: %s' % (edge, 'the room now' if goes else 'it stays'), old.get('bezel') == edge and new.get('bezel') == (None if goes else edge) and new['defaults'] == 24 and m.E('S.bezel') == ('room' if goes else edge), (old.get('bezel'), new.get('bezel'), m.E('S.bezel'))); p, c, g, b = rows(a, 'settings', 'picture'), rows(a, 'settings', 'controls'), rows(a, 'settings', 'game'), rows(a, 'settings', 'buttons'); y = rows(a, 'settings', 'system')
+        same_ = {k: (o[k], w.get(k)) for o, w, ks in ((op, p, ('hires', 'smooth', 'integer')), (oc, c, ('pad', 'sdp', 'spn', 'touch', 'stick', 'op'))) for k in ks if o[k].split(': ')[-1] != (w.get(k) or '').split(': ')[-1]}; t(n + 'WIDESCREEN is on', p.get('wide') == 'WIDESCREEN: ON' and 'wide' not in new, p.get('wide')); t(n + 'and its pages say the same', not same_ and 'SINGLE' in p['layout'] and g['mute'] == 'SOUND: OFF' and 'TITLE' in y['scene'], (same_, p, g['mute'], y['scene']))
         t(n + 'the bindings too', b['bind0'].split(': ')[-1] == ob['bind0'].split(': ')[-1] != 'NONE' and (ob['hot2'], b['hot2']) == (('FAST FORWARD: L3 / TAB',) * 2 if now else ('FAST FORWARD: THUMBL', 'FAST FORWARD: L3')), (ob['bind0'], b['bind0'], ob['hot2'], b['hot2']))
         a.press('cont'); ok = a.until(a.playing, 15000); a.pause(300); f2 = a.u(0x800A4540); t(n + 'CONTINUE: on from where it was', ok and 0 <= f2 - fr < 600, (fr, f2)); a.down('BUTTON_X'); a.pause(60); s = sent(a); a.up('BUTTON_X'); t(n + 'the button bound there is CROSS here', s == CROSS, s)
         a.key('BUTTON_THUMBL'); a.pause(150); ff = a.get('emu.fastForward'); a.key('BUTTON_THUMBL'); t(n + 'its hotkey: FAST FORWARD', ff and not a.get('emu.fastForward'), ff); a.key('BACK'); a.press('states'); a.pause(200); w = ' '.join(said(m, '#s-states')); x = pics(m, '#s-states')
@@ -992,14 +1142,25 @@ def g_old():
 
 
 def g_oldkit():
-    """the disc's pictures as 0.9's own app made them: the new one keeps them and adds only what's new"""
-    o = [x for x in olds() if x[0] == '0.9']
+    """the disc's pictures as 0.9's own app made them, or another's (oldkit 0.23): the new one keeps them and adds only what's new"""
+    o = [x for x in olds() if x[0] == '0.9' or sys.argv[2:]]
     if not o: print('SKIP 0.9 is not here: tests/app/old.sh makes it'); return
-    v, src, rig = o[0]; a = App(card=CARD, home=home(), rig=rig, src=src, kit=False, prefs={}); m = a.menu; h = a.home; K = h + '/files/gen/kit'; man = lambda: json.load(open(K + '/manifest.json')) if os.path.isfile(K + '/manifest.json') else {}
-    ok = a.until(lambda: man().get('version') or man().get('v'), 120000, 500); x = man(); cnt = lambda: sum(len(f) for _, _, f in os.walk(K)); n = cnt(); t('0.9 made its pictures', ok and n > 700, (n, {k: q for k, q in x.items() if not isinstance(q, (dict, list))}))
+    v, src, rig = o[0]; a = App(card=CARD, home=home(), rig=rig, src=src, kit=False, prefs={}); h = a.home; K = h + '/files/gen/kit'; man = lambda: json.load(open(K + '/manifest.json')) if os.path.isfile(K + '/manifest.json') else {}
+    cnt = lambda: sum(len(f) for _, _, f in os.walk(K))
+    def made(a):
+        n, since = -1, time.time()                                                                       # as long as pictures keep coming, however slowly
+        while time.time() - since < 30 and not (man().get('version') or man().get('v')):
+            if cnt() != n: n, since = cnt(), time.time()
+            a.pause(500)
+        return man().get('version') or man().get('v')
+    ok = made(a)
+    if not ok:                                                                                          # WSL can fail a read from the Windows drive for want of memory in one piece, and the pictures stop at that: once more
+        print('NOTE %s stopped at %d pictures: started once more' % (v, cnt())); a.p.kill(); a.p.wait(); a.close(); a = App(home=h, rig=rig, src=src, kit=False, prefs=None); ok = made(a)
+    x = man(); n = cnt(); t(v + ' made its pictures', ok and n > 700, (n, {k: q for k, q in x.items() if not isinstance(q, (dict, list))}))
     st = {f: os.stat(os.path.join(d, f)).st_mtime_ns for d, _, fs in os.walk(K) for f in fs if 'face' in d or 'desc' in d}; a.p.kill(); a.p.wait(); a.close(); t1 = time.time()
-    a = App(home=h, prefs=None); ok = a.until(lambda: os.path.isfile(K + '/foes.json') and man() != x and not a.menu.E('kit.busy'), 60000, 500) if a.menu.E("typeof kit!=='undefined'") else a.until(lambda: os.path.isfile(K + '/foes.json') and man() != x, 60000, 500); y = man(); t('the new one adds what lives where, in %.0f s' % (time.time() - t1), ok and cnt() > n, (ok, cnt(), n, {k: q for k, q in y.items() if not isinstance(q, (dict, list))}))
-    s2 = {f: os.stat(os.path.join(d, f)).st_mtime_ns for d, _, fs in os.walk(K) for f in fs if 'face' in d or 'desc' in d}; t('and keeps the rest as they were', st and all(s2.get(k) == q for k, q in st.items()), len([k for k, q in st.items() if s2.get(k) != q])); clean(a, '0.9\'s pictures'); a.close()
+    a = App(home=h, prefs=None); up, p = shows(a, isroom); ok = a.until(lambda: os.path.isfile(K + '/border.png') and os.path.isfile(K + '/foes.json') and man() != x and not a.menu.E('kit.busy'), 60000, 500); y = man()
+    t('the new one adds the border\'s room%s, in %.0f s' % ('' if x.get('v') == 7 else ' and what lives where', time.time() - t1), ok and y['v'] == 8 and cnt() == n + (1 if x.get('v') == 7 else 2), (ok, cnt(), n, {k: q for k, q in y.items() if not isinstance(q, (dict, list))})); t('the border is the room from the start', up and p['pic'] == [240, 0, 1440, 1080], p)
+    s2 = {f: os.stat(os.path.join(d, f)).st_mtime_ns for d, _, fs in os.walk(K) for f in fs if 'face' in d or 'desc' in d}; t('and keeps the rest as they were', st and all(s2.get(k) == q for k, q in st.items()), len([k for k, q in st.items() if s2.get(k) != q])); clean(a, v + '\'s pictures'); a.close()
 
 
 # ---------------------------------------------------------------- the menu music

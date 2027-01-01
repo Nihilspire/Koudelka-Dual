@@ -96,6 +96,7 @@ int main(void) {
       else if (!strcmp(cmd,"dumpram")) { sscanf(line,"%*s %s",a1); uint8_t *r=retro_get_memory_data(RETRO_MEMORY_SYSTEM_RAM); FILE*f=fopen(a1,"wb"); fwrite(r,1,0x200000,f); fclose(f); puts("ok"); }
       /* stateBytes, as the safety save uses it: written to a file here so it can be loaded back with loadstate */
       else if (!strcmp(cmd,"statebytes")) { sscanf(line,"%*s %s",a1); Arr *r=(Arr*)J(stateBytes)(e,c); if(!r){puts("-1");continue;} FILE*f=fopen(a1,"wb"); fwrite(r->data,1,r->len,f); fclose(f); printf("%d\n",r->len); }
+      else if (!strcmp(cmd,"wide")) { x=-1; sscanf(line,"%*s %ld",&x); if(x>=0) J(setWide)(e,c,(jint)x); printf("%d %d %d\n", g_wide_cols, g_wide_kind, g_fb_wide); }   /* wide [COLUMNS]: room, kind, columns beside the last picture */
       else if (!strcmp(cmd,"quit")) { J(unload)(e,c); puts("bye"); break; }
       else puts("?");
    }

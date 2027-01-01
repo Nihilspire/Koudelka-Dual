@@ -30,7 +30,10 @@ final class Native {
     static native double sampleRate();
     /** The shape of the newest frame: the core's 4:3. */
     static native float aspect();
+    /** The newest frame unless lastSeq is its number: w << 16 | h, or 0. seqOut: its number, then the game's columns it has beside its own 320 (0: 4:3). */
     static native int copyFrame(ByteBuffer dst, int lastSeq, int[] seqOut);
+    /** WIDESCREEN (0.25): how many of the game's columns there's room for beside each other (WidePick.columns), 0 for off. From the next frame on. */
+    static native void setWide(int columns);
     static native int readAudio(short[] out);
     static native void unload();
 

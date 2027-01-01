@@ -93,6 +93,8 @@ const IDS = ['SLUS_010.51', 'SLUS_011.00', 'SLUS_011.01', 'SLUS_011.02'];
 function discNo(d) { for (let i = 0; i < 4; i++) if (d.has(IDS[i])) return i + 1; return 0; }
 
 /* the kit: the pictures the pages show. steps(d) lists them (so the menu can count them), make(d, name) makes one:
+   border (0.24): the room that lies beside the game (RoomBorder.java; the menu's PICTURE > BORDER), the picture of one camera (BORDER),
+     dot for dot as on the disc. cam/<sector> has the same one as a JPEG, which smears the finest colours, and here they show enlarged;
    title, word: the title picture and the wordmark (above);
    sacnoth (0.4): SACNOTH's card from the opening movie (MOVIE/SC00.STR, frame 140 of the 129-158 it holds still, after Infogrames'
      logo; kdstr.js), cut to its ink, its black made see-through (each pixel's alpha its brightest channel) so it lies on any ground;
@@ -113,7 +115,8 @@ function discNo(d) { for (let i = 0; i < 4; i++) if (d.has(IDS[i])) return i + 1
      entries). Each page is cut to the full width and down to 4 rows under its ink. Nine pages are blank (the "nothing equipped"
      items among them): the menu keeps them as {none: 1}.
    blank(p): nothing to see (every pixel clear or black); the menu keeps such a picture as {none: 1}, no file. */
-const KIT = ['title', 'word', 'sacnoth', 'card/0', 'card/1', 'card/2', 'face/0', 'face/1', 'face/2'];
+const BORDER = 'MDT/AZU/AZU01020.MDT';
+const KIT = ['border', 'title', 'word', 'sacnoth', 'card/0', 'card/1', 'card/2', 'face/0', 'face/1', 'face/2'];
 const MAP = () => G.KDMap || (typeof require !== 'undefined' ? require('./kdmap.js') : null);   /* the menu loads kdmap.js after this */
 function blank(p) { for (const c of p.rgba) if ((c >>> 24) && (c & 0xFFFFFF)) return false; return true; }
 /* the TX entries of a file whose entries each start a sector */
@@ -161,6 +164,7 @@ function unblack(p) { const rgba = new Uint32Array(p.w * p.h);
     rgba[i] = a < 3 ? 0 : (Math.round(r * 255 / a) | Math.round(g * 255 / a) << 8 | Math.round(b * 255 / a) << 16 | a << 24) >>> 0; }
   return { w: p.w, h: p.h, rgba }; }
 async function make(d, name) {
+  if (name === 'border') return await MAP().camOf(d, BORDER);
   if (/^card\/[0-2]$/.test(name)) {
     const k = +name.slice(5), s = tx(await d.read('MENU/TAROT.KD8'), k)[0];
     if (!s || s.w !== 128 || s.h !== 256) throw new Error('The tarot cards aren\'t where Koudelka keeps them.');
@@ -223,6 +227,6 @@ function jpg64(p, q) { const c = document.createElement('canvas'); c.width = p.w
   const x = c.getContext('2d'), im = x.createImageData(p.w, p.h); new Uint32Array(im.data.buffer).set(p.rgba); x.putImageData(im, 0, 0);
   return c.toDataURL('image/jpeg', q || 0.88).split(',')[1]; }
 
-const api = { iso, discNo, tex, tx, txSectors, blank, join, crop, inkBox, measure, unblack, steps, make, png64, jpg64, KIT, col, descs };
+const api = { iso, discNo, tex, tx, txSectors, blank, join, crop, inkBox, measure, unblack, steps, make, png64, jpg64, KIT, BORDER, col, descs };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else G.KDArt = api;
 })(typeof window !== 'undefined' ? window : globalThis);

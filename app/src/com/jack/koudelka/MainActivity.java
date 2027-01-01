@@ -85,7 +85,7 @@ public class MainActivity extends Activity implements TouchPad.Listener, Emu.Lis
         catch (Exception e) { android.util.Log.w("Dual", "focus frame stays on", e); }
     }
 
-    static final String VERSION = "0.23";
+    static final String VERSION = "0.25";
     /** Koudelka comes on four discs (prefs "disc1" to "disc4"). */
     static final int DISCS = 4;
     /** Files that can be chosen for a disc. */
@@ -128,7 +128,7 @@ public class MainActivity extends Activity implements TouchPad.Listener, Emu.Lis
     private static final long RESUME_MIN_FRAMES = 60 * 120;
     // save-state pictures: a buffer for the newest frame
     private ByteBuffer shotBuf;
-    private final int[] shotSeq = new int[1];
+    private final int[] shotSeq = new int[2];
 
     // input from each source; pushInput() combines them
     private int touchMask, touchLx, touchLy, touchRx, touchRy, padLx, padLy, padRx, padRy;
@@ -163,6 +163,7 @@ public class MainActivity extends Activity implements TouchPad.Listener, Emu.Lis
         pad.setListener(this);
         gamePane.addView(gameView, match());
         bezel = new BezelView(this, gameView);
+        bezel.setGen(genRoot());
         gamePane.addView(bezel, match());
         gamePane.addView(pad, match());
         cards = new CardView(this, gameView);   // over the touch pad; it takes no touches
@@ -214,7 +215,7 @@ public class MainActivity extends Activity implements TouchPad.Listener, Emu.Lis
         Native.init(sysDir.getAbsolutePath(), saveDir.getAbsolutePath());
         CrashReport.step("core started; storage permission " + (hasStorage() ? "given" : "not given") + ", folder " + CrashCollect.shortPath(baseDir));
         bezel.setFolder(new File(baseDir, "bezels"));
-        bezel.setStyle(prefs.getString("bezel", "window"));
+        bezel.setStyle(prefs.getString("bezel", RoomBorder.STYLE));
         applyCoreOptions();
         applyInputOptions();
         emu.setListener(this);
@@ -332,7 +333,7 @@ public class MainActivity extends Activity implements TouchPad.Listener, Emu.Lis
         setupDirs();
         Native.init(sysDir.getAbsolutePath(), saveDir.getAbsolutePath());
         bezel.setFolder(new File(baseDir, "bezels"));
-        bezel.setStyle(prefs.getString("bezel", "window"));
+        bezel.setStyle(prefs.getString("bezel", RoomBorder.STYLE));
         applyLayout();
         menuJs("refresh()");
         findDiscs(find);
@@ -563,13 +564,16 @@ public class MainActivity extends Activity implements TouchPad.Listener, Emu.Lis
     int padOpacity() { return Math.max(20, Math.min(100, prefs.getInt("opacity", 70))); }
     /** A default that changes with a version reaches an install that has the old one only through here (Dual Playbook 05): the pref
      *  "defaults" is the last version that has been through, so each step runs once. */
-    private static final int DEFAULTS = 14;
+    private static final int DEFAULTS = 24;
     private void upgradeDefaults() {
         if (prefs.getInt("defaults", 0) >= DEFAULTS) return;
         SharedPreferences.Editor e = prefs.edit();
         // Xenogears Dual 0.48 and before kept two booleans: an explicit OFF carries over, anything else starts on AUTO
         if (!prefs.contains("touchMode")) e.putInt("touchMode", prefs.contains("touch") && !prefs.getBoolean("touch", true) ? OFF : AUTO);
         if (!prefs.contains("stickMode")) e.putInt("stickMode", prefs.contains("stick") && !prefs.getBoolean("stick", true) ? OFF : AUTO);
+        // 0.24: BORDER is the room by default. Until then it was GAME WINDOW, so where that is stored it goes, this once. OFF and a player's own
+        // picture stay, and so does whatever is chosen from now on
+        if ("window".equals(prefs.getString("bezel", null))) e.remove("bezel");
         e.putInt("defaults", DEFAULTS).apply();
     }
     private final android.hardware.input.InputManager.InputDeviceListener padWatch = new android.hardware.input.InputManager.InputDeviceListener() {
@@ -654,13 +658,16 @@ public class MainActivity extends Activity implements TouchPad.Listener, Emu.Lis
         place(menu, gameAway ? whole : g);
         boolean portrait = g.height() > g.width() * 1.15f;
         gameView.alignTop = portrait && pad.getVisibility() == View.VISIBLE;
-        // (Xenogears Dual's widescreen hooks patch Xenogears' code, so they didn't come in the fork: Playbook 05's wide render
-        // is still to do for Koudelka, renders first)
+        int n = WidePick.columns(g.width(), g.height(), gameView.integerScale);    // WIDESCREEN (0.25): fights, the title and the other flat screens
+        wideHere = n > 0;
+        if (!prefs.getBoolean("wide", true)) n = 0;
+        if (n != wideN) { wideN = n; Native.setWide(n); }
         Rect area = bezel.pictureArea(g.width(), g.height(), gameView.alignTop);
         gameView.fitArea = area;
         int[] pic = gameView.gameRect(g.width(), g.height());
-        int frameB = area != null && "window".equals(bezel.style()) ? bezel.border(g.width(), g.height()) : 0;
-        pad.gameBottom = portrait ? pic[1] + pic[3] + frameB : 0;
+        pad.gameBottom = portrait ? pic[1] + pic[3] + bezel.below(g.width(), g.height(), pic) : 0;
+        if (n > 0) bezel.place(g.width(), g.height(), gameView.rect(g.width(), g.height(), n - WidePick.OWN));      // the other place it has: both are kept
+        bezel.place(g.width(), g.height(), pic);
         bezel.invalidate();
         pad.relayout();
         menuJs("layoutChanged()");
@@ -678,6 +685,9 @@ public class MainActivity extends Activity implements TouchPad.Listener, Emu.Lis
     int layoutPick() {
         return LayoutPick.pick(prefs.contains("layout"), prefs.getInt("layout", LayoutPick.AUTO), prefs.getBoolean("rails", false) || prefs.getBoolean("linkPanel", false));
     }
+    /** WIDESCREEN: the game's pane has room for a wide picture, and the columns the core was told (0: off, or no room) */
+    private volatile boolean wideHere;
+    private volatile int wideN;
     /** there are two places to swap: the Duo's halves, a second display, or this screen's two */
     boolean canSwap() { return spanned || prefs.getBoolean("link", true) && railMode == 0 && (presentation != null || linkOnPhone); }
     /** what's showing: 0 off, 1 Link's panel; read by Link's page and by RailPane */
@@ -956,7 +966,7 @@ public class MainActivity extends Activity implements TouchPad.Listener, Emu.Lis
         sessionStart = emu.frameCount;
         lastSafety = emu.frameCount;
         emu.paused = false;
-        CrashReport.step("game running: Disc " + (currentDisc() + 1) + (sessionFromSave ? ", from a state" : ", from the title"));
+        CrashReport.step("game running: Disc " + (currentDisc() + 1) + (sessionFromSave ? ", from a state" : ", from the title") + (wideN > 0 ? ", widescreen with " + wideN + " columns" : ""));
         emu.start();
         showMenu(false);
         applyLayout();
@@ -1223,7 +1233,15 @@ public class MainActivity extends Activity implements TouchPad.Listener, Emu.Lis
             if (shotBuf == null) shotBuf = ByteBuffer.allocateDirect(2048 * 1024 * 2).order(ByteOrder.nativeOrder());
             int wh = Native.copyFrame(shotBuf, Integer.MIN_VALUE, shotSeq);
             if (wh == 0) return null;
-            int w = wh >>> 16, h = wh & 0xffff;
+            int w = wh >>> 16, h = wh & 0xffff, more = shotSeq[1];
+            if (more > 0) {                                // a wide one without its sides (0.25): all of these pictures have one shape
+                byte[] line = new byte[(w - more) * 2];
+                for (int y = 0; y < h; y++) {
+                    shotBuf.position((y * w + more / 2) * 2); shotBuf.get(line);
+                    shotBuf.position(y * line.length); shotBuf.put(line);
+                }
+                w -= more;
+            }
             shotBuf.position(0);
             Bitmap src = Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565);
             src.copyPixelsFromBuffer(shotBuf);
@@ -2360,6 +2378,7 @@ public class MainActivity extends Activity implements TouchPad.Listener, Emu.Lis
                 o.put("linkOnPhone", linkOnPhone);
                 o.put("panel", railMode != 0);                     // 0.3: Link's panel is over the game, so the pause menu has LINK PANEL
                 o.put("canSwap", canSwap());                       // 0.14: there are two places to swap
+                o.put("wideHere", wideHere);                       // 0.25: the game's pane has room for WIDESCREEN
                 o.put("kit", new JSONObject().put("dir", genRoot().getAbsolutePath()).put("man", genText("kit/manifest.json")));   // 0.3: the pictures made from the disc
                 o.put("titleMusic", titleMusic.state);             // 0.14: none, working, ready or failed
                 o.put("customLink", new File(baseDir, "link/index.html").isFile());
@@ -2377,7 +2396,7 @@ public class MainActivity extends Activity implements TouchPad.Listener, Emu.Lis
                 o.put("codes", new JSONObject().put("hp", codeHp).put("foes", codeFoes).put("steps", codeSteps));
                 JSONObject opts = new JSONObject();
                 String[] bools = { "showAtStart:true", "stickDpad:true", "smooth:true", "integer:false",
-                        "hires:false", "hleBios:false", "link:true", "swapScreens:false", "muted:false", "resume:true",
+                        "hires:false", "wide:true", "hleBios:false", "link:true", "swapScreens:false", "muted:false", "resume:true",
                         "scene:true",     // 0.7: SYSTEM > MENU BACKDROP, the drawn night scene (on) or the title picture
                         "rewind:true", "overclock:true", "showFps:false", "devUnlock:false",
                         "music:true" };   // 0.14: GAMEPLAY > MENU MUSIC
@@ -2399,6 +2418,7 @@ public class MainActivity extends Activity implements TouchPad.Listener, Emu.Lis
                 o.put("bindMsg", bindMsg);
                 try { o.put("card", cardInfo()); } catch (Exception ignored) {}
                 o.put("bezel", bezel.style());
+                o.put("borderArt", bezel.hasRoom());               // 0.24: the room BORDER shows has been read from the disc
                 JSONArray bz = new JSONArray();
                 File[] bf = new File(baseDir, "bezels").listFiles();
                 if (bf != null) { Arrays.sort(bf); for (File f : bf) if (f.getName().toLowerCase(Locale.US).endsWith(".png")) bz.put(f.getName()); }
@@ -2415,7 +2435,12 @@ public class MainActivity extends Activity implements TouchPad.Listener, Emu.Lis
         // ---- the kit (0.3): the game's pictures the menu makes from the player's disc (kdart.js), under files/gen/kit
         @JavascriptInterface public String kitDir() { return genRoot().getAbsolutePath(); }
         @JavascriptInterface public String kitRead(String p) { return p != null && p.startsWith("kit/") ? genText(p) : ""; }
-        @JavascriptInterface public String kitWrite(String p, String b64) { return p != null && p.startsWith("kit/") ? genPut(p, b64) : "ERR:not the kit"; }
+        @JavascriptInterface public String kitWrite(String p, String b64) {
+            if (p == null || !p.startsWith("kit/")) return "ERR:not the kit";
+            String r = genPut(p, b64);
+            if (r.equals("ok") && RoomBorder.isArt(p)) ui.post(new Runnable() { public void run() { if (bezel.roomCame()) { applyLayout(); menuJs("refresh()"); } } });   // 0.24: the border's room
+            return r;
+        }
         @JavascriptInterface public void kitClear() { try { delTree(genPath("kit")); } catch (Exception ignored) {} }
 
         // ---- the menu music (0.14): the page makes it from the disc and sends it in pieces, then says when it should be heard. musicBegin: the
@@ -2609,7 +2634,7 @@ public class MainActivity extends Activity implements TouchPad.Listener, Emu.Lis
                 applyInputOptions();
                 if (key.equals("hires") || key.equals("hleBios")) applyCoreOptions();
                 if (key.equals("rewind")) applyRewind();
-                if (key.equals("link") || key.equals("swapScreens") || key.equals("touch") || key.equals("hires")) applyLayout();
+                if (key.equals("link") || key.equals("swapScreens") || key.equals("touch") || key.equals("hires") || key.equals("integer") || key.equals("wide")) applyLayout();   // integer: the picture's place, so the border's and the touch pad's too
             }});
         }
 
@@ -2677,7 +2702,7 @@ public class MainActivity extends Activity implements TouchPad.Listener, Emu.Lis
         @JavascriptInterface public void importSeen() { importWaits = false; }
         @JavascriptInterface public void exportSave() { ui.post(new Runnable() { public void run() { MainActivity.this.exportSave(); } }); }
 
-        /** off | window | a PNG in the bezels folder */
+        /** room | off | window | a PNG in the bezels folder */
         @JavascriptInterface public void setBezel(final String style) {
             prefs.edit().putString("bezel", style).apply();
             ui.post(new Runnable() { public void run() { bezel.setStyle(style); applyLayout(); menuJs("refresh()"); } });

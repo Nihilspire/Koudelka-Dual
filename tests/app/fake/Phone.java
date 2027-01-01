@@ -154,6 +154,7 @@ public final class Phone {
         int l, t, r, b, vis; boolean laid, canFocus, canFocusTouch; Win win;
         CharSequence text = ""; float size = 14; final int[] pad = new int[4]; final ArrayList<View.OnLayoutChangeListener> onLaid = new ArrayList<>(); View.OnClickListener click;
         View target;                                            // the child a touch went to
+        volatile BufferedImage shown;                           // the border: what it drew last, which is what the screen shows
         V(View v, Context c) { this.v = v; ctx = c; }
         static V of(View x) { return Phone.of(x); }
         int w() { return r - l; }
@@ -173,7 +174,7 @@ public final class Phone {
         V s = V.of(x);
         int ol = s.l, ot = s.t, or = s.r, ob = s.b;
         s.l = l; s.t = t; s.r = r; s.b = b; s.laid = true;
-        if (r - l != or - ol || b - t != ob - ot) x.onSizeChanged(r - l, b - t, or - ol, ob - ot);
+        if (r - l != or - ol || b - t != ob - ot) { x.onSizeChanged(r - l, b - t, or - ol, ob - ot); if (keeps(x)) redraw(x, 0); }
         for (View k : s.kids.toArray(new View[0])) {
             V c = V.of(k);
             if (c.vis == View.GONE) continue;
@@ -758,6 +759,7 @@ public final class Phone {
             Win w = winOf((View) o);
             checkFocus(w);
             askLayout();
+            if (keeps((View) o)) redraw((View) o, 0);
             return null;
         });
         on("View.getVisibility", (o, a) -> V.of((View) o).vis);
@@ -1009,7 +1011,10 @@ public final class Phone {
         on("Intent.putExtra", (o, a) -> { @SuppressWarnings("unchecked") Map<String, Object> m = (Map<String, Object>) Fake.bag(o).computeIfAbsent("$extras", k -> new HashMap<String, Object>()); m.put((String) a[0], a[1]); return o; });
 
         // ---- pictures
-        on("Bitmap.createBitmap", (o, a) -> { if (a.length == 3 && a[0] instanceof Integer w && a[1] instanceof Integer h) return bitmap(new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB)); throw new UnsupportedOperationException("createBitmap"); });
+        on("Bitmap.createBitmap", (o, a) -> { if (a.length == 3 && a[0] instanceof Integer w && a[1] instanceof Integer h) return bitmap(new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB));
+            if (a.length == 4 && a[0] instanceof int[] c && a[1] instanceof Integer w && a[2] instanceof Integer h) { BufferedImage m = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB); m.setRGB(0, 0, w, h, c, 0, w); return bitmap(m); }
+            throw new UnsupportedOperationException("createBitmap"); });
+        on("Bitmap.getPixels", (o, a) -> { im(o).getRGB((Integer) a[3], (Integer) a[4], (Integer) a[5], (Integer) a[6], (int[]) a[0], (Integer) a[1], (Integer) a[2]); return null; });
         on("Bitmap.createScaledBitmap", (o, a) -> {
             BufferedImage s = im(a[0]), d = new BufferedImage((Integer) a[1], (Integer) a[2], BufferedImage.TYPE_INT_ARGB);
             java.awt.Graphics2D g = d.createGraphics();
@@ -1035,8 +1040,63 @@ public final class Phone {
             java.awt.Graphics2D g = d.createGraphics(); g.drawImage(s, 0, 0, null); g.dispose();
             return javax.imageio.ImageIO.write(d, jpg ? "jpg" : "png", (OutputStream) a[2]);
         });
-        on("BitmapFactory.decodeFile", (o, a) -> { File f = new File((String) a[0]); return f.isFile() ? decoded(javax.imageio.ImageIO.read(f), a.length > 1 ? (BitmapFactory.Options) a[1] : null) : null; });
+        on("BitmapFactory.decodeFile", (o, a) -> { File f = new File((String) a[0]); if (!f.isFile()) return null;
+            try { return decoded(javax.imageio.ImageIO.read(f), a.length > 1 ? (BitmapFactory.Options) a[1] : null); } catch (IOException | RuntimeException broken) { return null; } });    // no picture, or half of one: null, as on Android
         on("BitmapFactory.decodeByteArray", (o, a) -> decoded(javax.imageio.ImageIO.read(new ByteArrayInputStream((byte[]) a[0], (Integer) a[1], (Integer) a[2])), null));
+    }
+
+    // ---- a canvas that keeps what's drawn: over a Bitmap, or for the "pane" command. One over nothing shows nothing. Only what BezelView uses is drawn
+    static final class Pen implements Has {
+        final Map<String, Object> bag = new Fake.Bag(); public Map<String, Object> bag() { return bag; }
+        final BufferedImage m; private java.awt.Graphics2D g; private final ArrayDeque<java.awt.Graphics2D> saved = new ArrayDeque<>();
+        Pen(BufferedImage m) { this.m = m; g = m.createGraphics(); g.setClip(0, 0, m.getWidth(), m.getHeight()); }
+    }
+    private static Pen pen(Object c) { return ((Thing) c).$get() instanceof Pen p ? p : null; }
+    private static java.awt.Rectangle box(Object o) { Rect r = (Rect) o; return new java.awt.Rectangle(r.left, r.top, r.right - r.left, r.bottom - r.top); }
+    private static java.awt.Color[] colours(Object c) { return Arrays.stream((int[]) c).mapToObj(x -> new java.awt.Color(x, true)).toArray(java.awt.Color[]::new); }
+    private static float[] stops(Object f, int n) { if (f != null) return (float[]) f; float[] s = new float[n]; for (int i = 0; i < n; i++) s[i] = i / (n - 1f); return s; }
+    private static java.awt.geom.Path2D.Float path(Object o) { return (java.awt.geom.Path2D.Float) Fake.bag(o).computeIfAbsent("$is", k -> new java.awt.geom.Path2D.Float()); }
+    /** a Paint's colours: its shader's, or the one it has */
+    private static java.awt.Paint ink(Object p) {
+        Object s = Fake.bag(p).get("Shader"), c = Fake.bag(p).get("Color");
+        return s != null ? (java.awt.Paint) Fake.bag(s).get("$is") : new java.awt.Color(c instanceof Integer i ? i : 0xFF000000, true);
+    }
+    static {
+        on("Canvas.<init>", (o, a) -> { if (a.length == 1 && a[0] instanceof Bitmap) ((Thing) o).$set(new Pen(im(a[0]))); return null; });
+        on("Canvas.save", (o, a) -> { Pen p = pen(o); if (p != null) { p.saved.push(p.g); p.g = (java.awt.Graphics2D) p.g.create(); } return 1; });
+        on("Canvas.restore", (o, a) -> { Pen p = pen(o); if (p != null) p.g = p.saved.pop(); return null; });      // one too many is an error, as on Android
+        on("Canvas.clipRect", (o, a) -> {
+            Pen p = pen(o); if (p == null) return true;
+            if (a.length != 2 || a[1] != Region.Op.DIFFERENCE) throw new UnsupportedOperationException("clipRect");
+            java.awt.geom.Area c = new java.awt.geom.Area(p.g.getClip()); c.subtract(new java.awt.geom.Area(box(a[0]))); p.g.setClip(c); return true;
+        });
+        on("RadialGradient.<init>", (o, a) -> { Fake.bag(o).put("$is", new java.awt.RadialGradientPaint((Float) a[0], (Float) a[1], (Float) a[2], stops(a[4], ((int[]) a[3]).length), colours(a[3]))); return null; });
+        on("LinearGradient.<init>", (o, a) -> { Fake.bag(o).put("$is", new java.awt.LinearGradientPaint((Float) a[0], (Float) a[1], (Float) a[2], (Float) a[3], stops(a[5], ((int[]) a[4]).length), colours(a[4]))); return null; });
+        on("Path.setFillType", (o, a) -> { path(o).setWindingRule(a[0] == Path.FillType.EVEN_ODD ? java.awt.geom.Path2D.WIND_EVEN_ODD : java.awt.geom.Path2D.WIND_NON_ZERO); return null; });
+        on("Path.addRoundRect", (o, a) -> { RectF r = (RectF) a[0]; path(o).append(new java.awt.geom.RoundRectangle2D.Float(r.left, r.top, r.right - r.left, r.bottom - r.top, 2 * (Float) a[1], 2 * (Float) a[2]), false); return null; });
+        on("Canvas.drawPath", (o, a) -> {
+            Pen p = pen(o); if (p == null) return null;
+            p.g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+            p.g.setPaint(ink(a[1])); p.g.fill(path(a[0])); return null;
+        });
+        on("Canvas.drawRect", (o, a) -> {
+            Pen p = pen(o); if (p == null) return null;
+            p.g.setPaint(ink(a[4])); p.g.fill(new java.awt.geom.Rectangle2D.Float((Float) a[0], (Float) a[1], (Float) a[2] - (Float) a[0], (Float) a[3] - (Float) a[1])); return null;
+        });
+        on("Canvas.drawBitmap", (o, a) -> {
+            Pen p = pen(o); if (p == null) return null;
+            BufferedImage s = im(a[0]);
+            if (a[1] instanceof Float x) { p.g.drawImage(s, Math.round(x), Math.round((Float) a[2]), null); return null; }                             // as large as it is
+            java.awt.Rectangle f = a[1] == null ? new java.awt.Rectangle(0, 0, s.getWidth(), s.getHeight()) : box(a[1]);
+            java.awt.Rectangle t = a[2] instanceof RectF r ? new java.awt.Rectangle(Math.round(r.left), Math.round(r.top), Math.round(r.right) - Math.round(r.left), Math.round(r.bottom) - Math.round(r.top)) : box(a[2]);
+            p.g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, a[3] != null ? java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR : java.awt.RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+            p.g.drawImage(s, t.x, t.y, t.x + t.width, t.y + t.height, f.x, f.y, f.x + f.width, f.y + f.height, null); return null;
+        });
+    }
+    /** What a view draws by itself at this size, whether or not it shows. */
+    static BufferedImage drawnBy(View v, int w, int h) {
+        Canvas c = new Canvas(); Pen p = new Pen(new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB)); ((Thing) c).$set(p);
+        v.onDraw(c); if (!p.saved.isEmpty()) throw new IllegalStateException("save without restore"); return p.m;
     }
 
     // ---- helpers for the above
@@ -1067,13 +1127,15 @@ public final class Phone {
         if (p != null) { p.outWidth = m == null ? -1 : m.getWidth(); p.outHeight = m == null ? -1 : m.getHeight(); if (p.inJustDecodeBounds) return null; }
         return m == null ? null : bitmap(m);
     }
-    /** a view asked to be drawn again: its own drawing runs on the next frame with a canvas that shows nothing, so an error in it is seen */
+    /** a view asked to be drawn again: its own drawing runs on the next frame, so an error in it is seen. The border's is kept, and that is what the screen shows until the border is asked again,
+     *  gets another size or comes back into sight, as on Android; any other view draws on a canvas that shows nothing */
     private static final Set<View> dirty = Collections.newSetFromMap(new IdentityHashMap<>());
     private static final Canvas CANVAS = new Canvas();
     private static void redraw(View v, long delay) {
         synchronized (dirty) { if (delay == 0 && !dirty.add(v)) return; }
-        post(Phone.class, () -> { synchronized (dirty) { dirty.remove(v); } if (seen(v) && V.of(v).w() > 0 && V.of(v).h() > 0) { v.onDraw(CANVAS); drawn++; } }, Math.max(16, delay));
+        post(Phone.class, () -> { synchronized (dirty) { dirty.remove(v); } V s = V.of(v); if (seen(v) && s.w() > 0 && s.h() > 0) { if (keeps(v)) s.shown = drawnBy(v, s.w(), s.h()); else v.onDraw(CANVAS); drawn++; } }, Math.max(16, delay));
     }
+    private static boolean keeps(View v) { return v.getClass().getSimpleName().equals("BezelView"); }
     static volatile long drawn;
 
     /** a text box's text */

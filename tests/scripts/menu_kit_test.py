@@ -9,6 +9,7 @@ A stand-in for the app reads the real disc for the page (App.raDiscRead, through
 byte range) and keeps what the page writes in a folder that is deleted at the end. Checked by numbers only (sizes, counts); the
 pictures are never shown or kept.
 0.14: kit version 7 adds kit/foes.json (what lives in each room); a version 5 or 6 kit (0.8 to 0.13) gets only that and its names, no picture again.
+0.24: version 8 adds the room beside the game (border), made before all else; a version 5 to 7 kit gets only that picture (and 5 and 6 what 7 brought).
    python3 menu_kit_test.py [a | b | c]   (three parts, for running side by side; needs $KOUDELKA_WORK/disc/disc1.chd, default ~/koudelka-work)"""
 import base64, json, os, shutil, struct, sys, tempfile, threading, time
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
@@ -24,6 +25,14 @@ FILES = {'0': DISC1, '1': DISC1, '2': DISC1, '3': DISC1}
 reads = [0]
 PARTS = sys.argv[1:] or ['a', 'b', 'c']
 
+def piece(f, off, n):   # WSL's way to the Windows drive now and then has no memory in one piece for a read (ENOMEM). That's this PC's trouble, not the page's: ask again
+    for go in range(10):
+        try:
+            with open(f, 'rb') as fh: fh.seek(off); return fh.read(n)
+        except OSError as e:
+            if e.errno != 12 or go == 9: raise
+            time.sleep(.2)
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def cors(self):
@@ -36,8 +45,7 @@ class H(BaseHTTPRequestHandler):
         elif u.path == '/gen':
             g = os.path.join(GEN, q['p'][0]); body = open(g, 'rb').read() if q['p'][0].startswith('kit/') and '..' not in q['p'][0] and os.path.isfile(g) else b''
         else:
-            off, n = int(q['off'][0]), int(q['len'][0]); reads[0] += 1
-            with open(f, 'rb') as fh: fh.seek(off); body = base64.b64encode(fh.read(n))
+            off, n = int(q['off'][0]), int(q['len'][0]); reads[0] += 1; body = base64.b64encode(piece(f, off, n))
         self.send_response(200); self.cors(); self.send_header('Content-Length', str(len(body))); self.end_headers(); self.wfile.write(body)
     def do_POST(self):  # /write?p=kit/title.png, the body base64: as MainActivity.genPut, whole or not at all
         u = urlparse(self.path); p = parse_qs(u.query)['p'][0]; b = self.rfile.read(int(self.headers['Content-Length']))
@@ -135,14 +143,14 @@ def part_a(page, label, keys, line, press, wait_kit):
         pg.evaluate("refresh()")
         check('the kit starts by itself', pg.evaluate("kit.busy||!!kit.man"))
         t_kit = time.time(); done = wait_kit(pg, 300); t_kit = time.time() - t_kit
-        check('784 pictures counted: title, wordmark, SACNOTH, 3 tarot cards, 3 faces, 121 enemies, 136 items, 288 cameras, 230 description pages (%.0f s)' % t_kit, pg.evaluate("kit.of") == 784 and pg.evaluate("kit.n") == 784, pg.evaluate("[kit.n,kit.of]"))
+        check('785 pictures counted: the border\'s room, title, wordmark, SACNOTH, 3 tarot cards, 3 faces, 121 enemies, 136 items, 288 cameras, 230 description pages (%.0f s)' % t_kit, pg.evaluate("kit.of") == 785 and pg.evaluate("kit.n") == 785, pg.evaluate("[kit.n,kit.of]"))
         man = pg.evaluate("kit.man")
-        check('the kit is made, version 7, with the map and what lives in each room', done and man and man.get('v') == 7 and man.get('map') == 1 and man.get('foes') == 1 and not pg.evaluate("kit.err"), pg.evaluate("kit.err"))
+        check('the kit is made, version 8, with the map and what lives in each room', done and man and man.get('v') == 8 and man.get('map') == 1 and man.get('foes') == 1 and not pg.evaluate("kit.err"), pg.evaluate("kit.err"))
         check('it read the disc through the app', reads[0] > 0, '%d reads' % reads[0])
         check('132 named items keyed by ID, without unused records', len(man.get('items',{}))==132 and '116' not in man['items'] and '1' in man['items'] and '12' in man['items'])
         pics = (man or {}).get('pics', {})
         of = lambda pre: [k for k in pics if k.startswith(pre)]
-        check('the manifest names Disc 1 and every picture\'s size (the 784 and 92 plans)', man and man['disc'] == 1 and len(pics) == 876 and pics['title'] == {'w': 291, 'h': 220} and pics['word'] == {'w': 156, 'h': 23}
+        check('the manifest names Disc 1 and every picture\'s size (the 785 and 92 plans)', man and man['disc'] == 1 and len(pics) == 877 and pics['border'] == {'w': 320, 'h': 240} and pics['title'] == {'w': 291, 'h': 220} and pics['word'] == {'w': 156, 'h': 23}
               and pics['sacnoth'] == {'w': 275, 'h': 48} and all(pics['card/%d' % i] == {'w': 52, 'h': 96} and pics['face/%d' % i] == {'w': 32, 'h': 40} for i in range(3))
               and 'foe/114' in pics and len(of('foe/')) == 121 and len(of('it/')) == 136 and all(pics[k] == {'w': 128, 'h': 128} for k in of('it/') if k not in ('it/115', 'it/118', 'it/120'))
               and all(pics['it/%d' % i] == {'w': 128, 'h': 128, 'none': 1} for i in (115, 118, 120)) and pics['cam/50702'] == {'w': 320, 'h': 240, 'none': 1}
@@ -155,10 +163,10 @@ def part_a(page, label, keys, line, press, wait_kit):
         sizes_ok = all(pic_size(k, v) == (v['w'], v['h']) for k, v in pics.items() if not v.get('none'))
         none_ok = not [k for k, v in pics.items() if v.get('none') and [x for x in files if x.startswith('kit/' + k + '.')]]
         kb = sum(os.path.getsize(os.path.join(GEN, x)) for x in files) // 1024
-        check('the plans as the map is made, then the map, what lives in each room, then the pictures (whole PNGs and JPEGs of those sizes; the 13 blank ones no file), each written once, the manifest last (%d KB)' % kb,
-              sizes_ok and none_ok and len(writes) == 866 and len(set(writes)) == 866 and all(w.startswith('kit/room/') and w.endswith('.png') for w in writes[:92])
-              and writes[92:97] == ['kit/map.json', 'kit/foes.json', 'kit/title.png', 'kit/word.png', 'kit/sacnoth.png'] and writes[-1] == 'kit/manifest.json' and len(files) == 866
-              and json.load(open(os.path.join(GEN, 'kit', 'manifest.json')))['v'] == 7 and not [x for x in files if x.endswith('.part')], (len(writes), len(files)))
+        check('the border\'s room before all else, the plans as the map is made, then the map, what lives in each room, then the pictures (whole PNGs and JPEGs of those sizes; the 13 blank ones no file), each written once, the manifest last (%d KB)' % kb,
+              sizes_ok and none_ok and len(writes) == 867 and len(set(writes)) == 867 and writes[0] == 'kit/border.png' and all(w.startswith('kit/room/') and w.endswith('.png') for w in writes[1:93])
+              and writes[93:98] == ['kit/map.json', 'kit/foes.json', 'kit/title.png', 'kit/word.png', 'kit/sacnoth.png'] and writes[-1] == 'kit/manifest.json' and len(files) == 867
+              and json.load(open(os.path.join(GEN, 'kit', 'manifest.json')))['v'] == 8 and not [x for x in files if x.endswith('.part')], (len(writes), len(files)))
         mp = json.load(open(os.path.join(GEN, 'kit', 'map.json')))
         check('the map: 92 rooms with their floors, exits, seen flags and plans, 99 items, 9 save points', mp.get('v') == 2 and len(mp['rooms']) == 92 and all(r['tris'] and r['seen'] is not None for r in mp['rooms'].values())
               and all(r.get('plan') and pics.get('room/' + k) == {'w': r['plan']['w'], 'h': r['plan']['h']} for k, r in mp['rooms'].items())
@@ -194,12 +202,12 @@ def part_a(page, label, keys, line, press, wait_kit):
         for _ in range(1200):
             if pg.evaluate("kit.n") >= 5: break
             pg.wait_for_timeout(100)
-        check('  on the launcher too, with its title and the count', up() and pg.evaluate("!!document.querySelector('#s-launch img.logo')&&!document.querySelector('#s-launch .tlogo')") and 'DISC PICTURES ' in line(pg) and '/784' in line(pg), line(pg))
+        check('  on the launcher too, with its title and the count', up() and pg.evaluate("!!document.querySelector('#s-launch img.logo')&&!document.querySelector('#s-launch .tlogo')") and 'DISC PICTURES ' in line(pg) and '/785' in line(pg), line(pg))
         pg.evaluate("window.__up=false"); wait_kit(pg); pg.wait_for_timeout(200); n = pg.evaluate("kit.n")
-        check('  the game started half way: it stops there, the old pictures and their list as they were', 5 <= n < 784 and up() and pg.evaluate("kit.man.t") == t1 and json.load(open(os.path.join(GEN, 'kit', 'manifest.json')))['t'] == t1, n)
+        check('  the game started half way: it stops there, the old pictures and their list as they were', 5 <= n < 785 and up() and pg.evaluate("kit.man.t") == t1 and json.load(open(os.path.join(GEN, 'kit', 'manifest.json')))['t'] == t1, n)
         pg.evaluate("window.__up=true;refresh()"); done = wait_kit(pg, 300)
         pg.evaluate("go('s-settings')"); pg.wait_for_timeout(100); pg.evaluate("go('s-system')"); pg.wait_for_timeout(200)
-        check('  back in the menu: made again, whole', done and pg.evaluate("kit.man&&kit.man.t") != t1 and reads[0] > n0 and label(pg, 'kit') == 'DISC PICTURES: MADE' and pg.evaluate("Object.keys(kit.man.pics).length") == 876)
+        check('  back in the menu: made again, whole', done and pg.evaluate("kit.man&&kit.man.t") != t1 and reads[0] > n0 and label(pg, 'kit') == 'DISC PICTURES: MADE' and pg.evaluate("Object.keys(kit.man.pics).length") == 877)
         man = pg.evaluate("kit.man")
 
         # the disc page: four rows, START GAME BOOTS steps through the chosen discs
@@ -231,27 +239,31 @@ def part_b(page, label, keys, line, press, wait_kit):
         check('a 0.5 kit (version 3) isn\'t used meanwhile', not pg.evaluate("kitUrl('title')"))
         done = wait_kit(pg, 300)
         man = pg.evaluate("kit.man")
-        check('a kit from an older version is made again by itself', done and man and man['v'] == 7 and reads[0] > n0 and len(man['pics']) == 876 and any(k.startswith('cam/') for k in man['pics']))
+        check('a kit from an older version is made again by itself', done and man and man['v'] == 8 and reads[0] > n0 and len(man['pics']) == 877 and any(k.startswith('cam/') for k in man['pics']))
         pg.close()
 
-        # 0.8: a version 4 kit (0.6, 0.7) keeps its pictures and map: only the 230 description pages are made (221 files), then the manifest
-        v4 = {'v': 4, 't': 2, 'disc': 1, 'map': 1, 'pics': {k: v for k, v in man['pics'].items() if not k.startswith('desc/')}}
+        # 0.8: a version 4 kit (0.6, 0.7) keeps its pictures and map: only the border's room (0.24) and the 230 description pages are made (221 files), then the manifest
+        v4 = {'v': 4, 't': 2, 'disc': 1, 'map': 1, 'pics': {k: v for k, v in man['pics'].items() if not k.startswith('desc/') and k != 'border'}}
         pg = page(state(discs=4, man=json.dumps(v4)))
         pg.evaluate("refresh()")
         pg.wait_for_timeout(300)
         check('a version 4 kit stays up (the title picture behind the launcher) while the descriptions are made', pg.evaluate("kit.busy&&!!kitUrl('title')&&document.body.classList.contains('kit')"))
         done = wait_kit(pg, 300)
         w = pg.evaluate("__calls.filter(c=>c[0]==='kitWrite').map(c=>c[1])")
-        check('a version 4 kit: only the descriptions made (221 files, no map, plans, cameras or items again), counted on from 554 of 784, and what lives in each room, then the manifest (version 7)',
-              done and pg.evaluate("kit.man&&kit.man.v") == 7 and pg.evaluate("kit.of") == 784 and len(w) == 223 and w[0] == 'kit/foes.json' and all(x.startswith('kit/desc/') for x in w[1:-1]) and w[-1] == 'kit/manifest.json'
-              and len(pg.evaluate("Object.keys(kit.man.pics)")) == 876, (len(w), w[:2], pg.evaluate("[kit.n,kit.of]")))
+        check('a version 4 kit: only the border\'s room and the descriptions made (221 files, no map, plans, cameras or items again), counted on from 555 of 785, and what lives in each room, then the manifest (version 8)',
+              done and pg.evaluate("kit.man&&kit.man.v") == 8 and pg.evaluate("kit.of") == 785 and len(w) == 224 and w[:2] == ['kit/border.png', 'kit/foes.json'] and all(x.startswith('kit/desc/') for x in w[2:-1]) and w[-1] == 'kit/manifest.json'
+              and len(pg.evaluate("Object.keys(kit.man.pics)")) == 877, (len(w), w[:2], pg.evaluate("[kit.n,kit.of]")))
         pg.close()
-        # 0.14: 0.8's and 0.9's kit (version 5) and 0.10 to 0.13's (6) have every picture: only the names and what lives in each room, in a few seconds
-        for v in (5, 6):
-            os.remove(os.path.join(GEN, 'kit', 'foes.json')); pg = page(state(discs=4, man=json.dumps(dict(man, v=v, t=v, items={}, foes=0)))); t0 = time.time(); pg.evaluate("refresh()")
+        # 0.14: 0.8's and 0.9's kit (version 5) and 0.10 to 0.13's (6) lack one picture, the border's: only that, the names and what lives in each room, in a few seconds. 0.24: 0.14's to
+        # 0.23's (7) has the names and the rooms' lists as well: that one picture, and little of the disc is read for it
+        for v in (5, 6, 7):
+            old = dict(man, v=v, t=v, pics={k: x for k, x in man['pics'].items() if k != 'border'}, **({} if v == 7 else {'items': {}, 'foes': 0})); n0 = reads[0]
+            for x in ['border.png'] + ['foes.json'] * (v < 7): os.remove(os.path.join(GEN, 'kit', x))
+            pg = page(state(discs=4, man=json.dumps(old))); t0 = time.time(); pg.evaluate("refresh()")
             up = pg.evaluate("!!kitUrl('title')"); done = wait_kit(pg, 60); w = pg.evaluate("__calls.filter(c=>c[0]==='kitWrite').map(c=>c[1])"); m = pg.evaluate("kit.man")
-            check('a version %d kit: only what lives in each room and the names (%.0f s), the pictures up meanwhile and none made again' % (v, time.time() - t0),
-                  done and up and w == ['kit/foes.json', 'kit/manifest.json'] and m['v'] == 7 and m['foes'] == 1 and len(m['items']) == 132 and len(m['pics']) == 876, (w[:4], m and m.get('v')))
+            check('a version %d kit: only the border\'s room%s (%.1f s, %d reads), the pictures up meanwhile and none made again' % (v, '' if v == 7 else ', what lives in each room and the names', time.time() - t0, reads[0] - n0),
+                  done and up and w == ['kit/border.png'] + ['kit/foes.json'] * (v < 7) + ['kit/manifest.json'] and m['v'] == 8 and m['foes'] == 1 and len(m['items']) == 132 and len(m['pics']) == 877
+                  and (v < 7 or reads[0] - n0 < 250), (w[:4], m and m.get('v'), reads[0] - n0))
             pg.close()
         f = json.load(open(os.path.join(GEN, 'kit', 'foes.json')))
         check('what lives in each room: written whole, by room', isinstance(f, dict) and len(json.dumps(f)) > 2000, list(f)[:5])
@@ -268,15 +280,15 @@ def part_c(page, label, keys, line, press, wait_kit):
             pg.wait_for_timeout(50)
         pg.evaluate("window.__up=false"); wait_kit(pg); pg.wait_for_timeout(200)
         n_stop = pg.evaluate("kit.n")
-        check('the game on: it stops part way, no error, no manifest yet', 20 <= n_stop < 784 and not pg.evaluate("kit.err") and not pg.evaluate("kit.man")
+        check('the game on: it stops part way, no error, no manifest yet', 20 <= n_stop < 785 and not pg.evaluate("kit.err") and not pg.evaluate("kit.man")
               and not pg.evaluate("__calls.some(c=>c[0]==='kitWrite'&&c[1]==='kit/manifest.json')"), n_stop)
         check('the map was made before the pictures, once', pg.evaluate("__calls.filter(c=>c[0]==='kitWrite'&&c[1]==='kit/map.json').length") == 1)
-        check('the launcher still says how far it got', ('DISC PICTURES %d/784' % n_stop) in line(pg) or n_stop == pg.evaluate("kit.n"), line(pg))
+        check('the launcher still says how far it got', ('DISC PICTURES %d/785' % n_stop) in line(pg) or n_stop == pg.evaluate("kit.n"), line(pg))
         pg.evaluate("window.__up=true;refresh()"); done = wait_kit(pg, 300)
         w = pg.evaluate("__calls.filter(c=>c[0]==='kitWrite').map(c=>c[1])")
         man = pg.evaluate("kit.man")
-        check('back in the menu: it carries on (the map and plans not made again), each picture written once, then the manifest', done and man and man['v'] == 7 and len(w) == 867 and len(set(w)) == 866 and w.count('kit/foes.json') == 2
-              and len(pg.evaluate("Object.keys(kit.man.pics)")) == 876, (len(w), len(set(w))))
+        check('back in the menu: it carries on (the map and plans not made again), each picture written once, then the manifest', done and man and man['v'] == 8 and len(w) == 868 and len(set(w)) == 867 and w.count('kit/foes.json') == 2
+              and len(pg.evaluate("Object.keys(kit.man.pics)")) == 877, (len(w), len(set(w))))
         pg.close()
 
         # ---- the pause menu: INSERT DISC n for the next chosen disc, OTHER DISC steps it

@@ -14,11 +14,13 @@ import javax.microedition.khronos.opengles.GL10;
 /** Draws the newest core frame as a textured quad, aspect-correct. */
 final class GameView extends GLSurfaceView implements GLSurfaceView.Renderer {
     private final ByteBuffer frame = ByteBuffer.allocateDirect(2048 * 1024 * 2).order(ByteOrder.nativeOrder());
-    private final int[] seq = new int[1];
+    private final int[] seq = new int[2];
     private int lastSeq = -1;
     private int tex, prog, aPos, aUv, texW, texH, frameW = 0, frameH = 0;
-    /** The shape the frame on screen was drawn for (Native.aspect when it was copied); 0 before the first frame. */
+    /** The shape of the game's own picture (Native.aspect when the frame on screen was copied); 0 before the first frame. */
     volatile float frameAspect = 0;
+    /** WIDESCREEN (0.25): the columns the frame on screen has beside the game's own 320, both sides together; 0: it's the game's own picture. */
+    private volatile int beside = 0;
     private int viewW, viewH;
     private FloatBuffer quad;
     volatile boolean smooth = true;
@@ -91,9 +93,11 @@ final class GameView extends GLSurfaceView implements GLSurfaceView.Renderer {
             } else {
                 GLES20.glTexSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, w, h, GLES20.GL_RGB, GLES20.GL_UNSIGNED_SHORT_5_6_5, frame);
             }
-            float a = Native.aspect();    // the shape this frame was drawn for: 16:9 while widescreen draws it wide
-            if (w != frameW || h != frameH || a != frameAspect) { Runnable r = onPictureChanged; if (r != null) post(r); }
-            frameW = w; frameH = h; frameAspect = a;
+            float a = Native.aspect();
+            int more = seq[1];
+            boolean other = w != frameW || h != frameH || a != frameAspect || more != beside;
+            frameW = w; frameH = h; frameAspect = a; beside = more;
+            if (other) { Runnable r = onPictureChanged; if (r != null) post(r); }      // after they're set: it reads them on another thread
         }
         int filt = smooth ? GLES20.GL_LINEAR : GLES20.GL_NEAREST;
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, filt);
@@ -119,26 +123,38 @@ final class GameView extends GLSurfaceView implements GLSurfaceView.Renderer {
     }
 
     // ---- where the picture goes: aspect-correct, inside the bezel's area, optionally whole-number scaled
+    /** The frame on screen is a wide one. */
+    boolean wide() { return beside > 0; }
     /** x, y (from top), w, h of the picture inside a view of the given size. */
-    int[] gameRect(int vw, int vh) {
+    int[] gameRect(int vw, int vh) { return rect(vw, vh, beside); }
+    /** The same for a picture with so many columns beside the game's own. A wide one has the whole view (the gold frame and a player's own border are
+     *  made for 4:3, and stay away meanwhile), and can reach a dot or three past its left and right edges. */
+    int[] rect(int vw, int vh, int more) {
+        if (more > 0) {
+            int[] r = fit(vw, vh, WidePick.ROWS);
+            r[2] = WidePick.across(r[3], more);
+            r[0] = (vw - r[2]) / 2;
+            return r;
+        }
         android.graphics.Rect a = fitArea;
         if (a != null && a.width() > 0 && a.height() > 0) {
-            int[] r = fit(a.width(), a.height());
+            int[] r = fit(a.width(), a.height(), frameH);
             r[0] += a.left; r[1] += a.top;
             return r;
         }
-        return fit(vw, vh);
+        return fit(vw, vh, frameH);
     }
 
-    private int[] fit(int vw, int vh) {
+    /** A 4:3 picture of `lines` lines. */
+    private int[] fit(int vw, int vh, int lines) {
         float aspect = frameAspect;
         if (aspect <= 0) aspect = Native.aspect();
         if (aspect <= 0) aspect = 4f / 3f;
         int w = vw, h = Math.round(vw / aspect);
         if (h > vh) { h = vh; w = Math.round(vh * aspect); }
-        if (integerScale && frameH > 0) {
-            int k = Math.max(1, h / frameH);
-            if (k * frameH <= vh) { h = k * frameH; w = Math.round(h * aspect); }
+        if (integerScale && lines > 0) {
+            int k = Math.max(1, h / lines);
+            if (k * lines <= vh) { h = k * lines; w = Math.round(h * aspect); }
         }
         int x = (vw - w) / 2;
         int y = alignTop ? 0 : (vh - h) / 2;

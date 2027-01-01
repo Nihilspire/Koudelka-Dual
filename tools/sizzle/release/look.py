@@ -63,10 +63,10 @@ LIFT = np.array([round(v * (1 + .5 * (1 - v / 255) ** 2)) for v in range(256)], 
 
 
 def night(shape='two', tick=40, count=1, step=1):
-    """the scene's pictures, count x 374 x 334 x 3 (shape wide: 180 x 320)"""
+    """the scene's pictures, count x 374 x 334 x 3 (shape wide: 180 x 320, card: 160 x 320)"""
     with tempfile.TemporaryDirectory() as d:
         subprocess.run(['node', HERE + '/night.js', d + '/n', shape, str(tick), str(count), str(step)], check=True, env=dict(os.environ, KDROOT=KDROOT))
-        return LIFT[np.fromfile(d + '/n', np.uint8).reshape(count, *((180, 320) if shape == 'wide' else (374, 334)), 4)[..., :3]]
+        return LIFT[np.fromfile(d + '/n', np.uint8).reshape(count, *{'wide': (180, 320), 'card': (160, 320)}.get(shape, (374, 334)), 4)[..., :3]]
 
 
 def big(a, q=1): return np.repeat(np.repeat(a, DOT * q, 0), DOT * q, 1)

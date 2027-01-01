@@ -52,7 +52,7 @@ import java.util.regex.Pattern;
 final class CrashCollect {
     /** The settings worth knowing about a crash, by name. Never disc1 to disc4 (paths), raHash0 to 3 (the discs' keys), the bindings, the
      *  RetroAchievements name or token, or anything else the player typed. */
-    static final String[] SETTINGS = { "showAtStart", "touchMode", "stickMode", "stickDpad", "smooth", "integer", "hires",
+    static final String[] SETTINGS = { "showAtStart", "touchMode", "stickMode", "stickDpad", "smooth", "integer", "hires", "wide",
             "hleBios", "link", "linkPanel", "rails", "swapScreens", "muted", "resume", "layout", "padType", "opacity",
             "stickThreshold", "rewind", "showFps", "bezel", "scene", "bootDisc", "raOn", "screen", "defaults", "devUnlock" };   // raOn is RetroAchievements' switch: never raUser or raToken
 

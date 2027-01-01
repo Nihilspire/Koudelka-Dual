@@ -169,8 +169,10 @@ public class CrashReportTest {
         for (String k : CrashCollect.SETTINGS) check(!k.equals("raUser") && !k.equals("raToken") && !k.matches("disc\\d?") && !k.startsWith("raHash") && !k.equals("userMods"), "SETTINGS: no account, path or typed field (" + k + ")");
         prefs.put("bezel", "Sam's own border.PNG");
         check(CrashReport.settings(prefs, CrashCollect.SETTINGS).contains("bezel = (the player's own picture)\n") && !CrashReport.settings(prefs, CrashCollect.SETTINGS).contains("Sam"), "settings: a border's file name isn't given");
-        prefs.put("bezel", "window");
-        check(CrashReport.settings(prefs, CrashCollect.SETTINGS).contains("bezel = window\n"), "settings: the built-in border is");
+        for (String own : new String[] { "window", "room" }) {
+            prefs.put("bezel", own);
+            check(CrashReport.settings(prefs, CrashCollect.SETTINGS).contains("bezel = " + own + "\n"), "settings: the app's own border is (" + own + ")");
+        }
         check(CrashReport.settings(new HashMap<String, Object>(), CrashCollect.SETTINGS).equals("(all at their defaults)\n"), "settings: none set");
 
         // ---- the discs: there or not, their size and kind, never their path or name

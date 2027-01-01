@@ -6,6 +6,62 @@ KOUDELKA DUAL - Koudelka (PlayStation, 4 discs) with Koudelka Link on the second
   running game or your own disc, the letters are the app's own pixel font, and the pictures, the maps and the menu's music are made
   on the device from your disc.
 
+0.25 (2026-12-31): WIDESCREEN: fights, the title and the other flat screens fill a wide screen.
+
+  PICTURE > WIDESCREEN, on from the start, for screens wider than about 7:5, up to 16:9 and a little over. Nothing is stretched and nothing is
+    cut: the middle is the 4:3 picture to the dot, as tall as before, and there is more of the game at both sides.
+  FIGHTS: on a 16:9 screen 54 more of the game's columns at either side (428 x 240). The game draws its floor, its figures and its effects past
+    both edges by itself, and a PlayStation cuts them off there; now what falls beside the picture is kept. The commands and the party's lines
+    stay where they are. A fight is wide from the moment it has loaded; while the room fades out before it, the picture is 4:3.
+  FLAT SCREENS: the title's painting goes on at the right and fades out, and its left is black, as the painting's edge is there. So are the
+    sides of OPTIONS and of CONTINUE's screens. The painting of the screen that waits for a disc goes on at both sides, mirrored and darker
+    outwards. GAME OVER, THE END and the credits have black sides.
+  STILL 4:3, with the border: the rooms, whose pictures end at the screen's edge on the disc too; the game's own menu and the save point's
+    screens, which open over a room; and the movies.
+  THE BORDER goes while the picture is wide. Where a wide picture leaves screen free (INTEGER SCALING, or a screen wider than 16:9) the room
+    stands there; the gold frame and a PNG of your own wait until the picture is 4:3 again. The lines under BORDER say so.
+  HIGH-RES 3D DOESN'T WORK IN A WIDE PICTURE: with both on, fights show the game's own dots. The line under HIGH-RES 3D says so, and with
+    WIDESCREEN off it is there in fights again.
+  REWIND goes back with the sides; in a fight a step takes some 15 percent more memory, so it may reach back a little less far. States, their
+    pictures and the memory card are as they were, and the states of older versions load as before.
+  OFF is 0.24 to the dot, and a start from power-on and eight places of the game were played beside 0.24's own emulator for it, over 20,000 frames:
+    every picture and every state the same. With WIDESCREEN on, the game itself and the middle of the picture are the same too.
+  WHAT IT COSTS: 2 to 6 percent more work for the emulator in a fight, measured on the PC; 11 to 16 percent with the Android emulator run
+    in an ARM emulator, which makes drawing look dearer than it is. Nothing outside fights.
+  IN A RANDOM FIGHT'S FIRST SECONDS a thin brighter wedge can show at the side for about a second. The game leaves those dots of its picture
+    open; a corner of them shows in 4:3 too.
+  WHAT DIFFERS from 0.24's APK, held against it file by file: the version number, the signature, the emulator (core/wide, named under
+    LICENCES now), the app's own native code, the program and the menu's page. Link's page and everything else are 0.24's.
+  TESTED ON THE PC with everything: the real app and the four discs (48 groups, 1,244 checks, with updates from the real 0.7, 0.9 and
+    0.13 to 0.24), the menu's pages and Link's, the Java parts, the disc readers, the core and the story guide. New: what the emulator keeps
+    beside the picture is held against the same pieces drawn in one wide picture; fights, title, disc screen and both ends are played
+    through with it; the real app shows them on two handhelds, a tablet and a phone. The Android version's own drawing code and recompiler
+    went through these tests in an ARM emulator as well, and so did the very parts that make the APK's core. 86 faults were put into copies of the app on purpose, and each was found.
+  ONLY A DEVICE CAN CONFIRM how a wide fight looks and whether it runs at full speed there; and, as for 0.19 to 0.24, a real SD card, and an
+    older Android.
+
+0.24 (2026-12-31): a border of the game's own: one of the monastery's rooms beside the picture.
+
+  PICTURE > BORDER: BLOODSTAINED ROOM, the default from now on. On a screen wider than 4:3 the two sides of one of the game's rooms stand to
+    the left and right of the picture, as if the room went on behind it; on an upright screen its upper part lies above the picture and its
+    lower part below. It is about as dark as the game's own rooms, darkest at the screen's edge and beside the picture, and a thin tan line
+    runs round the picture. On a 4:3 screen the game fills everything and there is no border.
+  THE PICTURE IS LARGER: the gold frame took ten of the game's dots off every side. The room lies outside the picture, so on a 1920 x 1080
+    screen the game is 1440 x 1080 now; it was 1320 x 990.
+  MADE FROM YOUR DISC, like every other picture, and nothing of it is in the APK: the launcher reads it before all the rest, so it is there at
+    the first START. Until a disc has been read the gold frame stands in. Where 0.6 or later has made its disc pictures, the room is there at
+    once, out of the MAP's picture of it, and the launcher then puts the disc's own in its place; no other picture is made again.
+  AN UPDATE changes BORDER once: from GAME WINDOW, the gold frame that was the default until now, to the room. GAME WINDOW can be chosen again
+    and then stays. OFF and a PNG of your own stay as they are. The line under BORDER says what the chosen one is.
+  WHAT DIFFERS from 0.23's APK, held against it file by file: the version number, the signature, the program, the menu's page and the list of
+    pictures in the disc reader. The emulator, the app's own native code and Link's page are 0.23's.
+  TESTED ON THE PC with everything: the real app and the four discs (45 groups, 1,148 checks, with updates from the real 0.7, 0.9 and
+    0.13 to 0.23), the menu's pages and Link's, the Java parts, the disc readers, the core and the story guide. New: the border as the app
+    draws it is measured on 19 shapes of screen, dot by dot: all of the screen but the picture, and never a dot of the picture. 35 faults were
+    put into copies of the app on purpose, and each was found.
+  ONLY A DEVICE CAN CONFIRM how the room looks beside the game on a real screen; and, as for 0.19 to 0.23, a real SD card, and an older
+    Android.
+
 0.23 (2026-12-30): SKILLS lists the spells the party really has while some are still to be learned.
 
   LINK'S SKILLS PAGE: until the last spell was learned it left out some that everybody has and listed some that nobody had yet. In a new

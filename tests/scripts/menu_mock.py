@@ -23,17 +23,17 @@ def kit_dir():
     im.save(d + '/kit/title.png'); return d
 
 
-def kit(d='/nowhere'): return {'dir': d, 'man': json.dumps({'v': 7, 't': 1, 'disc': 1, 'map': 1, 'foes': 1, 'items': {}, 'pics': {'title': {'w': 291, 'h': 220}}})}
+def kit(d='/nowhere'): return {'dir': d, 'man': json.dumps({'v': 8, 't': 1, 'disc': 1, 'map': 1, 'foes': 1, 'items': {}, 'pics': {'title': {'w': 291, 'h': 220}}})}
 
 
 def disc(n, ok=True): return {'path': '/sdcard/d%d.chd' % n, 'name': 'Koudelka (USA) (Disc %d).chd' % n, 'ok': ok, 'raKey': '/sdcard/d%d.chd|1|1' % n, 'raHash': True}
 
 
 def state(**kw):
-    s = {'version': '0.23', 'storage': True, 'folder': '/storage/emulated/0/Koudelka', 'running': False, 'gameId': 'SLUS01051', 'discs': [disc(n) for n in (1, 2, 3, 4)],
+    s = {'version': '0.25', 'storage': True, 'folder': '/storage/emulated/0/Koudelka', 'running': False, 'gameId': 'SLUS01051', 'discs': [disc(n) for n in (1, 2, 3, 4)],
          'bootDisc': 0, 'inserted': -1, 'bios': [], 'spanned': False, 'secondScreen': True, 'linkOnPhone': False, 'panel': False, 'canSwap': True, 'kit': kit(), 'titleMusic': 'ready',
          'customLink': False, 'fastForward': False, 'importing': False, 'cards': 0, 'devUsed': False, 'codes': {'hp': False, 'foes': False, 'steps': False}, 'controller': True,
-         'opts': {'showAtStart': True, 'stickDpad': True, 'smooth': True, 'integer': False, 'hires': False, 'hleBios': False, 'link': True, 'swapScreens': False, 'muted': False,
+         'opts': {'showAtStart': True, 'stickDpad': True, 'wide': True, 'smooth': True, 'integer': False, 'hires': False, 'hleBios': False, 'link': True, 'swapScreens': False, 'muted': False,
                   'resume': True, 'scene': True, 'rewind': True, 'overclock': True, 'showFps': False, 'devUnlock': False, 'music': True, 'touchMode': 0, 'stickMode': 0, 'opacity': 70, 'padType': 2, 'layout': -1,
                   'screen': 0, 'stickThreshold': 40},
          'mods': [], 'binds': [{'bit': b, 'name': n, 'key': k} for b, (n, k) in zip(BITS, PADS)],
@@ -42,7 +42,7 @@ def state(**kw):
          'combos': [{'i': i - 1, 'name': n, 'key': k} for i, (n, k) in enumerate((('Combo key', 'L3'), ('Save slot 1', 'L3 & L1'), ('Load slot 1', 'L3 & L2'), ('Fast forward', 'L3 & R1'),
                                                                                   ('Rewind', 'L3 & X')))],
          'bindWait': -1, 'bindMsg': '', 'card': {'exists': True, 'formatted': True, 'blocksUsed': 2, 'saves': ['Made-up save one', 'Made-up save two'], 'file': '/x/Koudelka.srm'},
-         'bezel': 'window', 'bezels': [], 'slots': [{'t': 0, 'img': '', 'disc': 0}] * 4,
+         'wideHere': True, 'bezel': 'room', 'borderArt': True, 'bezels': [], 'slots': [{'t': 0, 'img': '', 'disc': 0}] * 4,
          'ra': {'on': False, 'user': '', 'points': '0', 'state': 'out', 'saved': '', 'err': '', 'game': '', 'unlocked': 0, 'total': 0, 'loading': False, 'noSet': False, 'noSetWhy': '',
                 'gameErr': '', 'reading': False, 'hashErr': ''}}
     s = json.loads(json.dumps(s))

@@ -51,7 +51,7 @@ def make_kit(cams=(), desc=True):
     im = Image.new('RGBA', (291, 220), (0, 0, 0, 0)); ImageDraw.Draw(im).rectangle((10, 90, 280, 130), fill=(150, 130, 90, 255)); put('title', im); put('word', im.resize((156, 23))); put('sacnoth', im.resize((275, 48)))
     for n in cams: put('cam/%d' % n, Image.new('RGB', (320, 240), _col(n, .4, .5)), 'jpg')
     names = {str(i): 'Made-up Thing %d' % i for i in range(1, 137)}
-    json.dump({'v': 7, 't': 1766600000000, 'disc': 1, 'map': 1, 'foes': 1, 'items': names, 'pics': pics}, open(os.path.join(k, 'manifest.json'), 'w'))
+    json.dump({'v': 8, 't': 1766600000000, 'disc': 1, 'map': 1, 'foes': 1, 'items': names, 'pics': pics}, open(os.path.join(k, 'manifest.json'), 'w'))
     return Kit(g, m, f)
 
 

@@ -185,6 +185,7 @@ public final class Server {
     private static Object onMain(String what, JSONObject c) throws Exception {
         switch (what) {
             case "idle": return Phone.waiting();
+            case "pane": return pane(c);
             case "storage": Phone.storage = c.optBoolean("yes"); return true;            // allowed, or not, in Android's settings
             case "docs": Phone.cfg.put("docs", c.getJSONObject("map")); return true;     // what content addresses stand for (Phone.doc)
             case "vols": Phone.cfg.put("vols", c.getJSONArray("ids")); return true;      // a card put in, or taken out
@@ -293,8 +294,36 @@ public final class Server {
         return new JSONObject().put("w", m.getWidth()).put("h", m.getHeight()).put("n", Phone.pics).put("light", sum / 1000.0 / m.getWidth() / m.getHeight()).put("hash", Long.toHexString(h));
     }
 
+    /** the game's pane: its size, where the app puts the game's picture in it, and whether the border shows. f: a file for a picture of the pane, the game's own
+     *  picture left out and magenta in its place, with the border over it as the app drew it last */
+    private static JSONObject pane(JSONObject c) throws Exception {
+        View game = (View) found("gameView"), bezel = (View) found("bezel");
+        int w = game.getWidth(), h = game.getHeight();
+        Method q = game.getClass().getDeclaredMethod("gameRect", int.class, int.class);
+        q.setAccessible(true);
+        int[] r = (int[]) q.invoke(game, w, h);
+        if (c.has("f")) {
+            BufferedImage m = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+            java.awt.Graphics2D g = m.createGraphics();
+            g.setColor(java.awt.Color.MAGENTA); g.fillRect(r[0], r[1], r[2], r[3]);
+            BufferedImage k = Phone.seen(bezel) ? Phone.V.of(bezel).shown : null;
+            if (k != null) g.drawImage(k, 0, 0, null);
+            g.dispose();
+            javax.imageio.ImageIO.write(m, "png", new File(c.getString("f")));
+        }
+        return new JSONObject().put("w", w).put("h", h).put("pic", new JSONArray().put(r[0]).put(r[1]).put(r[2]).put(r[3])).put("on", Phone.seen(bezel));
+    }
+
     /** a value inside the app, by the names of its fields from the activity down: "emu.fastForward" */
     static Object field(String path) throws Exception {
+        Object o = found(path);
+        if (o == null || o instanceof Boolean || o instanceof Number || o instanceof String) return o;
+        if (o.getClass().isArray()) { JSONArray a = new JSONArray(); for (int i = 0; i < Math.min(5000, Array.getLength(o)); i++) a.put(JSONObject.wrap(Array.get(o, i))); return a; }
+        if (o instanceof Collection || o instanceof Map) return JSONObject.wrap(o);
+        return o.getClass().getSimpleName();
+    }
+    /** the thing itself */
+    private static Object found(String path) throws Exception {
         Object o = Phone.act;
         for (String n : path.split("\\.")) {
             if (o == null) return null;
@@ -305,9 +334,6 @@ public final class Server {
             f.setAccessible(true);
             o = f.get(o);
         }
-        if (o == null || o instanceof Boolean || o instanceof Number || o instanceof String) return o;
-        if (o.getClass().isArray()) { JSONArray a = new JSONArray(); for (int i = 0; i < Math.min(5000, Array.getLength(o)); i++) a.put(JSONObject.wrap(Array.get(o, i))); return a; }
-        if (o instanceof Collection || o instanceof Map) return JSONObject.wrap(o);
-        return o.getClass().getSimpleName();
+        return o;
     }
 }

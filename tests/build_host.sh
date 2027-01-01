@@ -11,12 +11,15 @@ LC=$S/deps/libretro-common; LCHDR=$S/deps/libchdr; LZ=$LCHDR/deps/lzma-26.02; ZS
 # (24 Dec 2026) the built-in BIOS finds a save by its file's first directory frame only: core/patch_bios.py writes the changed copy of psxbios.c,
 # compiled in place of third_party's
 B=$O/patched/libpcsxcore; python3 $ROOT/core/patch_bios.py $C/psxbios.c $B/psxbios.c
+# (31 Dec 2026) the wide picture: core/wide/patch_wide.py writes the changed copies of vout_pl.c and psx_gpu_if.c, compiled in place of
+# third_party's, and kd_parse.c, which core/wide/kd_wide.c includes
+W=$O/patched/plugins; python3 $ROOT/core/wide/patch_wide.py $S/plugins $W
 SRC="
 $C/cdriso.c $C/cdrom.c $C/cdrom-async.c $C/cheat.c $C/database.c $C/decode_xa.c $C/mdec.c $C/misc.c $C/pad.c $C/plugins.c $C/ppf.c
 $B/psxbios.c $C/psxcommon.c $C/psxcounters.c $C/psxdma.c $C/psxevents.c $C/psxhw.c $C/psxinterpreter.c $C/psxmem.c $C/r3000a.c
 $C/sio.c $C/spu.c $C/gpu.c $C/gte.c $C/gte_nf.c $C/gte_divider.c
 $SPU/dma.c $SPU/freeze.c $SPU/registers.c $SPU/spu.c $SPU/out.c $SPU/nullsnd.c
-$GPU/prim.c $GPU/vout_pl.c $GPU/gpu_async.c
+$GPU/prim.c $W/gpulib/vout_pl.c $GPU/gpu_async.c
 $ROOT/core/ws/gpu_ws.c $ROOT/core/ws/dual_core.c
 $S/plugins/cdrcimg/cdrcimg.c
 $FE/main.c $FE/plugin.c $FE/cspace.c $FE/libretro.c $FE/pcsxr-threads.c
@@ -29,7 +32,7 @@ $LC/file/file_path.c $LC/file/file_path_io.c $LC/file/retro_dirent.c $LC/streams
 $LC/string/stdstring.c $LC/string/rstrtod.c $LC/time/rtime.c $LC/vfs/vfs_implementation.c $LC/features/features_cpu.c
 
 $DRC/emu_if.c
-$S/plugins/gpu_neon/psx_gpu/psx_gpu_simd.c $S/plugins/gpu_neon/psx_gpu_if.c
+$S/plugins/gpu_neon/psx_gpu/psx_gpu_simd.c $W/gpu_neon/psx_gpu_if.c
 
 "
 FLAGS="-fPIC -O2 -ffast-math -fno-strict-aliasing -ffunction-sections -fdata-sections -w
@@ -42,8 +45,9 @@ OBJS=""
 pids=0
 for f in $SRC; do
   r=${f#$S/}; r=${r#$O/patched/}; r=${r#$ROOT/}; o=$O/$(echo $r | tr '/' '_').o
-  X=""; case $f in $ROOT/core/ws/*) X="-I$GPU -I$C";; $B/*) X="-iquote $C";; esac   # Dual's additions (core/ws): gpulib with the widescreen 2D squash, the movie detector
+  X=""; case $f in $ROOT/core/ws/*) X="-I$GPU -I$C";; $W/*) X="-iquote $S/plugins/$(basename $(dirname $f)) -iquote $ROOT/core/wide -iquote $W/gpu_neon";; $B/*) X="-iquote $C";; esac   # Dual's additions (core/ws): gpulib with the widescreen 2D squash, the movie detector
   OBJS="$OBJS $o"
+  case $f in $W/*) for d in $ROOT/core/wide/kd_wide.[ch] $W/gpu_neon/kd_parse.c; do [ $d -nt $o ] && rm -f $o; done;; esac
   if [ ! -f $o ] || [ $f -nt $o ] || { [ -n "$X" ] && [ $ROOT/core/ws/dual_ws.h -nt $o ]; }; then
     ( $CC $FLAGS $X -c $f -o $o 2>$o.err || { echo "FAIL $f"; head -20 $o.err; } ) &
     pids=$((pids+1)); if [ $pids -ge 8 ]; then wait -n || true; pids=$((pids-1)); fi

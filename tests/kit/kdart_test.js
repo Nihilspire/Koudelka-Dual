@@ -58,13 +58,13 @@ function reader(file) {
       const whole = await d.read('DATA/LOGO8.TEX'), piece = await d.range('DATA/LOGO8.TEX', 1000, 4000), tail = await d.range('DATA/LOGO8.TEX', 5000, 4000);
       say(whole.length === 5656 && d.size('DATA/LOGO8.TEX') === 5656 && piece.length === 4000 && piece.every((v, i) => v === whole[1000 + i])
           && tail.length === 656 && tail.every((v, i) => v === whole[5000 + i]), base + ': a ranged read matches the whole file, and stops at its end');
-      // the kit's list: title, word, sacnoth, three tarot cards, three faces, every enemy type (121, kdmonster.js); 0.6: the 136 items'
+      // the kit's list: the border's room (0.24), title, word, sacnoth, three tarot cards, three faces, every enemy type (121, kdmonster.js); 0.6: the 136 items'
       // pictures and the 288 cameras' (kdmap.js)
       const t0 = Date.now(), names = await KD.steps(d), foes = names.filter(n => n.startsWith('foe/')), its = names.filter(n => n.startsWith('it/')), cams = names.filter(n => n.startsWith('cam/'));
       const dns = names.filter(n => n.startsWith('desc/'));
-      say(names.length === 784 && names.slice(0, 9).join() === 'title,word,sacnoth,card/0,card/1,card/2,face/0,face/1,face/2' && foes.length === 121
+      say(names.length === 785 && names.slice(0, 10).join() === 'border,title,word,sacnoth,card/0,card/1,card/2,face/0,face/1,face/2' && foes.length === 121
           && foes.includes('foe/114') && its.length === 136 && its[0] === 'it/1' && its[135] === 'it/136' && cams.length === 288 && dns.length === 230,
-          base + ': the kit lists 784 pictures: 130 as before, 136 items, 288 cameras, 230 description pages; the Werewolf (foe/114) among 121 enemies (' + (Date.now() - t0) + ' ms)');
+          base + ': the kit lists 785 pictures: the border, 130 as before, 136 items, 288 cameras, 230 description pages; the Werewolf (foe/114) among 121 enemies (' + (Date.now() - t0) + ' ms)');
       // 0.8: the descriptions' pages by item, from MENU/ITEMS/EXPLAIN.BIN: one each, the three letters and diaries 37, 46, 14
       const per = {}; for (const n of dns) { const id = +n.slice(5).split('-')[0]; per[id] = (per[id] || 0) + 1; }
       const many = Object.keys(per).filter(k => per[k] > 1).map(k => k + ':' + per[k]).join(' ');
@@ -110,6 +110,10 @@ function reader(file) {
       for (const name of KD.KIT) {
         const pic = await KD.make(d, name), m = KD.measure(pic);
         console.log('     ' + name + ': ' + JSON.stringify(m));
+        // the border's room: the picture of the camera that the app names in RoomBorder.java, where it takes the map's JPEG of it until it has this one
+        if (name === 'border') { const c = 'cam/' + d.files[KD.BORDER].lba, java = fs.readFileSync(path.join(ROOT, 'app', 'src', 'com', 'jack', 'koudelka', 'RoomBorder.java'), 'utf8');
+          say(m.w === 320 && m.h === 240 && m.hash === 'c18a40a6' && KD.measure(await KD.make(d, c)).hash === m.hash && cams.includes(c) && java.includes('ART = { "kit/border.png", "kit/' + c + '.jpg" }'),
+            base + ': the border\'s room, 320x240, is ' + c + ', and the app looks for it there'); }
         if (name === 'title') say(m.w >= 280 && m.w <= 300 && m.h >= 200 && m.h <= 225 && m.colours > 64, base + ': the title picture cut to its ink, about 293 x 217');
         if (name === 'word') say(m.w >= 140 && m.w <= 160 && m.h >= 10 && m.h <= 32 && m.ink > 300, base + ': the wordmark cut to its ink');
         if (name === 'sacnoth') { let clear = 0, part = 0; for (const c of pic.rgba) { const a = c >>> 24; if (!a) clear++; else if (a < 255) part++; }

@@ -77,7 +77,7 @@ def part_a(b):
 
     # ---- PICTURE
     m.go('s-settings', 's-picture')
-    check('PICTURE: its rows', m.labels() == ['SCREEN LAYOUT: AUTO', 'SWAP SCREENS: OFF', 'SCREEN LOOK: OFF', 'HIGH-RES 3D: OFF', 'SMOOTH PICTURE: ON', 'INTEGER SCALING: OFF', 'BORDER: GAME WINDOW', 'SHOW FPS: OFF', 'BACK'], m.labels())
+    check('PICTURE: its rows', m.labels() == ['SCREEN LAYOUT: AUTO', 'SWAP SCREENS: OFF', 'WIDESCREEN: ON', 'SCREEN LOOK: OFF', 'HIGH-RES 3D: OFF', 'SMOOTH PICTURE: ON', 'INTEGER SCALING: OFF', 'BORDER: BLOODSTAINED ROOM', 'SHOW FPS: OFF', 'BACK'], m.labels())
     check('PICTURE: where it is, under the logo', m.words('.screen.on .place') == ['SETTINGS > PICTURE'], m.words('.screen.on .place'))
     seen = []
     for _ in range(3): c = m.press('layout', 160); seen.append((c, m.label('layout')))
@@ -89,10 +89,20 @@ def part_a(b):
     for k, pref, name in (('swap', 'swapScreens', 'SWAP SCREENS'), ('hires', 'hires', 'HIGH-RES 3D'), ('integer', 'integer', 'INTEGER SCALING'), ('fps', 'showFps', 'SHOW FPS')):
         c = m.press(k); on = m.label(k); d = m.press(k)
         check(name + ' on and off', c == [['setBool', pref, True]] and on == name + ': ON' and d == [['setBool', pref, False]] and m.label(k) == name + ': OFF', (c, on, d))
+    hint = {w: (m.set(js), m.note('wide'), m.note('hires'))[1:] for w, js in (('on', '0'), ('no room', '__S.wideHere=false'), ('off', "__S.opts.wide=false"), ('off, room', '__S.wideHere=true'))}; m.set("delete __S.opts.wide"); old = (m.label('wide'), m.note('wide')); m.set('__S.opts.wide=true')
+    check('WIDESCREEN: a line for on, for a screen that isn\'t wide, and for off', 'Fights show more at both sides' in hint['on'][0] and 'needs a wide screen' in hint['no room'][0] and hint['off'] == hint['off, room'] and '4:3, as it was made' in hint['off'][0] and len({h[0] for h in hint.values()}) == 3, hint)
+    check('HIGH-RES 3D: its line says that fights go without it, only while they are wide', 'Fights go without it while WIDESCREEN is on' in hint['on'][1] and len({h[1] for h in hint.values()}) == 2, hint); check('an app that never heard of it: ON', old == ('WIDESCREEN: ON', hint['on'][0]), old)
+    c = m.press('wide'); off = m.label('wide'); d = m.press('wide'); check('WIDESCREEN off and on', c == [['setBool', 'wide', False]] and off == 'WIDESCREEN: OFF' and d == [['setBool', 'wide', True]] and m.label('wide') == 'WIDESCREEN: ON', (c, off, d))
     check('SMOOTH PICTURE off', m.press('smooth') == [['setBool', 'smooth', False]] and m.label('smooth') == 'SMOOTH PICTURE: OFF')
     m.set("__S.bezels=['Gold frame.png','Retro TV.png']"); seen = []
-    for _ in range(4): c = m.press('bezel'); m.E('refresh()'); m.wait(40); seen.append((c[0][1], m.label('bezel')))
-    check('BORDER: the window, your own PNGs, OFF and round', seen == [('Gold frame.png', 'BORDER: Gold frame'), ('Retro TV.png', 'BORDER: Retro TV'), ('off', 'BORDER: OFF'), ('window', 'BORDER: GAME WINDOW')], seen)
+    lines = [m.note('bezel')]
+    for _ in range(5): c = m.press('bezel'); m.E('refresh()'); m.wait(40); seen.append((c[0][1], m.label('bezel'))); lines.append(m.note('bezel'))
+    check('BORDER: the room, the window, your own PNGs, OFF and round', seen == [('window', 'BORDER: GAME WINDOW'), ('Gold frame.png', 'BORDER: Gold frame'), ('Retro TV.png', 'BORDER: Retro TV'), ('off', 'BORDER: OFF'), ('room', 'BORDER: BLOODSTAINED ROOM')], seen)
+    check('BORDER: a line for each, and how to add your own under OFF', len(set(lines)) == 4 and lines[0] == lines[5] and lines[2] == lines[3] and 'wherever the screen leaves space' in lines[0] and 'gold frame' in lines[1] and 'bezels folder' in lines[2] and 'put a PNG with a see-through middle in the bezels folder' in lines[4], lines)
+    m.set('__S.wideHere=false'); bare = []
+    for _ in range(5): bare.append(m.note('bezel')); m.press('bezel'); m.E('refresh()'); m.wait(40)
+    m.set('__S.wideHere=true'); check('BORDER: the gold frame\'s line and a PNG\'s say that wide pictures go without them, where there are any', [x.endswith(' Wide pictures go without it.') for x in lines] == [False, True, True, True, False, False] and [x + ' Wide pictures go without it.' if i in (1, 2, 3) else x for i, x in enumerate(bare)] == lines[:5], (lines, bare))
+    m.set('__S.borderArt=false'); check('BORDER: no disc read yet: the line says when the room comes', 'once the app has read your disc' in m.note('bezel'), m.note('bezel')); m.set('__S.borderArt=true')
     notes = {}
     for tag, js in (('a second display', "__S.secondScreen=true;__S.spanned=false"), ('the Duo spanned', "__S.spanned=true"), ('one screen', "__S.secondScreen=false;__S.spanned=false;__S.canSwap=false;__S.panel=true")):
         m.set(js); notes[tag] = m.note('layout')
@@ -189,6 +199,8 @@ def part_b(b):
     m.set("__S.titleMusic='failed';mus.err='A made-up reason.'"); check('failed: its note has the reason', m.note('recmus') == 'Not recorded. A made-up reason.', m.note('recmus')); m.set("__S.titleMusic='ready';mus.err=''"); m.set("__S.running=true;stack=['s-pause','s-settings','s-system']"); check('no RECORD TITLE MUSIC in the pause menu', m.label('recmus') is None, m.labels()); m.set("__S.running=false;stack=['s-launch','s-settings','s-system']")
     m.set("__S.bios=['made-up.bin']"); check('a BIOS added: its name, and the note is about adding one', m.label('bios') == 'BIOS: made-up.bin' and m.note('bios') == 'Press to add a 512 KB PlayStation BIOS file.', (m.label('bios'), m.note('bios')))
     m.press('lic', 200); t = m.E("(document.querySelector('#s-lic .lic')||{}).textContent||''"); check('LICENCES: the app\'s own words, then the licences\' (the core\'s GPL first)', m.cur() == 's-lic' and 'GNU General Public License, version 2' in t and 'A made-up licence text.' in t and 'rcheevos (MIT)' in t, t[:120])
+    core = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'core'); own = ['core/' + os.path.relpath(os.path.join(w, f), core) for w, _, fs in os.walk(core) for f in fs if f.endswith(('.c', '.py')) and 'obj' not in w]
+    check('LICENCES: names every file of ours that changes the core, and what it changes', len(own) >= 5 and all(f in t for f in own + ['libpcsxcore/psxbios.c', 'plugins/gpulib/gpu.c', 'plugins/gpulib/vout_pl.c', 'plugins/gpu_neon/psx_gpu_if.c']), [f for f in own if f not in t])
     y = "document.querySelector('#s-lic .scroll>.in').scrollTop"; m.key('down'); a = m.E(y); m.key('down'); a2 = m.E(y); m.key('up'); check('up and down scroll them', 0 < a < a2 and m.E(y) == a, (a, a2, m.E(y)))
     m.E('refresh()'); m.wait(60); check('a refresh keeps the place', m.E(y) == a, m.E(y)); m.key('back', 100); check('BACK: SYSTEM, on LICENCES', m.cur() == 's-system' and m.focus() == 'lic', (m.cur(), m.focus()))
 

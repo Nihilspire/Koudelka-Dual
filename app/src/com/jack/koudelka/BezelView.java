@@ -13,16 +13,23 @@ import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Region;
 import android.graphics.Shader;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 
 import java.io.File;
+import java.util.ArrayList;
+import java.util.Arrays;
 
 /**
  * Bezel around the game picture, drawn over the GL view with a hole where the picture is.
+ *  - "room" (0.24, the default): a room of the game's own beside the picture, which is as large as with "off". RoomBorder draws it, out of a
+ *    picture from the player's disc; until the disc has been read, "window" stands in.
  *  - "window": a gold window frame drawn here (makeFrame: no game art; the menu's .win draws the same in CSS), nine-sliced
  *    as Xenogears Dual sliced Xenogears' own frame (64px slices, border 10 game pixels), on a dark backdrop.
  *  - any other value: a PNG from the Koudelka/bezels folder, stretched to the screen; its transparent
  *    middle becomes the picture area.
+ * Round a wide picture (WIDESCREEN, 0.25) only the room is drawn, where the picture leaves any of the screen free: on a 16:9 one it doesn't.
  */
 final class BezelView extends View {
     private final GameView game;
@@ -31,7 +38,7 @@ final class BezelView extends View {
     private Rect customHole;               // in bitmap pixels
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Paint back = new Paint();
-    private File folder;
+    private File folder, gen;
 
     BezelView(Context c, GameView game) {
         super(c);
@@ -67,17 +74,21 @@ final class BezelView extends View {
     }
 
     void setFolder(File f) { folder = f; }
+    /** Where the pictures made from the disc are kept (files/gen). */
+    void setGen(File f) { gen = f; }
     String style() { return style; }
 
-    /** off | window | <file name in the bezels folder> */
+    /** room | off | window | <file name in the bezels folder> */
     void setStyle(String s) {
         style = s == null ? "off" : s;
         custom = null; customHole = null;
-        if (!style.equals("off") && !style.equals("window") && folder != null) {
+        if (!style.equals("off") && !style.equals(RoomBorder.STYLE) && !style.equals("window") && folder != null) {
             File f = new File(folder, style);
             Bitmap b = f.isFile() ? BitmapFactory.decodeFile(f.getAbsolutePath()) : null;
-            if (b != null) { custom = b; customHole = findHole(b); } else style = "window";
+            if (b != null) { custom = b; customHole = findHole(b); } else style = RoomBorder.STYLE;    // gone: the default
         }
+        sheets.clear();
+        room = style.equals(RoomBorder.STYLE) ? readRoom() : null;
         setVisibility(style.equals("off") ? GONE : VISIBLE);
         requestLayout();
         invalidate();
@@ -90,9 +101,12 @@ final class BezelView extends View {
         return Math.max(6, Math.round(10 * scale));
     }
 
+    /** What of the border lies right under the picture (x, y, w, h), for the touch pad beneath it. */
+    int below(int w, int h, int[] pic) { return room != null ? RoomBorder.line(pic[3] / 240f) : custom != null || style.equals("off") ? 0 : border(w, h); }
+
     /** The area the picture may use inside a pane of this size (null = whole pane). */
     Rect pictureArea(int w, int h, boolean alignTop) {
-        if (style.equals("off") || w <= 0 || h <= 0) return null;
+        if (style.equals("off") || room != null || w <= 0 || h <= 0) return null;
         if (custom != null && customHole != null) {
             float sx = w / (float) custom.getWidth(), sy = h / (float) custom.getHeight();
             return new Rect(Math.round(customHole.left * sx), Math.round(customHole.top * sy),
@@ -114,16 +128,106 @@ final class BezelView extends View {
         return new Rect(l, t, r + 1, d + 1);
     }
 
-    // ---- drawing: a custom PNG stretched over the pane, or the backdrop plus the window frame (nine-sliced)
+    // ---- the room (RoomBorder). Drawing one takes a moment, so it's done beside this thread and ahead of time, and kept, for the last two places the
+    // picture had. It lies beside the picture in strips, so nothing of it is ever over the game
+    private static final int KEEP = 2;
+    private static final class Sheet {
+        final int w, h; final int[] pic;                   // the pane, and the picture in it: x, y, w, h
+        final int[][] at;                                  // the strips
+        Bitmap[] part; boolean failed;                     // null until it's drawn
+        Sheet(int w, int h, int[] pic) {
+            this.w = w; this.h = h; this.pic = pic;
+            at = RoomBorder.parts(w, h, pic[0], pic[1], pic[0] + pic[2], pic[1] + pic[3]);
+            if (at.length == 0) part = new Bitmap[0];      // a 4:3 pane: all of it is the picture's
+        }
+        boolean is(int w, int h, int[] pic) { return this.w == w && this.h == h && Arrays.equals(this.pic, pic); }
+        Bitmap[] draw(int[] art) {
+            int[][] c = RoomBorder.draw(art, w, h, pic[0], pic[1], pic[0] + pic[2], pic[1] + pic[3], pic[3] / 240f);
+            if (c == null) return null;
+            Bitmap[] b = new Bitmap[c.length];
+            for (int i = 0; i < b.length; i++) {
+                b[i] = Bitmap.createBitmap(c[i], at[i][2] - at[i][0], at[i][3] - at[i][1], Bitmap.Config.ARGB_8888);
+                b[i].prepareToDraw();                      // to the graphics chip now, not at the game's first picture
+            }
+            return b;
+        }
+    }
+    private final ArrayList<Sheet> sheets = new ArrayList<Sheet>();   // the one in use first, the one before it after it
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private int[] room;                                    // the room's picture; null: another style, or the disc hasn't been read
+    private boolean making;
+
+    boolean hasRoom() { return room != null; }
+
+    private int[] readRoom() {
+        if (gen != null) for (String a : RoomBorder.ART) {
+            File f = new File(gen, a);
+            Bitmap b = f.isFile() ? BitmapFactory.decodeFile(f.getAbsolutePath()) : null;
+            if (b == null) continue;
+            int[] c = null;
+            if (b.getWidth() == RoomBorder.AW && b.getHeight() == RoomBorder.AH) b.getPixels(c = new int[RoomBorder.AW * RoomBorder.AH], 0, RoomBorder.AW, 0, 0, RoomBorder.AW, RoomBorder.AH);
+            b.recycle();
+            if (c != null) return c;
+        }
+        return null;
+    }
+
+    /** The launcher's page has made a picture of the room, or made it again. True when the border is another one by it: the layout follows. */
+    boolean roomCame() {
+        if (!style.equals(RoomBorder.STYLE)) return false;
+        int[] now = readRoom();
+        if (Arrays.equals(now, room)) return false;
+        room = now;
+        sheets.clear();
+        invalidate();
+        return true;
+    }
+
+    /** At every layout: the pane's size, and where the picture is in it. The border for that is drawn now, so that it's there when the game shows. */
+    void place(int w, int h, int[] pic) { if (room != null && w > 0 && h > 0) sheet(w, h, pic); }
+
+    private Sheet sheet(int w, int h, int[] pic) {
+        for (Sheet q : sheets) if (q.is(w, h, pic)) { sheets.remove(q); sheets.add(0, q); return q; }
+        Sheet q = new Sheet(w, h, pic);
+        sheets.add(0, q);
+        while (sheets.size() > KEEP) sheets.remove(sheets.size() - 1);
+        make();
+        return q;
+    }
+
+    private void make() {
+        if (making) return;
+        Sheet next = null;
+        for (Sheet q : sheets) if (q.part == null && !q.failed) { next = q; break; }
+        if (next == null) return;
+        making = true;
+        final Sheet q = next;
+        final int[] art = room;
+        Thread t = new Thread(new Runnable() { public void run() {
+            Bitmap[] made = null;
+            try { made = q.draw(art); } catch (Throwable e) { CrashReport.step("border: " + e); }     // no memory for it: black beside the picture, as with "off"
+            final Bitmap[] b = made;
+            ui.post(new Runnable() { public void run() { making = false; q.part = b; q.failed = b == null; make(); invalidate(); } });
+        } }, "border");
+        t.setPriority(Thread.MIN_PRIORITY);
+        t.start();
+    }
+
+    // ---- drawing: the room, a custom PNG stretched over the pane, or the backdrop plus the window frame (nine-sliced)
     @SuppressWarnings("deprecation")
     @Override protected void onDraw(Canvas c) {
         int w = getWidth(), h = getHeight();
-        if (w == 0 || h == 0 || style.equals("off")) return;
+        if (w == 0 || h == 0 || style.equals("off") || game.wide() && room == null) return;
         if (custom != null) {
             c.drawBitmap(custom, null, new Rect(0, 0, w, h), paint);
             return;
         }
         int[] g = game.gameRect(w, h);
+        if (room != null) {
+            Sheet q = sheet(w, h, g);
+            if (q.part != null) for (int i = 0; i < q.part.length; i++) c.drawBitmap(q.part[i], q.at[i][0], q.at[i][1], null);
+            return;
+        }
         Rect pic = new Rect(g[0], g[1], g[0] + g[2], g[1] + g[3]);
         // backdrop everywhere except the picture
         c.save();

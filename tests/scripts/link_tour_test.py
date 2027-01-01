@@ -69,6 +69,12 @@ def shapes(b, R, kit, dev):
 
 
 def st(p): return p.E(STATE)
+def soon(p, f):
+    """whether it comes to that within three seconds: on a busy PC a page's turn can take longer than its usual half a second"""
+    for _ in range(30):
+        if f(): return True
+        p.wait(100)
+    return f()
 
 
 def start(b, R, kit):
@@ -78,8 +84,8 @@ def start(b, R, kit):
     p.poke(0x800AE630, 0, 1); p.wait(1500); early = st(p)['on']; p.wait(2300); s = st(p); check('by itself after 3 s of calm play', not early and s['on'] and s['shown'] and s['i'] == 0, (early, s['on']))
     p.tap(TOUR % 'NEXT'); p.tap(TOUR % 'NEXT'); s = st(p); check('NEXT, twice: PARTY on its own tab', s['i'] == 2 and s['tab'] == 'party' and s['card']['title'] == 'PARTY', s['card'])
     p.tap(TOUR % 'BACK'); s = st(p); check('BACK: a step back', s['i'] == 1)
-    p.tap(TOUR % 'NEXT'); p.poke(R.A + 0x368, 2); p.wait(500); s = st(p); hid = s['on'] and not s['shown'] and not p.seen('#tour'); p.poke(R.A + 0x368, 1); p.wait(500); s = st(p); check('a fight hides it, and it comes back at the same step', hid and s['shown'] and s['i'] == 2, (hid, s['i']))
-    p.poke(0x800AE630, 1, 1); p.wait(400); a = p.seen('#tour'); p.poke(0x800AE630, 0, 1); p.poke(R.A + 0x398, 1); p.wait(400); c = p.seen('#tour'); p.poke(R.A + 0x398, 2); p.wait(400); check('so does a menu, and a room loading', not a and not c and p.seen('#tour'), (a, c))
+    p.tap(TOUR % 'NEXT'); p.poke(R.A + 0x368, 2); soon(p, lambda: not p.seen('#tour')); s = st(p); hid = s['on'] and not s['shown'] and not p.seen('#tour'); p.poke(R.A + 0x368, 1); soon(p, lambda: p.seen('#tour')); s = st(p); check('a fight hides it, and it comes back at the same step', hid and s['shown'] and s['i'] == 2, (hid, s['i']))
+    p.poke(0x800AE630, 1, 1); a = soon(p, lambda: not p.seen('#tour')); p.poke(0x800AE630, 0, 1); p.poke(R.A + 0x398, 1); p.wait(700); c = not p.seen('#tour'); p.poke(R.A + 0x398, 2); e = soon(p, lambda: p.seen('#tour')); check('so does a menu, and a room loading', a and c and e, (a, c, e))
     p.poke(R.A + 0x368, 3); p.poke(R.A + 0x334, 20); p.wait(600); a = p.seen('#tour'), p.E('KDEnd.shown()'); check('the ending\'s card goes over it', a == (False, True) or a == [False, True], a)
     p.close()
 

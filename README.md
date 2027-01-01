@@ -1,4 +1,4 @@
-# Koudelka Dual 0.23
+# Koudelka Dual 0.25
 
 *Koudelka* (PlayStation, USA, four discs) on two screens: the game on the main screen, and a companion page (the Link
 screen) on the other. The Link screen shows a map of the room you're in with its doors and items, every enemy's HP and
@@ -103,6 +103,12 @@ The goal of these projects is to take the most common complaints of a game and s
 
 ![The end card, signed with a finger while the staff's names roll by](gifs/14-sign-your-ending.gif)
 
+- **Wide fights (WIDESCREEN):** on a wide screen, fights show more of the battlefield at both sides, up to 16:9.
+  Nothing is stretched or cut off. The title is as wide. Rooms, the game's own menu and the movies stay 4:3.
+
+- **A border from the game (BORDER):** where the picture is 4:3, one of the monastery's rooms stands beside it, dimmed,
+  made from your own disc. A gold frame, a PNG of your own or no border are the other choices.
+
 - **Screen looks (SCREEN LOOK):** LCD GRID, CRT CURVED or CRT FLAT over the game, the Link screen and the menus. The
   picture stays as bright as without one. Off at first.
 
@@ -165,7 +171,7 @@ The goal of these projects is to take the most common complaints of a game and s
   RetroAchievements.org account (it needs an internet connection). Unlocks show as cards over the game.
 
 ## Install
-1. Download `Koudelka.Dual.0.23.apk` from the Assets of the latest release: <https://github.com/Nihilspire/Koudelka-Dual/releases/latest>
+1. Download `Koudelka.Dual.0.25.apk` from the Assets of the latest release: <https://github.com/Nihilspire/Koudelka-Dual/releases/latest>
 2. Open it on the device. The first time, Android asks you to allow installs from the app you opened it with (your
    browser or file manager).
 3. Start **Koudelka Dual** and allow it to read your storage. On the first start it looks for the discs itself, on the
@@ -234,9 +240,9 @@ level-up takes over the Link screen, and your tab comes back afterwards. In movi
 room loads, the Link screen shows only the game's title picture, dimmed, and FF.
 
 ## Default Settings
-- **PICTURE:** SCREEN LAYOUT (AUTO), SWAP SCREENS (OFF; where it can swap), SCREEN LOOK (OFF; LCD GRID, CRT CURVED,
-  CRT FLAT), HIGH-RES 3D (OFF; from the next start), SMOOTH PICTURE (ON), INTEGER SCALING (OFF), BORDER (GAME WINDOW;
-  OFF, or your own PNG from `Koudelka/bezels`), SHOW FPS (OFF).
+- **PICTURE:** SCREEN LAYOUT (AUTO), SWAP SCREENS (OFF; where it can swap), WIDESCREEN (ON), SCREEN LOOK (OFF; LCD
+  GRID, CRT CURVED, CRT FLAT), HIGH-RES 3D (OFF; from the next start), SMOOTH PICTURE (ON), INTEGER SCALING (OFF),
+  BORDER (BLOODSTAINED ROOM; GAME WINDOW, OFF, or your own PNG from `Koudelka/bezels`), SHOW FPS (OFF).
 - **GAMEPLAY:** SOUND (ON), MENU MUSIC (TITLE THEME), REMEMBER MY PLACE (ON), REWIND (ON), NO SLOWDOWN (ON), SHOW
   LAUNCHER AT START (ON), MODS, APP TOUR (from the launcher).
 - **LINK PANEL:** KOUDELKA LINK (ON), LINK ON THIS SCREEN (see Screens), SIGNED CARDS (once you've signed one).
@@ -281,7 +287,9 @@ room loads, the Link screen shows only the game's title picture, dimmed, and FF.
 
 ## Known issues
 - **WHAT LIVES HERE** says which monsters a room can have, not how often each one comes.
-- **Picture:** 4:3 only, as on the PlayStation. There's no widescreen since the majority of screens use pre-rendered backgrounds.
+- **Picture:** the rooms use pre-rendered backgrounds, so there's no widescreen in them: they stay 4:3, as on the
+  PlayStation. So do the game's own menu and the movies. While WIDESCREEN is on, fights go without HIGH-RES 3D. For
+  about a second at the start of a random fight, a thin brighter wedge can show at the side.
 - **Disc files:** a `.pbp` plays, but the app can't read the Link screen's maps and pictures from it, or the
   fingerprint RetroAchievements needs. An `.iso` has no menu music. Use bin/cue or chd.
 - **RetroAchievements:** unlocks made offline wait in memory; if the app is closed before the connection comes back,
@@ -294,7 +302,7 @@ passwords, account names or saves.
 
 ## Source and licence
 Koudelka Dual is built on the PCSX-ReARMed core, which is free software under the GNU General Public License, version
-2. The source for this version is `Koudelka.Dual.0.23.source.zip`, beside the APK. On Linux (or WSL), its `setup.sh`
+2. The source for this version is `Koudelka.Dual.0.25.source.zip`, beside the APK. On Linux (or WSL), its `setup.sh`
 gets what the build needs and `tools/build_wsl.sh` builds the app, signed with a key of your own.
 
 ## Credits

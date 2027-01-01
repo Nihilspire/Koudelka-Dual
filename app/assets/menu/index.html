@@ -560,18 +560,28 @@ function layNote(){
     : has || 'One screen here. ' + over;
 }
 function layNext(){ const v = {'-1': 1, '1': 0, '0': -1}[layNow()]; App.setInt('layout', v); S.opts.layout = v; setTimeout(refresh, 80); }
+/* WIDESCREEN (0.25) is on and the game's screen has room for it */
+function wideNow(){ return S.opts.wide !== false && !!S.wideHere; }
+/* what the chosen border is (0.24: a room of the game's own, by default). Without the disc's pictures the gold frame stands in for it */
+function borderNote(b){ const not = wideNow() ? ' Wide pictures go without it.' : '';
+  return b === 'off' ? 'No border. To add your own, put a PNG with a see-through middle in the bezels folder.'
+    : b === 'room' ? 'One of the game\'s rooms beside the picture, ' + (S.borderArt === false ? 'once the app has read your disc.' : 'wherever the screen leaves space for it.')
+    : b === 'window' ? 'A gold frame. The picture is a little smaller inside it.' + not : 'Your own border, from the bezels folder.' + not;
+}
 function renderPicture(){
-  const o = S.opts, bz = S.bezel || 'off', list = ['off', 'window'].concat(S.bezels || []), it = [];
-  const name = b => b === 'off' ? 'OFF' : b === 'window' ? 'GAME WINDOW' : cut(b.replace(/\.png$/i, ''), 16);
+  const o = S.opts, bz = S.bezel || 'off', list = ['off', 'room', 'window'].concat(S.bezels || []), it = [];
+  const name = b => b === 'off' ? 'OFF' : b === 'room' ? 'BLOODSTAINED ROOM' : b === 'window' ? 'GAME WINDOW' : cut(b.replace(/\.png$/i, ''), 16);
   const nx = list[(list.indexOf(bz) + 1) % list.length], lk = o.screen || 0;
   if (o.link) it.push({label:'SCREEN LAYOUT', val: LAYOUTS[layNow()], js:'layNext()', key:'layout', note: layNote()});
   if (S.canSwap) it.push({label:'SWAP SCREENS', val: onoff(o.swapScreens), js:"flip('swapScreens')", key:'swap', note:'The game and Link trade places.'});
+  it.push({label:'WIDESCREEN', val: onoff(o.wide !== false), js:"flip('wide')", key:'wide', note: o.wide === false ? 'Off: all of the game in 4:3, as it was made.'
+    : S.wideHere ? 'Fights show more at both sides, up to 16:9, and the title is as wide. Rooms, menus and movies stay 4:3.' : 'This needs a wide screen for the game. Where the game is now, it stays 4:3.'});
   it.push({label:'SCREEN LOOK', val: LOOKS[lk], js:"setInt('screen',"+((lk + 1) % 4)+")", key:'look', note: ['The picture as it is.',
     'An LCD\'s stripes and grid over the game, Link and this menu.', 'A tube TV\'s lines, glass and dark corners over the game, Link and this menu.', 'A tube TV\'s lines over the game, Link and this menu, without the curve.'][lk]});
-  it.push({label:'HIGH-RES 3D', val: onoff(o.hires), js:"flip('hires')", key:'hires', note:'High-res 3D applies the next time the game starts.'});
+  it.push({label:'HIGH-RES 3D', val: onoff(o.hires), js:"flip('hires')", key:'hires', note:'High-res 3D applies the next time the game starts.' + (wideNow() ? ' Fights go without it while WIDESCREEN is on.' : '')});
   it.push({label:'SMOOTH PICTURE', val: onoff(o.smooth), js:"flip('smooth')", key:'smooth'});
   it.push({label:'INTEGER SCALING', val: onoff(o.integer), js:"flip('integer')", key:'integer'});
-  it.push({label:'BORDER', val: name(bz), js:"App.setBezel('"+jsq(nx)+"')", key:'bezel', note:'Your own borders: PNGs with a see-through middle in the bezels folder.'});
+  it.push({label:'BORDER', val: name(bz), js:"App.setBezel('"+jsq(nx)+"')", key:'bezel', note: borderNote(bz)});
   it.push({label:'SHOW FPS', val: onoff(o.showFps), js:"flip('showFps')", key:'fps', note:'The game\'s frames a second, top left while you play.'});
   it.push({label:'BACK', js:'back()', key:'pback'});
   stdPage('s-picture', it, {at:'SETTINGS > PICTURE'});
@@ -690,7 +700,7 @@ function renderLic(){
   if (licText === null) { try { licText = String(App.licence() || ''); } catch(e){ licText = ''; } }
   const head = 'Koudelka Dual ' + (S.version || '') + ' has no pictures, maps, music or item names from the game in it: it reads them from your own discs. The enemies\' names are a list in the app, checked against RetroAchievements\' notes on the game.\n\n'
     + 'PCSX-ReARMed, the PlayStation emulator in this app, is free software under the GNU General Public License, version 2. Its source: '
-    + 'github.com/libretro/pcsx_rearmed (commit c881679). Two parts are changed in the build, both marked as changed, with dates: the GPU\'s list walker (plugins/gpulib/gpu.c) is this family of apps\' core/ws/gpu_ws.c, and the built-in BIOS (libpcsxcore/psxbios.c) finds a save by its file\'s first directory entry only (core/patch_bios.py). core/ws/dual_core.c is added. Those files and the core\'s build script are in this app\'s source zip. Also inside: '
+    + 'github.com/libretro/pcsx_rearmed (commit c881679). Four parts are changed in the build, all marked as changed, with dates: the GPU\'s list walker (plugins/gpulib/gpu.c) is this family of apps\' core/ws/gpu_ws.c, the built-in BIOS (libpcsxcore/psxbios.c) finds a save by its file\'s first directory entry only (core/patch_bios.py), and the renderer and the picture\'s output (plugins/gpu_neon/psx_gpu_if.c, plugins/gpulib/vout_pl.c) draw and show the wide pictures (core/wide/patch_wide.py). core/ws/dual_core.c and core/wide/kd_wide.c are added. Those files and the core\'s build script are in this app\'s source zip. Also inside: '
     + 'libchdr (BSD) with zstd, miniz and the LZMA SDK, for reading .chd discs, and rcheevos (MIT) for RetroAchievements. Their licences follow.\n\n';
   el.innerHTML = '<div class="top">'+chip('<', false, 'back()', false, 'licback')+'<div class="big">'+T('LICENCES','y')+'</div></div>'
     + win('<div class="lic">'+(head + (licText || 'The licence texts are in the app\'s assets/licence folder.')).replace(/[&<>]/g, x => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[x]))+'</div>', 'scroll');
@@ -1200,15 +1210,17 @@ function b64u8(s){ const b = atob(s), u = new Uint8Array(b.length); for (let i =
    (cam/<sector>, 288, kept as JPEG: .jpg, f: 'jpg' in the manifest), so the MAP looks as 0.1's did. KIT_V 5 (0.8): also the items'
    descriptions (desc/<id>-<page>, 230 pages, for Link's item popup); a version 4 kit keeps its pictures and map (KIT_KEEPS) and only
    the descriptions are made. KIT_V 6 (0.10 to 0.13): the items' names, in the manifest. KIT_V 7 (0.14): what lives in each room
-   (kdmap.js's foes: kit/foes.json, for Link's map), read in a second or two; no picture is made again for it. A kit made by an older
+   (kdmap.js's foes: kit/foes.json, for Link's map), read in a second or two; no picture is made again for it. KIT_V 8 (0.24): the room
+   beside the game (border, RoomBorder.java), made before all else, so that it's there at the first START; until then the app takes the
+   camera's own picture (cam/<sector>), or its gold frame. A kit made by an older
    version (manifest v, KIT_V) is made again by itself (Tomb Raider's way, Dual Playbook 03). Like Xenogears' 3D-map copy it runs only
    while the menu is up, gives the page a break every 30 ms, and carries on the next time if the game starts first (the pictures made
    so far are kept while the app runs: kit.done). */
-const KIT_V = 7, KIT_STOP = {};
+const KIT_V = 8, KIT_STOP = {};
 /* older kit versions whose pictures and map are still right (only pictures were added since): their manifest's pictures count as made */
-const KIT_KEEPS = [4,5,6];
-/* and those that lack no picture at all: only the small lists are made */
-const KIT_WHOLE = [5,6];
+const KIT_KEEPS = [4,5,6,7];
+/* and those that lack no picture but the border's: only that one and the small lists are made (version 7 has the lists too) */
+const KIT_WHOLE = [5,6,7];
 /* busy: running now. n / of: pictures done. err: why it stopped, errFor: the disc file it was with (another file gets a fresh try).
    run: bumped to call a run off. man: the manifest (read once). again: a whole kit is being made anew because the player asked */
 const kit = { busy:false, again:false, n:0, of:0, err:'', errFor:null, run:0, t:0, man:undefined, done:{}, map:false, donePath:null };
@@ -1266,6 +1278,14 @@ async function kitBuild(slot){
     const sec = (await RH.open(discReader(slot, async () => { await kitRest(); alive(); }), +App.raDiscSize(slot))).sec;
     const d = await KDArt.iso(sec);
     if (!KDArt.discNo(d)) throw new Error('That disc isn\'t Koudelka (USA).');
+    const one = async name => {
+      const p = await KDArt.make(d, name), jpg = /^cam\//.test(name); alive();
+      if (KDArt.blank(p)) { kit.done[name] = {w: p.w, h: p.h, none: 1}; return; }   /* nothing to see: no file */
+      const r = App.kitWrite('kit/' + name + (jpg ? '.jpg' : '.png'), jpg ? KDArt.jpg64(p, 0.88) : KDArt.png64(p));
+      if (r !== 'ok') throw new Error('Could not save a picture. ' + String(r).replace(/^ERR:/, ''));
+      kit.done[name] = jpg ? {w: p.w, h: p.h, f: 'jpg'} : {w: p.w, h: p.h};
+    };
+    if (!kit.done.border) await one('border');
     if (!kit.map) {   /* the rooms' maps first: 92 rooms, two small parts of one file each, and each room's plan */
       const map = await KDMap.build(d, async () => { await kitRest(); alive(); }, async (name, p) => {
         const r = App.kitWrite('kit/' + name + '.png', KDArt.png64(p));
@@ -1275,23 +1295,22 @@ async function kitBuild(slot){
       if (r !== 'ok') throw new Error('Could not save the map. ' + String(r).replace(/^ERR:/, ''));
       kit.map = true; alive();
     }
-    const items = discItems(await d.read('MENU/ITEMS/ITMTBL.ITM')); alive();
-    /* what lives in each room (0.14): the rooms' own numbers from the map just made, or from the one an older kit left */
-    let map; try { map = JSON.parse(App.kitRead('kit/map.json')); } catch(e) {}
-    if (!map || !map.rooms) throw new Error('The rooms\' map can\'t be read back.');
-    { const f = await KDMap.foes(d, map.rooms, async () => { await kitRest(); alive(); });
+    const was = kitMan(), whole = !!(was && KIT_WHOLE.indexOf(was.v) >= 0 && was.map && was.pics && Object.keys(was.pics).every(x => kit.done[x]));
+    let items = whole && was.v >= 7 && was.foes && was.items;
+    if (!items) {
+      items = discItems(await d.read('MENU/ITEMS/ITMTBL.ITM')); alive();
+      /* what lives in each room (0.14): the rooms' own numbers from the map just made, or from the one an older kit left */
+      let map; try { map = JSON.parse(App.kitRead('kit/map.json')); } catch(e) {}
+      if (!map || !map.rooms) throw new Error('The rooms\' map can\'t be read back.');
+      const f = await KDMap.foes(d, map.rooms, async () => { await kitRest(); alive(); });
       const r = App.kitWrite('kit/foes.json', KDMap.json64(f));
-      if (r !== 'ok') throw new Error('Could not save the monsters\' list. ' + String(r).replace(/^ERR:/, '')); }
-    const was = kitMan(), names = was && KIT_WHOLE.indexOf(was.v) >= 0 && was.map && was.pics && Object.keys(was.pics).every(x => kit.done[x]) ? [] : await KDArt.steps(d); alive();   /* reads the monsters' archive through once (43 MB) to list the enemy types */
+      if (r !== 'ok') throw new Error('Could not save the monsters\' list. ' + String(r).replace(/^ERR:/, ''));
+    }
+    const names = whole ? [] : await KDArt.steps(d); alive();   /* reads the monsters' archive through once (43 MB) to list the enemy types */
     kit.of = names.length; kit.n = names.filter(x => kit.done[x]).length; kitShow();   /* the plans are done already and aren't counted */
     for (const name of names) {
       if (kit.done[name]) continue;
-      const p = await KDArt.make(d, name), jpg = /^cam\//.test(name); alive();
-      if (KDArt.blank(p)) { kit.done[name] = {w: p.w, h: p.h, none: 1}; kit.n++; kitShow(); continue; }   /* nothing to see: no file */
-      const r = App.kitWrite('kit/' + name + (jpg ? '.jpg' : '.png'), jpg ? KDArt.jpg64(p, 0.88) : KDArt.png64(p));
-      if (r !== 'ok') throw new Error('Could not save a picture. ' + String(r).replace(/^ERR:/, ''));
-      kit.done[name] = jpg ? {w: p.w, h: p.h, f: 'jpg'} : {w: p.w, h: p.h};
-      kit.n++; kitShow(); await kitRest(); alive();
+      await one(name); kit.n++; kitShow(); await kitRest(); alive();
       if (!App.menuUp()) throw KIT_STOP;   /* the game is on: carries on the next time the menu is up */
     }
     const man = {v: KIT_V, t: Date.now(), disc: KDArt.discNo(d), map: 1, foes: 1, items, pics: Object.assign({}, kit.done)};

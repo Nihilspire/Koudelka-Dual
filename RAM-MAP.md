@@ -112,7 +112,7 @@ How the game goes from one to the next (live, 2026-12-24; frames at 60 a second)
 
 | Ending | Order |
 |---|---|
-| The last battle won | scene 3 with A+0x334 19 (movie 18, before the fight), scene 2, scene 3 with 20 (movie 19; the scene and the number change together), scene 4 with 22 and A+0x3AC 4 (the game's credits, coloured letters on black: the cast for about 1,560 frames, then the staff; about 13,000 frames in all, 3.6 minutes, and no button cuts them short), scene 5 with A+0x338 1 (A+0x398 1 for about 680 frames, menus 1 at 750) |
+| The last battle won | scene 3 with A+0x334 19 (movie 18, before the fight), scene 2, scene 3 with 20 (movie 19; the scene and the number change together), scene 4 with 22 and A+0x3AC 4 (the game's credits, coloured letters on black: the cast for about 1,560 frames, then the staff; 19,760 frames in all, 5.5 minutes, measured again on 2026-12-31 from `end_won`, 13,000 here until then; no button cuts them short), scene 5 with A+0x338 1 (A+0x398 1 for about 680 frames, menus 1 at 750) |
 | The last battle lost | the same, with 21 (movie 20) in place of 20 |
 | Room 89 left without the Pendant (item 96) | room 89's message, A+0x334 18 and A+0x3AC 3, scene 3 (movie 17), scene 5 with A+0x338 0, menus 1 |
 
@@ -363,7 +363,7 @@ notes).
 | enemy +0x948 | 8 | Boss | T | Old page. Driver: 1 for the new game's scripted first enemy; its record's byte 2 |
 | enemy +0x94C, +0x94D | 8 each | Drop: the low and high item of its range | T | Old page; its record's bytes +40 and +41, for all 121 kinds |
 | A+0x33C | 32 | Scripted battle (not 0) | T | Old page; "Scenes" |
-| P+0x198, P+0x19C | 32 each | First sector and size of the room's battle background (`BDT/BTnn.BDT`) | C | Code (routine 145) |
+| P+0x198, P+0x19C | 32 each | First sector and size of the floor of the room's fights (`BDT/BTnn.BDT`; 102,400 bytes) | T | Code (routine 145). Live (2026-12-31): with another file's sector written here, the next random fight stands on that file's floor; all 78 tried in room 81, with leader +0x218 set to 2 to have the fight at once |
 | A+0x348 | 32 | Drops won | C | Old page, debug panel |
 | BM+0xA0 | 32 | Whose turn: a pointer to that character object | t | Old page. Driver: `0x801D0FB8`, Koudelka's object, in the new game's battle (she's the whole party; an enemy's turn not seen) |
 | BM+0x1B4 | 28 bytes | Turn order | C | Old page |
@@ -574,7 +574,8 @@ in the manifest); four are blank (items 115, 118, 120 and camera 50702) and are 
 counted, 92 plans, 644 files, about 11 MB, 32 s in headless Chromium on the desktop. Tested: `tests/kit/kdart_test.js` and `tests/kit/kdmap_test.js` (the four discs),
 `tests/kit/menu_movie_check.js` (against the game's video memory) and `tests/scripts/menu_kit_test.py` (the page, Disc 1),
 numbers only. Version 5 (0.8) adds the 230 description pages, version 6 the items' names (`ITMTBL.ITM`), version 7 (0.14)
-`kit/foes.json`: which monsters each room has and what they drop (`kdmap.js`'s `foes`, below). An older kit keeps what it has (`KIT_KEEPS`).
+`kit/foes.json`: which monsters each room has and what they drop (`kdmap.js`'s `foes`, below). Version 8 (0.24) adds `border`, the room beside
+the game ("Camera pictures", below), made before all else: 785 pictures counted, 867 files. An older kit keeps what it has (`KIT_KEEPS`).
 
 ### Pictures on the disc (established 2026-12-09)
 Read from the four USA discs' ISO 9660 trees (`kdart.js`'s `KDArt.iso`; Disc 1 has 2479 files, the others 2480).
@@ -591,11 +592,12 @@ Every file under `DATA/` is byte-for-byte the same on all four discs (MD5 per fi
 | `MENU/ITEMS/001.TX4` | TX41, 230 entries of 256 x 128, 4 bits, one 16-colour palette (16432 bytes), **each on a 2048-byte boundary** | The items' descriptions as pictures of text: black letters (palette 1, 0x8000) with a tan shadow (palette 2, 0xB633: 156, 140, 107) on nothing (palette 0); the game draws them on its parchment window. Pages for item *id* follow those of ids 1 to *id* - 1 (counts in `EXPLAIN.BIN`). Ink from (1-2, 4), up to 255 x 111. 9 are blank: items 76-78 (no weapon, armour, accessory) and 113, 114, 116, 117, 119, 129. 0.8's kit `desc/<id>-<page>` | 2026-12-16, by numbers (Disc 1, the same on all four): 230 entries read sector by sector; the counts add up to exactly 230; the three many-page items are the three whose item picture is blank (115, 118, 120), and their pages are the wide ones (ink 220-255 against 120-232 for the rest); the 221 pages with ink are all different. Not seen in the game's own menu in the driver. t |
 | `MENU/ITEMS/EXPLAIN.BIN` | 144 bytes | **How many description pages each item has**: byte *id* (1-136); byte 0 and bytes 137-143 are 0xFF. 1 for every item but 115 (37), 118 (46) and 120 (14), the letters and diaries | Disc 1, 2026-12-16: the counts sum to 230, the entries in `001.TX4`; 0.1's own table (first page, pages) per item gives the same numbers. t |
 | `MENU/ITEMS/ITMTBL.ITM` | 22400 bytes | 140 records of 160 bytes. ID at +0, ASCII base name at +0x2A, NUL terminated, underscores for spaces | Disc 1, IDs 1–136 checked. 116, 117, 119 and 129 are placeholders. Kit v6 caches 132 base names for drops. Elemental variants still use inventory names when held. |
-| `MENU/TAROT.KD8` | TX81, one 128 x 256 8-bit entry with **four palettes** (16 + 4 x 512 + 32768 = 34832 bytes) | The party's tarot cards: card *k* (52 x 96) in cell *k* of a 2 x 2 grid of 64 x 128 cells, under palette *k*. Cards 0-2 are the kit's `card/0`-`2`; card 3 (154 colours) isn't used | Cards 0, 1, 2 equal 0.1's `card0`-`2` pixel for pixel. The game wasn't caught showing them: no menu screen reached in the driver (the field menu on TRIANGLE and two levels of its entries) loads the sheet, and no state's RAM or video memory holds it. *k* is taken to be the character id, the order this file, MEMFONT's faces and 0.1 all use. t |
+| `MENU/TAROT.KD8` | TX81, one 128 x 256 8-bit entry with **four palettes** (16 + 4 x 512 + 32768 = 34832 bytes) | The party's tarot cards: card *k* (52 x 96) in cell *k* of a 2 x 2 grid of 64 x 128 cells, under palette *k*. Cards 0-2 are the kit's `card/0`-`2`; card 3 (154 colours) isn't used | Cards 0, 1, 2 equal 0.1's `card0`-`2` pixel for pixel. **The game's own menu shows cards 0 to 2** on its first page (2026-12-31, the driver, two states of that page): all 256 rows of the sheet are in video memory at (384, 256), the four palettes at (0, 248) to (0, 251), and card *k* is drawn under palette *k*, the three beside one another between x 30 and 119, y 92 and 196; L1 and R1 turn them. T. That *k* is the character id is taken from the order this file, MEMFONT's faces and 0.1 all use. t |
 | `MENU/MEMFONT.TX4` | TX41, one 256 x 256 4-bit entry with **four palettes** (16 + 4 x 32 + 32768 = 32912 bytes) | The in-game menu's sheet: the party's 32 x 40 faces at (32*k*, 0) under palette *k* (*k* = 0-2; cell 3 is empty), the kit's `face/0`-`2`, and the memory-card letters | The in-game menu's video memory (`menu_triangle.state`) holds all 256 rows at (384, 256) and the four palettes at (112-160, 240) (`tests/kit/menu_movie_check.js`). Faces 0-2 equal 0.1's `face0`-`2` pixel for pixel. T |
 | `MOVIE/SC00.STR` | STR movie, 1425 frames of 320 x 240 (MDEC, bitstream version 2), 15 a second, ten 2048-byte sectors a frame (nine video, one XA sound) | The opening: Infogrames' logo (frames 1-~105), **SACNOTH's card** (125-162, still from 129 to 158), the story (189 on; its place-and-date caption card at 1302-1386) | Disc 1 booted with no buttons shows the card at frames 960-1110; the display is then 24-bit at (0, 0) and the rows are in RAM in 16-pixel MDEC strips. `kdstr.js`'s decode of frame 140 equals that frame to 0.036 levels a channel on average, 4 at most over three channels (`sacnoth.state`). The words: Windows' OCR reads INFOGRAMES on frame 90's logo and the caption at 1350 but not the card (a joined script logotype over a line of small text); it is the one credit card between the publisher's logo and the story. The kit's `sacnoth` is frame 140 cut to its ink (brighter than 24) plus 2: **275 x 48**, black made see-through. T |
 | `MOVIE/SC00.STR`, its sound | XA-ADPCM in every eighth sector (the first at index 7): 1,782 of 14,256, submode 0x64, coding 1 (stereo, 37,800 Hz, 4 bits), 2,016 samples a side in each. Needs whole 2352-byte sectors: an `.iso` hasn't got it | **The launcher's menu music** (0.14, `app/assets/menu/kdmusic.js`): the title screen is silent, so it's the music of the opening that leads to it. 0-6 s the first company card's jingle, 6.00-12.33 s silence, **12.33-94.98 s the music** (82.6 s), with wind-like noise and four loud booms (about 29, 46, 57 and 75 s) in the same track | Decoded from the disc it is what the driver's sound has while the movie plays: 0.9989 alike over the whole piece, no drift, at 0.398 of the disc's level (`tests/scripts/kd_music_test.py`). The same sound (MD5) on all four discs. T |
-| `MENU/FONTS.FT4` | | The game's font | Stays in video memory in every state seen. Not used (the app has its own letters). t |
+| `MENU/FONTS.FT4` | `"FT40"`: 16 bytes of head, six palettes of 16 colours, two sheets of 256 x 256 at 4 bits (from bytes 208 and 32976), 512 bytes more (not worked out) | The game's letters, and **the parchment of its menu windows**: 16 x 16 dots at (0, 64) of the second sheet under the second palette (byte 48), repeated by a texture window (E2: mask 240, 240, offset 0, 64) and shaded from the upper left (255) to the lower right (15). A window has no drawn frame, only lines of 2 dots: left 255, 255, 255 (191 in some), right 63, 63, 63, bottom 56, 40, 24. Not used (the app has its own letters and windows) | In video memory in every state seen. `menu_triangle.state`: the palettes at (16-96, 240), the first sheet at (64, 256), all 256 rows, the second at (640, 0), 217 rows (the others are written over); the windows' faces, lines and texture window read out of its draw lists in RAM. T |
+| `BDT/G0`-`G7/BTnn.BDT`, `BDT/BT1`-`BT7.BDT` | `"bdt0"`, 102168 bytes each; from byte 20 laid out like section 0 of a room file (below): one palette and 3 sheets of 128 x 256 dots at 8 bits, whose dots begin at bytes 564, 33348 and 66132 | **The floors of the fights, 78.** Sheets 1 and 2 side by side are a square of 256 x 256 dots that lies on the ground in 256 pieces ("How a fight is drawn", below). Sheet 3 has smaller things for the floor; in its right half are four square frames of 64 x 64, one of which lies on the ground in each fight looked at. Which one a room has: P+0x198. Not used | All 78 read by `kdmap.js`'s `cam` from byte 20. In three running fights (`G6/BT61`, `G0/BT00`, `G7/BT70`) all three sheets are in video memory byte for byte, at (128, 256), (192, 256) and (256, 256), the palette at (0, 241). Before that they were taken for painted backdrops 320 dots wide, from the files alone: wrong. T |
 | `MODEL/CAP_KO.SDR`, `CAP_ED`, `CAP_JA` | SDR model (`0112`): an 8-bit 128 x 256 texture, then the parts and a 2-frame pose | The party's battle models. **0.3's kit drew their heads** (parts Head, Hair, Neck) as the portraits, `face/0`-`2`: 47 x 55, 45 x 63, 35 x 63; 0.4 uses the 2D faces and cards above instead | `CAP_KO`'s texture and palette equal the first battle's video memory byte for byte, at (512, 256) and (0, 251) (`tests/kit/vram_check.js`). 0.3 said no 2D portraits exist on Disc 1; **wrong**: the scan read TX41/TX81 files with one palette, so their pixels started 96 (or 1536) bytes too early, and MEMFONT's faces sat at the wrong place under the wrong colours (`docs/kit-monsters.md`). T |
 | `MONSTER/BIM.AR` | 332 battle sets, each on a 2048-byte sector; each enemy slot a 1164-byte record (byte 0 = type - 0x100, byte 2 = boss) and an SDR model | The enemies: **121 types** (0x100-0x1A1), each drawn by the kit in its idle pose (`MOTION/GROUPg/nnn/IDLE_nnn.MTN`) as `foe/<type>` | The first battle's enemy (type 0x114) rebuilt from it equals that battle's video memory byte for byte: pixels at (384, 256), palette at (0, 249); its live part angles in RAM fit `IDLE_020` (mean error 0.31/4096). The same file on all four discs. Full format: `docs/kit-monsters.md`. T |
 
@@ -623,6 +625,68 @@ tool that's lost. 0.6 makes both on the device from the room files (below), and 
 |---|---|---|---|
 | A camera's picture, 320 x 240 | Section 0 of its room file (`KMC`) | 4 or 5 palettes and 4 sheets of 128 x 256 8-bit pixels, then groups of 16 x 16 tiles placed on the screen with a depth each (8000 the background; less is drawn over the characters), and animations that step through groups. Drawn far to near, each animation's first frame, no blending; colour 0 is clear. The full layout is in `kdmap.js`'s header | All 288 files read exactly to their section's end. 287 against 0.1's JPEGs: a median difference of 3.4 of 255, the worst 6.8 (JPEG's loss, and other frames of some animated tiles; blending by the group's flags made it worse). 0.1 had none for 50702, which is all black. Two files hold the same picture. T |
 | A room's plan, long side 256 | Section 1, the floor (the triangles with their zones and bytes 37-39) | Fitted to 240 with 8 to spare; greys lighter the higher the floor; exits orange, the save point green, stairs (zones 64-95, 154-159) lilac, other event zones (10-63, 144) blue-green, byte 37 set tan, blocked (u16 +38 bit 15) dark; a white line round the floor's edge. Every colour rule was worked out from 0.1's pictures' numbers | Drawn in 0.1's own frames: 92.4% of pixels the same kind of colour, 84.9% within 12 of 255, a mean difference of 10.9. 0.1's frames: the same scale in 89 rooms (`kdmap_test.js`). Not reproduced: some lines 0.1 drew inside the floor (no field of the triangles explains them). t |
+
+**The border's room** (0.24; `KDArt.BORDER`, `RoomBorder.ART`) is the picture of `MDT/AZU/AZU01020.MDT`: room 62, first sector 67727 on all four discs, the same
+picture from each (`tests/kit/kdart_test.js`). Beside a 4:3 picture on a 16:9 screen the outer 53 columns at each side show, so the 288 pictures (and the 78 fights'
+floors, then taken for pictures too) were ranked by those: how light they are, how little of them is black, how alike the two sides are (one of them mirrored). This one is among the best. The
+middle one of the 288 has a light of 19 of 255 on the whole (0.299 R + 0.587 G + 0.114 B); the border is brought to 18, so that it doesn't outshine the game. T
+
+**Nothing lies beside a room's picture** (2026-12-31, all 288 files read, numbers only). Every camera's tiles cover x 0 to 319 and y 0 to 239, no tile reaches over an edge, and no sheet has a dot with something in it that no tile takes. The size in the file is always
+320 x 240, so no room scrolls. The 288 files hold 246 different views, the others are variants of one of them. No two different views of a room are from one spot: the nearest two are 5 units apart and nearly the same view (`HAB00010`, `HAB00011`), all others 60 or more.
+So no room has more of its picture for a 16:9 screen, and neither have the save point's screens, which lie over it. T
+
+**How a fight is drawn** (2026-12-31, from the draw lists of running fights in the driver: the first one, a random one in room 81, the last one). All of it is 3D, and the game sends what lies past both edges of the 4:3 picture by itself:
+- **Behind:** two shaded rectangles from x 0 to 320, one above the other: a colour at the top that is black from a line between y 23 and y 74 on, by the view, and black below it.
+- **The floor:** the fight's `BDT` file as 256 textured pieces (0x2C, colour 808080) of 16 x 16 dots, every cell of its 256 x 256 dots once, from pages (128, 256) and (192, 256). In a wide view all 256 are sent, in a close one about 61: pieces that are too large or behind the camera are left out, in 4:3 too.
+  Lying beside the screen is no reason to be left out (x -951 to 1,023 in room 81).
+- **The figures:** shaded, textured triangles and quads, each figure with a page and a palette of its own (`CAP_KO` at page (512, 256), `CAP_ED` at (576, 256), `CAP_JA` at (768, 256)). Beside the screen they are sent whole as well: with the menu open in room 81 Koudelka stands at x 323 to 354, all 278 pieces of her. Shadows and flashes are from page (0, 256).
+- **The windows** alone have draw areas of their own: the commands x 8 to 84, y 167 to 226, the party's lines x 84 to 317, y 167 to 222.
+- **54 columns further at each side** (a 16:9 picture is 428 x 240) the sides are filled like the picture's own edges on every one of the 78 floors: 46 to 74 % of their dots are dark, at the edges 46 to 76 %. In 236 moments of three fights played on, the floor had no gap at the sides; in the middle it had one twice, 138 dots at most, the game's own.
+- **What ends at the old edges** and has to be drawn further in a wide picture: the two rectangles behind, and the flashes over the whole screen (textured, half see-through, x 0 to 320, y 0 to 240, uv (32, 16) to (46, 30)). And while it opens, a fight lays the picture before, out of the other buffer, half see-through over the new one (two quads at 15 bits; frame by frame below).
+  The flashes come with the spells too (u 64 on, v 0 or 16, palettes (0, 249), (0, 253), (0, 254) and (256, 240)); their texture is a gradient of 76 values. T
+- **Only drawing touches the two picture buffers in a fight:** nothing is uploaded there, read from there or filled, and the one copy in video memory is (0, 0) onto itself, 2 x 1 (four fights, some 1,580 looks of three pictures each). So the draw lists hold all that a wide picture
+  needs (`core/wide/kd_wide.c`). T
+
+**Into a fight and out of it** (2026-12-31, room 81, every frame, numbers only). T
+
+| Frames from the step | A+0x368, A+0x398 | The picture |
+|---|---|---|
+| 0 to 131 | 2, 1 | The room's last picture turns, grows and goes dark: two quads at 15 bits, half see-through, colour b0a0a0, take it out of the other buffer (pages 5 and 7 into buffer 0, 0 and 2 into buffer 1; u 0 to 160 and 32 to 191, v 0 to 239). Their corners go from (-1, -1) on to about (-50, -79), (365, -49) and (341, 286) |
+| 132 to about 194 | 2, 2 | Black |
+| 195 to 349 | 2, 2 | The fight, still without the two rectangles behind it. Last of all come the same two quads, colour f7f7f7 and 4 less with every picture: the picture before, 1.47 times as large up to about 247, then about its own size, turned some 6.5 degrees and drifting outwards. From about 254 to 310 they leave up to 26 columns open at the lower right and upper left corner of the 4:3 picture itself, so a brighter wedge shows there for about a second |
+| from 350 on | 2, 2 | All of it |
+
+The last fight opens without those quads, and in some 13,700 frames of fights played on there were none either. A fight that is won ends with a rectangle over the whole picture that takes light away (0x62, colour 202020 and up): black in about five pictures, some 80 black ones, then scene 1 with
+A+0x398 1.
+
+**The camera in a room file** (the 176 bytes from the second `\1\0MK`, counted from its first byte; 2026-12-31): byte 16 a kind (1 in 87 files, 2 in 200, 0 in one); s32 x, y, z of its place at +20, +24, +28; s16 at +36 the GTE's H, 143 to 1,787 and 0 in one file (the H found in the GTE of four field states, 179, 390, 299 and 171, is
+each time one the files have); s16 angles at +40, +42 and +44, 4096 a full turn. Places and angles weren't held against the running game, and the rest isn't worked out. A fight's GTE had other values of H (646, 302, 752) than the `BDT` files it was held against (three, from 558 to 1,396). t
+
+**The title, the menus and the other flat screens** (2026-12-31, each opened in the driver and read off its draw lists and video memory, numbers only). The game's two picture buffers lie side by side, at (0, 0) and (320, 0). The light, 0 to 255, is that of the outermost columns, left and right:
+
+| Screen | What it is made of | Light at the edges |
+|---|---|---|
+| The title: PRESS START, then the row NEW GAME, CONTINUE, OPTION | Its painting, `BACK1` at (704, 0) and `BACK2` at (832, 0), as two sprites of 160 x 240 under the palettes (0, 241) and (0, 242); both stay in video memory in fights and in the menu too. The words over it: PRESS START x 102 to 230, the row x 48 to 282 | 0.1 and 2.6; the first 31 columns are black |
+| OPTIONS, and CONTINUE's card, list and question | The same painting at a brightness of 2 of 128, so black, and windows over it | 0 and 0 |
+| The game's own menu (TRIANGLE): eight pages and what's under them, 31 layouts | A black rectangle of 320 x 240; windows of parchment between x 9 and 311, the first page's list at 225 to 319; the party's faces and cards; a lamp (x 128 to 288, y 48 to 240) and Koudelka as a 3D model. Nothing of the room is in video memory then | 0 and 0 |
+| Its formation page | The floor at x 108 to 347: 28 dots of it lie past the right edge | 0 and 3.4 |
+| Its settings page | The picture of a pad from x -16 on: 16 dots of it lie past the left edge | 0 and 0 |
+| Its map | x 0 to 320, y 32 to 224 | 0 and 0 |
+| The save point's screens | Windows over the room's picture, which isn't dimmed | The room's |
+| Waiting for a disc | `DISK/DISK1.TX8` to `DISK4.TX8`, 384 x 256 each, the painting in the left 320 x 240 | 27.8 and 73.9 |
+| Scene 5: GAME OVER (A+0x338 0) and THE END (A+0x338 1, 26,400 frames after `end_won`) | A picture each; `MENU/GAMEOVER/OVER1.TX8` has five, all nearly black at both edges | 0 and 0 |
+| The credits | Letters on black | 0 and 0 |
+
+T
+
+**How the flat screens come and go** (2026-12-31, every frame, numbers only). T
+- **From power-on:** 640 x 480 up to frame 207, 256 x 240 up to 216, then 320 x 240. Scene 0 is there from frame 312 (A+0x398 1, and 2 from 377), black, and the opening movie, 24 bits, from 429: a black second of the title's scene comes before its movie.
+- **The title** comes up out of black, some 160 black frames after its movie ends or is cut off: its two sprites at a colour that rises from 000000 to 808080 by 020202 a picture. NEW GAME takes it down the same way, and about 300 black pictures later scene 1 is there. Left alone for about 550 frames it starts its movie again, from a
+  black picture.
+- **Waiting for a disc** is scene 0 as well, with A+0x398 2 and `0x800AE630` 0 like the title: only what is drawn tells the two apart. It has three sprites, 128, 128 and 64 dots wide, from the pages (128, 256), (192, 256) and (256, 256) under the palette (0, 241), colour 787878; the title's two come from (704, 0) and (832, 0). With
+  the right disc in, scene 1 with A+0x398 1 follows 600 to 800 frames later, from a black picture. A wrong disc changes nothing.
+- **Scene 5,** both ends: three such sprites, colour 7f7f7f, and the rectangle 0x62 to fade with. CROSS at THE END starts the console again: 256 x 240, and no A for some frames.
+- **The credits:** 66 pieces a picture, among them a black rectangle, half see-through, over all of it; the letters are rows of 160 x 8 at 4 bits from the pages (640, 0), (896, 0) and (960, 0), and scroll up.
 
 ### Room files (established 2026-12-09)
 `MDT/<area>/<area><room 2><camera 1><variant 1>.MDT`: 288 files, 92 rooms (the first five letters name the room), the same bytes
@@ -689,7 +753,7 @@ None in the app. In the driver a state is moved by walking it (`kd_walk.py`), or
 ## Unknowns
 - The camera.
 - Which disc is in (a RAM byte, or the room number's range).
-- Where the game shows TAROT.KD8's cards.
+- Where the game shows card 3 of TAROT.KD8, and LOGO8.TEX.
 
 ### Enemy names
 

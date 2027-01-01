@@ -40,6 +40,8 @@ Good to know
   A button pressed while the leader still walks is lost: stand still first. Where a step or a ledge holds the leader up, steer(..., ledge=True) presses X with the pad.
   The cuts in clips.py are frame numbers. They hold as long as states.py makes the same states; after a change there, look at a take's marks again.
   After a change to film.py, film a take twice and compare the pictures: what differs besides sparks and the launcher's night ran in real time.
+  The gold frame round the game in every clip is drawn by compose.py (border), as BezelView draws GAME WINDOW, the default up to 0.23. From 0.24 on the default is one of the
+  game's rooms: a film of that needs the room there instead (tests/border/run.sh sheet draws it with the app's own class).
   A finger that draws needs a real frame of the page's before each picture (film.py, breathe): a touch still on its way when the picture is taken lands
   at the picture's scale, not the page's. The end card's takes measure their ink against the finger's path and say so if a point is off.
 
@@ -56,6 +58,9 @@ The release reel (release/, made for 0.22 on 2026-12-30): 14 scenes on the launc
     node $REL/music.js MUSIC.wav                    the opening movie's sound off disc 1, both sides, at its own rate
     python3 $REL/check.py FOLDER [gifs|stills|reel] the finished files by numbers: size, length, loop, dark or frozen stretches, jumps, the sound
   look.py has the names, the lettering, the banner and the layout; night.js draws the launcher's scene (app/assets/menu/scene.js) at any moment of it.
+  social.py OUT.png [GUIDE.png] draws the repo's social card (GitHub, Settings > Social preview; 1280 x 640) in the same look, in seconds and without the studio.
+  Nothing of the game's is in it. The author's picture on it is no part of the source: PFP=FILE names it, else it's GitHub draft/pfp.png beside koudelka-dual.
+  The script says where each line lies and fails when one is nearer than 80 pixels to an edge; GUIDE.png has that border drawn in.
   To look at the layout use KD_FAKE=1 with scenes.py and cut.py (made-up pictures on Link), and blank the game's screen: Koudelka's own pictures stay in a take.
   Good to know: the cuts go by the marks a take keeps (cut.py, SCENES), not by frame numbers, so they hold when a fight goes another way.
   The party, its bag and its practice are made up in early.py. All its spells are learned (G+0x1F9 = 0): Link's SKILLS page listed the
