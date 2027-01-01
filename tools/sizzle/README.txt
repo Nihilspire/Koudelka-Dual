@@ -40,8 +40,8 @@ Good to know
   A button pressed while the leader still walks is lost: stand still first. Where a step or a ledge holds the leader up, steer(..., ledge=True) presses X with the pad.
   The cuts in clips.py are frame numbers. They hold as long as states.py makes the same states; after a change there, look at a take's marks again.
   After a change to film.py, film a take twice and compare the pictures: what differs besides sparks and the launcher's night ran in real time.
-  The gold frame round the game in every clip is drawn by compose.py (border), as BezelView draws GAME WINDOW, the default up to 0.23. From 0.24 on the default is one of the
-  game's rooms: a film of that needs the room there instead (tests/border/run.sh sheet draws it with the app's own class).
+  A take has only the game's own picture in it; what stands round it is drawn by compose.py. border() is the gold frame, as BezelView draws GAME WINDOW, the default up to 0.23, and in every
+  clip here. room() is one of the game's rooms, the default from 0.24 on, by the app's own class (tests/border/run.sh sheet); the release reel has it.
   A finger that draws needs a real frame of the page's before each picture (film.py, breathe): a touch still on its way when the picture is taken lands
   at the picture's scale, not the page's. The end card's takes measure their ink against the finger's path and say so if a point is off.
 
@@ -56,7 +56,10 @@ The release reel (release/, made for 0.22 on 2026-12-30): 14 scenes on the launc
                                                     and six filled WSL's 8 GB
     python3 $REL/cut.py plan | gif FOLDER [NO...] | overview FOLDER | reel FOLDER MUSIC.wav | sheet OUT.jpg NO...
     node $REL/music.js MUSIC.wav                    the opening movie's sound off disc 1, both sides, at its own rate
-    python3 $REL/check.py FOLDER [gifs|stills|reel] the finished files by numbers: size, length, loop, dark or frozen stretches, jumps, the sound
+    python3 $REL/check.py FOLDER [gifs|stills|reel|match|border]   the finished files by numbers: size, length, loop, dark or frozen stretches, jumps, the sound, the MP4 against its takes, the border against the app's own
+  The border: cut.py and check.py go by KD_BORDER. room (if nothing is set) is the app as it comes from 0.24 on, the game's picture as tall as the screen; whole the same with INTEGER SCALING; window the
+  gold frame of the first version (Renders/Sizzle reel renders 2026-12-30 release). KD_ROOM=FILE names the room's picture, else a kit has it (app_test.py kit makes one). No new filming for any of them.
+  From 0.25 on fights, the title and the credits are wide where the screen is; a take made with such a core needs film.py to keep wider pictures first.
   look.py has the names, the lettering, the banner and the layout; night.js draws the launcher's scene (app/assets/menu/scene.js) at any moment of it.
   social.py OUT.png [GUIDE.png] draws the repo's social card (GitHub, Settings > Social preview; 1280 x 640) in the same look, in seconds and without the studio.
   Nothing of the game's is in it. The author's picture on it is no part of the source: PFP=FILE names it, else it's GitHub draft/pfp.png beside koudelka-dual.

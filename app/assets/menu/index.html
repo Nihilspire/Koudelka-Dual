@@ -586,11 +586,19 @@ function renderPicture(){
   it.push({label:'BACK', js:'back()', key:'pback'});
   stdPage('s-picture', it, {at:'SETTINGS > PICTURE'});
 }
+/* SUBTITLES (0.26; since 0.27 the app has them, assets/subtitles, and says here, under LICENCES and in the opening that they are fan-made). S.subs: how many of the
+   films have a file of the player's own in the Koudelka folder, which comes before the app's (Subs.java) */
+function subsNote(){ const n = S.subs || 0;
+  return S.opts.subs === false ? 'Off: the movies and story scenes play without words on them.'
+    : (n ? '' : 'What is said in the movies and story scenes. ') + 'Fan-made, not official: they can have mistakes.'
+      + (n ? (n === 1 ? ' One file' : ' ' + n + ' files') + ' of your own in the subtitles folder ' + (n === 1 ? 'comes' : 'come') + ' first.' : '');
+}
 /* GAMEPLAY (0.14): what isn't the picture or the buttons */
 function renderGame(){
   const o = S.opts, rw = ((S.combos || []).find(x => x.i === 3) || {}).key, rk = ((S.hotkeys || []).find(x => /^rewind/i.test(x.name)) || {}).key;
   const it = [
     {label:'SOUND', val: onoff(!o.muted), js:"flip('muted')", key:'mute'},
+    {label:'SUBTITLES', val: onoff(o.subs !== false), js:"flip('subs')", key:'subs', note: subsNote()},
     {label:'MENU MUSIC', val: o.music !== false ? 'TITLE THEME' : 'OFF', js:"flip('music')", key:'music', note: musicNote()},
     {label:'REMEMBER MY PLACE', val: onoff(o.resume), js:"flip('resume')", key:'res', note: o.resume ? 'Leaving the game keeps your place, and so does a quiet save every 5 minutes. CONTINUE goes back to it.' : 'Off: START GAME always boots the disc.'},
     {label:'REWIND', val: onoff(o.rewind), js:"flip('rewind')", key:'rewind', note: o.rewind ? 'Hold ' + (rk || rw || 'the REWIND button') + ' while you play to go back in time. CONTROLLER BUTTONS changes it.' : 'Off: nothing is kept to go back to.'},
@@ -691,14 +699,15 @@ function renderSystem(){
     {label:'MENU BACKDROP', val: sceneOn() ? 'NIGHT SCENE' : 'TITLE PICTURE', js:'sceneNext()', key:'scene', note: sceneOn()
       ? 'Nemeton Monastery by night, drawn by the app. TITLE PICTURE is the game\'s own title, dimmed.'
       : 'The game\'s title picture from your disc, dimmed. NIGHT SCENE is the drawn monastery.'},
-    {label:'LICENCES', js:"go('s-lic')", key:'lic', note:'The PlayStation core (GPL-2.0), rcheevos (MIT) and the rest of the free software inside.'},
+    {label:'LICENCES', js:"go('s-lic')", key:'lic', note:'The PlayStation core (GPL-2.0), rcheevos (MIT), the other free software inside, and the subtitles.'},
     {label:'BACK', js:'back()', key:'syback'}]), {at:'SETTINGS > SYSTEM', line: [['FILES: ' + (S.folder || ''), 'g']], ask: {music: 'PRESS AGAIN TO RECORD THE MUSIC FROM YOUR DISC AGAIN.'}});}
-/* LICENCES (0.14, Dual Playbook 05): who made the free software inside the app, then the licences' own words from the APK
-   (assets/licence, App.licence), the core's GPL first. Up and down scroll them. Drawn once: a refresh doesn't lose the place. */
+/* LICENCES (0.14, Dual Playbook 05): what the app has of the game's and what not, with the subtitles' disclaimer (0.27; the same words as in assets/subtitles/ABOUT.txt),
+   then who made the free software inside the app, then the licences' own words from the APK (assets/licence, App.licence), the core's GPL first. Up and down scroll them. Drawn once: a refresh doesn't lose the place. */
 function renderLic(){
   const el = $('s-lic'); if (stack[stack.length-1] !== 's-lic' || el.querySelector('.lic')) return;
   if (licText === null) { try { licText = String(App.licence() || ''); } catch(e){ licText = ''; } }
   const head = 'Koudelka Dual ' + (S.version || '') + ' has no pictures, maps, music or item names from the game in it: it reads them from your own discs. The enemies\' names are a list in the app, checked against RetroAchievements\' notes on the game.\n\n'
+    + 'The subtitles are fan-made and not official. They were written down from the game\'s voices with speech recognition and then corrected by hand, but they can still have mistakes. What is said in them belongs to the owners of Koudelka, as the game itself does. Those owners don\'t make, endorse or support this app. The voices and the movies are not in it: you need your own discs.\n\n'
     + 'PCSX-ReARMed, the PlayStation emulator in this app, is free software under the GNU General Public License, version 2. Its source: '
     + 'github.com/libretro/pcsx_rearmed (commit c881679). Four parts are changed in the build, all marked as changed, with dates: the GPU\'s list walker (plugins/gpulib/gpu.c) is this family of apps\' core/ws/gpu_ws.c, the built-in BIOS (libpcsxcore/psxbios.c) finds a save by its file\'s first directory entry only (core/patch_bios.py), and the renderer and the picture\'s output (plugins/gpu_neon/psx_gpu_if.c, plugins/gpulib/vout_pl.c) draw and show the wide pictures (core/wide/patch_wide.py). core/ws/dual_core.c and core/wide/kd_wide.c are added. Those files and the core\'s build script are in this app\'s source zip. Also inside: '
     + 'libchdr (BSD) with zstd, miniz and the LZMA SDK, for reading .chd discs, and rcheevos (MIT) for RetroAchievements. Their licences follow.\n\n';
@@ -1199,7 +1208,7 @@ function primary(){ const d = S.discs || [{},{},{},{}], r = S.resume;
 function b64u8(s){ const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
 
 /* ---------------- pictures from the player's disc (0.3, 0.4): the kit ----------------
-   Nothing from the game ships in the app (Dual Playbook rule 3). The first time the launcher has a disc, it reads the game's own
+   None of the game's pictures, maps or item names ship in the app (Dual Playbook rule 3). The first time the launcher has a disc, it reads the game's own
    pictures from it (kdart.js, kdstr.js and kdmonster.js: the title screen's picture, SACNOTH's card from the opening movie,
    the party's tarot cards and menu faces, and the 121 enemy types; KDArt.steps lists them; the four discs hold the same files, so any
    one will do) and keeps them as PNGs in the app's own files (gen/kit, App.kitWrite, a .part file renamed when whole), with
@@ -1330,7 +1339,7 @@ function kitRetry(){ kit.errFor = null; kit.err = ''; refresh(); }
 function kitAgain(){ if (kit.busy || kitDisc() < 0) return; kit.again = true; kit.done = {}; kit.map = false; kit.errFor = null; kit.err = ''; refresh(); }
 function kitVal(){ return kit.busy ? (kit.of ? kit.n + '/' + kit.of : 'READING') : kitReady() ? 'MADE' : kitDisc() < 0 ? 'NO DISC YET' : kit.err ? 'NOT MADE' : 'WAITING'; }
 function kitNote(){ return kit.err ? kit.err : kitReady() ? 'The pictures, names and maps that the menu and Link show, made from your Disc ' + (kitMan().disc || 1) + '. Press to make them again.'
-  : 'Made from your own disc the first time one is chosen. Nothing from the game comes with the app.'; }
+  : 'Made from your own disc the first time one is chosen. None of them come with the app.'; }
 /* on the launcher's line: the count while making them, and a note that the game can start meanwhile */
 const KIT_READS = 'READING THE DISC FOR ITS PICTURES: YOU CAN START NOW';   /* the longest it says: the line keeps room for it from the start */
 function kitStatus(){ return !kitDue() ? '' : kit.err ? lines([['DISC PICTURES NOT MADE','r']]) : kit.busy ? lines([[kit.of ? 'DISC PICTURES '+kit.n+'/'+kit.of+': YOU CAN START NOW' : KIT_READS,'g']]) : ''; }

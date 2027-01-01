@@ -4,15 +4,18 @@
    overview FOLDER           a row for the title card and each scene: the still, then five moments
    reel FOLDER MUSIC.wav     the MP4: the title card, then every scene, half a second from one into the next, the night going on behind them
    sheet OUT.jpg NO...       eight moments of a scene, small
-KD_SHOOT is where the takes are; with KD_FAKE=1 the made-up ones. A scene is a list of its take's frames, by the marks the take kept."""
+KD_SHOOT is where the takes are; with KD_FAKE=1 the made-up ones. A scene is a list of its take's frames, by the marks the take kept.
+KD_BORDER: what stands round the game, whatever the take was filmed with, since a take has only the picture itself: room (as the app comes from 0.24 on, the picture as tall as the screen), whole
+(the same with INTEGER SCALING) or window (the gold frame up to 0.23, with INTEGER SCALING)."""
 import gc, io, multiprocessing as mp, os, pickle, subprocess, sys, threading, time
 from functools import lru_cache
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, os.path.dirname(HERE)]
 import numpy as np                                                                                     # noqa: E402
 from PIL import Image, ImageDraw                                                                       # noqa: E402
 import look as K                                                                                       # noqa: E402
-from compose import border, gif, rgb565                                                                # noqa: E402
+from compose import border, even, gif, rgb565, room                                                    # noqa: E402
 SHOOT = os.environ.get('KD_SHOOT') or os.path.expanduser('~/kd-sizzle'); TAKES = SHOOT + ('/fake' if os.environ.get('KD_FAKE') else '') + '/takes/'
+BORDER = os.environ.get('KD_BORDER') or 'room'; assert BORDER in ('room', 'whole', 'window'), BORDER
 APP, LIMIT, CROSS, CARD, TICK = 'Koudelka Dual', 9.95e6, 15, 90, 3                                       # frames of a cross-fade, of the title card, of one of the night's moves
 W, H = K.W, K.H
 
@@ -40,17 +43,33 @@ SCENES = {
 def name(no): return '%s %s' % (no, K.NAMES[no].replace('?', ''))
 
 
+def whole(f):
+    """a take off a Windows drive, a megabyte at a time: WSL can fail such a read for want of memory in one piece ("Cannot allocate memory"), and then it's asked again"""
+    out = bytearray(); fd = os.open(f, os.O_RDONLY)
+    try:
+        while True:
+            for k in range(20):
+                try: b = os.pread(fd, 1 << 20, len(out)); break
+                except OSError:
+                    if k == 19: raise
+                    time.sleep(.2 * (k + 1))
+            if not b: return bytes(out)
+            out += b
+    finally: os.close(fd)
+
+
 class Shot:
     """a take, and its screens at half the device's size (q 1) or whole (q 2)"""
     def __init__(s, take):
-        s.T = pickle.load(open(TAKES + take + '.take', 'rb')); s.r = r = s.T['info']['rect']; s.one = r[4] == K.ONE[2]; s.screens = (K.ONE,) if s.one else (K.TOP, K.LOW); s.mid = K.ONEMID if s.one else K.MID; s.n = len(s.T['f'])
-        s.pane = {q: border(r) if (q == 2) != s.one else border(r).resize((r[4] // 2, r[5] // 2), Image.BOX) if not s.one else border(r).resize((r[4] * 2, r[5] * 2), Image.NEAREST) for q in (1, 2)}
+        s.T = pickle.loads(whole(TAKES + take + '.take')); s.r = r = s.T['info']['rect']; s.one = r[4] == K.ONE[2]; s.screens = (K.ONE,) if s.one else (K.TOP, K.LOW); s.mid = K.ONEMID if s.one else K.MID; s.n = len(s.T['f'])
+        p, s.r = (border(r), r) if BORDER == 'window' else room(r[4], r[5], BORDER == 'whole')
+        s.pane = {q: p if (q == 2) != s.one else p.resize((r[4] * 2, r[5] * 2), Image.NEAREST) if s.one else p.resize((r[4] // 2, r[5] // 2), Image.BOX) for q in (1, 2)}
         bad = {f['osd'] for f in s.T['f'] if f.get('osd') and not f['osd'].startswith('LOADED')}; assert not bad, ('the app says something over the game', bad)
         s.game = lru_cache(16)(lambda i: Image.fromarray(rgb565(*s.T['g'][i]))); s.page = lru_cache(16)(lambda i: Image.open(io.BytesIO(s.T['p'][i])).convert('RGBA'))
     def pictures(s, i, q=1):
         """what's on each screen at the take's frame i, the finger over it"""
         f = s.T['f'][i]; x, y, w, h = (v * q // (1 if s.one else 2) for v in s.r[:4]); top = s.pane[q].copy()
-        if f['g'] >= 0: top.paste(s.game(f['g']).resize((w, h), Image.NEAREST), (x, y))
+        if f['g'] >= 0: top.paste(Image.fromarray(even(s.game(f['g']), w, h)), (x, y))
         p = s.page(f['link']); size = tuple(v * q for v in s.screens[-1][2:]); p = p if p.size == size else p.resize(size, Image.BOX if size[0] < p.size[0] else Image.NEAREST)
         if s.one: top.paste(p, (0, 0), p); out = [top]
         else: out = [top, p.convert('RGB')]

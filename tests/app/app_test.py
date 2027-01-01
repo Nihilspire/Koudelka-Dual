@@ -99,7 +99,7 @@ def g_settings():
     a = app(card=CARD, home=home(slot1=(S1, 3, 3))); m = a.menu
     def prefs(): return a.cmd('prefs', name='koudelka')
     first = prefs(); a.press('settings')
-    PAGES = {'picture': {'layout': 3, 'swap': 2, 'wide': 2, 'look': 4, 'hires': 2, 'smooth': 2, 'integer': 2, 'bezel': 3, 'fps': 2}, 'game': {'mute': 2, 'res': 2, 'rewind': 2, 'fast': 2, 'sas': 2},
+    PAGES = {'picture': {'layout': 3, 'swap': 2, 'wide': 2, 'look': 4, 'hires': 2, 'smooth': 2, 'integer': 2, 'bezel': 3, 'fps': 2}, 'game': {'mute': 2, 'subs': 2, 'res': 2, 'rewind': 2, 'fast': 2, 'sas': 2},
              'link': {'linkon': 2}, 'controls': {'pad': 3, 'sdp': 2, 'spn': 14, 'touch': 3, 'stick': 3, 'op': 17}, 'system': {'hle': 2, 'scene': 2}}
     for p, rows in PAGES.items():
         a.press(p)
@@ -111,7 +111,7 @@ def g_settings():
             t('%s > %s: %d values and round again' % (p, k, n), len(set(seen[:n])) == n and seen[n] == seen[0], seen)
         a.key('BACK')
     last = prefs(); odd = {k: (first.get(k), v) for k, v in last.items() if k in first and first[k] != v}; t('nothing else changed on the way', not odd, odd)
-    t('they are kept as prefs', all(k in last for k in ('layout', 'swapScreens', 'wide', 'screen', 'hires', 'smooth', 'integer', 'bezel', 'showFps', 'muted', 'resume', 'rewind', 'overclock', 'showAtStart', 'link',
+    t('they are kept as prefs', all(k in last for k in ('layout', 'swapScreens', 'wide', 'screen', 'hires', 'smooth', 'integer', 'bezel', 'showFps', 'muted', 'subs', 'resume', 'rewind', 'overclock', 'showAtStart', 'link',
                                                        'padType', 'stickThreshold', 'touchMode', 'stickMode', 'opacity', 'hleBios', 'scene')), sorted(last))
     a.press('system', 'lic'); a.pause(300); lic = m.E("document.querySelector('.lic').textContent"); t('LICENCES: the texts from the app', len(lic) > 20000 and 'GNU GENERAL PUBLIC LICENSE' in lic and 'rcheevos' in lic, len(lic)); a.key('BACK'); a.key('BACK')
     a.press('buttons'); a.press('bind0'); t('CONTROLLER BUTTONS: a cell waits for its button', a.get('bindWait') == 0 and 'PRESS A BUTTON' in m.label('bind0'), m.label('bind0'))
@@ -755,7 +755,7 @@ def g_border():
 def g_borderfit():
     """the border on other screens, beside the picture or above and below it, with the touch pad under it; what an older version's setting becomes"""
     # the pane, and the picture in it: with the touch pad on an upright screen the picture is at the top, and the pad starts under the line round it
-    for dev, pads, pic, what in (('konkr', True, [53, 0, 853, 640], 'one screen of 960 x 640'), ('tablet', True, [0, 0, 1024, 768], 'a 4:3 screen'), ([(2340, 1080, 2.75)], True, [450, 0, 1440, 1080], 'a phone on its side'),
+    for dev, pads, pic, what in (('konkr', True, [53, 0, 853, 640], 'one screen of 960 x 640'), ('pocket-s', True, [320, 0, 1920, 1440], 'one screen of 2560 x 1440'), ('tablet', True, [0, 0, 1024, 768], 'a 4:3 screen'), ([(2340, 1080, 2.75)], True, [450, 0, 1440, 1080], 'a phone on its side'),
                                  ([(1080, 2340, 2.75)], True, [0, 765, 1080, 810], 'a phone upright'), ([(1080, 2340, 2.75)], False, [0, 0, 1080, 810], 'a phone upright with the touch pad')):
         a = app(dev, pads=pads, card=CARD, home=home()); four = pic[2:] == [1024, 768]; ok, p = shows(a, isbare if four else isroom); t(what + (': no border, the picture fills it' if four else ': the room beside the picture'), ok and p['pic'] == pic, p)
         if not pads:
@@ -847,7 +847,7 @@ def g_widemore():
     a.key('BACK'); a.press('tolaunch'); a.pause(500); a.press('start'); a.pause(450); a.press('start') if not a.get('running') else None; ok = a.until(a.playing, 20000); ok2 = a.until(lambda: look(a)['size'] != (428, 240), 5000); ok3, p = shows(a, isown); t('QUIT TO TITLE out of a fight, and another start: 4:3 with its border', ok and ok2 and ok3, (ok, told(look(a)), p)); clean(a, 'wide with the other settings'); a.close()
 def g_widefit():
     """WIDESCREEN on other screens: as many columns as there is room for, the border beside them where the screen is wider still, and none on a 4:3 screen or an upright one; with HIGH-RES 3D; off from the start"""
-    DEV = (('konkr', True, 360, [0, 0, 960, 640], [53, 0, 853, 640], 'one screen of 960 x 640'), ('tablet', True, 320, [0, 0, 1024, 768], [0, 0, 1024, 768], 'a 4:3 screen'), ([(2340, 1080, 2.75)], True, 432, [198, 0, 1944, 1080], [450, 0, 1440, 1080], 'a phone on its side'),
+    DEV = (('konkr', True, 360, [0, 0, 960, 640], [53, 0, 853, 640], 'one screen of 960 x 640'), ('pocket-s', True, 428, [-4, 0, 2568, 1440], [320, 0, 1920, 1440], 'one screen of 2560 x 1440'), ('tablet', True, 320, [0, 0, 1024, 768], [0, 0, 1024, 768], 'a 4:3 screen'), ([(2340, 1080, 2.75)], True, 432, [198, 0, 1944, 1080], [450, 0, 1440, 1080], 'a phone on its side'),
            ([(2340, 1080, 2.75)], False, 432, [198, 0, 1944, 1080], [450, 0, 1440, 1080], 'a phone on its side with the touch pad'), ([(1080, 2340, 2.75)], True, 320, [0, 765, 1080, 810], [0, 765, 1080, 810], 'a phone upright'))
     for dev, pads, cols, wide, four, what in DEV:
         a = app(dev, pads=pads, card=CARD, home=home(slot1=(S1, 3, 3), slot2=(RND, 2, 2))); a.press('states'); slot(a, 2, 'load'); a.until(a.playing, 15000); ok, q = drawn(a, cols); free_ = wide[2] * wide[3] < (wide[2] + 2 * wide[0]) * (wide[3] + 2 * wide[1]); ok2, p = shows(a, isroom if free_ else isbare)
@@ -856,6 +856,138 @@ def g_widefit():
     a = app(card=CARD, home=home(slot1=(S1, 3, 3), slot2=(RND, 2, 2)), prefs={'hires': True}); a.press('states'); slot(a, 2, 'load'); a.until(a.playing, 15000); ok, q = drawn(a, 428); p = rim(a); fight(a, 1); ok2 = a.until(lambda: look(a)['size'] == (640, 480) and look(a)['mid'] > 3, 9000); ok3, w = shows(a, isroom)
     t('with HIGH-RES 3D: a fight in the game\'s own dots, wide, and a room in twice as many, 4:3', ok and p['pic'] == [-3, 0, 1926, 1080] and ok2 and ok3 and w['pic'] == [240, 0, 1440, 1080], (told(q), p, told(look(a)), w)); clean(a, 'HIGH-RES 3D'); a.close()
     a = app(card=CARD, home=home(slot1=(S1, 3, 3), slot2=(RND, 2, 2)), prefs={'wide': False}); m = a.menu; ok, r = shows(a, isroom); a.press('states'); slot(a, 2, 'load'); a.until(a.playing, 15000); ok2, q = drawn(a, 320); p = rim(a); t('switched off and started again: fights in 4:3 with the border', ok and ok2 and isroom(p) and p['mark'] == r['mark'] and a.get('wideN') == 0 and m.E('refresh(),S.opts.wide') is False, (told(q), p)); t('and nothing of it in the trail', 'widescreen' not in a.trail()); clean(a, 'off'); a.close()
+
+
+# ---------------------------------------------------------------- the subtitles (0.26)
+# The words in these tests are made up. The app's own are looked up in its files as they're needed, and a check that fails tells the numbers of lines, no words.
+def srt(h, film_, lines):
+    """a file of lines for one film: (from, to, words), in seconds"""
+    d = h + '/sdcard/Koudelka/subtitles'; os.makedirs(d, exist_ok=True); w = lambda s: '%02d:%02d:%02d,%03d' % (s // 3600, s // 60 % 60, s % 60, round(s % 1 * 1000))
+    with open('%s/%s.srt' % (d, film_), 'w') as f: f.write(''.join('%d\n%s --> %s\n%s\n\n' % (i + 1, w(a), w(b), x) for i, (a, b, x) in enumerate(lines)))
+def counting(n): return [(s, s + 1, 'second %d' % s) for s in range(n)]
+MOVIE, SCENE = 0x800B6AE4, 0x800B1A48                            # the clocks: pictures from 1 on, 15 a second
+def words(a): return a.get('subView.text')
+def fits(a, clock=MOVIE, late=4):
+    """the words on the screen are the ones for the second the film is at (it runs on between the looks, and the app looks 30 times a second)"""
+    x = a.u(clock, 2); w = words(a); y = a.u(clock, 2); return w in {'second %d' % ((k - 1) // 15) for k in range(min(x, y) - late, max(x, y) + 1)}, (x, w, y)
+def samples(a, n, every=70, **k):
+    r = []
+    for _ in range(n): r.append(fits(a, **k)); a.pause(every)
+    return [x[1] for x in r if not x[0]], [x[1][0] for x in r]
+def shipped(a, film_):
+    """a film's lines as they are in the app: (from, to, words), in seconds"""
+    sec = lambda x: sum(float(v.replace(',', '.')) * 60 ** i for i, v in enumerate(reversed(x.strip().split(':')))); r = []
+    for b in re.split(r'\n\s*\n', open('%s/assets/subtitles/%s.srt' % (a.src, film_), encoding='utf-8-sig').read().strip()):
+        l = b.split('\n'); i = next(i for i, x in enumerate(l) if '-->' in x); f, e = map(sec, l[i].split('-->')); r.append((f, e, '\n'.join(x.strip() for x in l[i + 1:])))
+    return r
+def says(a, lines, clock=MOVIE, late=4):
+    """is the line on the screen the one for the moment the film is at? With the film's clock, and which line it is (0: none; -1: none of these)"""
+    x = a.u(clock, 2); w = words(a); y = a.u(clock, 2); fit = set()
+    for k in range(min(x, y) - late, max(x, y) + 1): on = [q for f, e, q in lines if f <= (k - 1) / 15 < e]; fit.add(on[-1] if on else None)
+    return w in fit, x, 0 if w is None else next((i + 1 for i, l in enumerate(lines) if l[2] == w), -1)
+def follow(a, lines, till, clock=MOVIE, late=4, ms=60000, every=90):
+    """looks on until the film's clock is at `till`: what didn't fit, and the lines that came up"""
+    bad, seen, end = [], [], time.time() + ms / 1000
+    while time.time() < end:
+        ok, x, n = says(a, lines, clock, late)
+        if not ok: bad.append((x, n))
+        if n and (not seen or seen[-1] != n): seen.append(n)
+        if x >= till and x < 60000: break
+        a.pause(every)
+    return bad, seen
+def g_subs():
+    """the words go by the film's own clock: the opening and movie 19, paused, fast forward, REWIND, a loaded state; the switch; none outside a film, none from the last film's clock"""
+    h = home(slot1=(S1, 3, 3), slot2=(STATES + '/end_won.state', 3, 3)); srt(h, 'SC00', counting(95)); srt(h, 'SC19', counting(106)); a = app(card=CARD, home=h); m = a.menu; note = lambda: m.E("()=>document.querySelector('.screen.on [data-key=subs]').dataset.note")
+    a.press('settings', 'game'); t('SUBTITLES is on by itself, and its line counts the player\'s files', m.label('subs') == 'SUBTITLES: ON' and note().endswith('2 files of your own in the subtitles folder come first.') and 'subs' not in a.cmd('prefs', name='koudelka'), (m.label('subs'), note())); backs(a, 2)
+    begin(a); said = set(); ok = a.until(lambda: (said.add(words(a)), film(a))[1], 20000, 20); t('START: no words before the opening movie', ok and said == {None}, said)
+    ok = a.until(lambda: words(a), 6000, 20); bad, at_ = samples(a, 25); t('the opening runs, and its words with it', ok and not bad and at_[-1] - at_[0] > 15, (bad[:3], at_[0], at_[-1]))
+    a.key('BACK'); a.pause(100); w, c = words(a), a.u(MOVIE, 2); a.pause(600); t('paused: the words stay, as the picture does', w and words(a) == w and a.u(MOVIE, 2) == c, (w, words(a), c, a.u(MOVIE, 2)))
+    a.press('psettings', 'game', 'subs'); a.pause(150); t('switched off: gone at once', m.label('subs') == 'SUBTITLES: OFF' and words(a) is None and a.cmd('prefs', name='koudelka')['subs'] is False and note().startswith('Off'), (m.label('subs'), words(a), note())); backs(a, 3); a.pause(900); t('and they stay away', words(a) is None and film(a), words(a))
+    a.key('BACK'); a.press('psettings', 'game', 'subs'); backs(a, 3); ok = a.until(lambda: words(a), 2000, 20); bad, _ = samples(a, 6); t('on again: back, at the right place', ok and not bad, (ok, bad[:3]))
+    a.key('TAB'); x = a.u(MOVIE, 2); bad, at_ = samples(a, 15, late=12); a.key('TAB'); t('fast forward: they keep up', not bad and at_[-1] - x > 45, (bad[:3], x, at_[-1])); a.pause(300); bad, _ = samples(a, 6); t('and after it', not bad, bad[:3])
+    x = a.u(MOVIE, 2); a.down('BUTTON_THUMBL'); a.pause(120); a.down('BUTTON_X'); a.pause(1500); a.up('BUTTON_X', 'BUTTON_THUMBL'); a.pause(200); y = a.u(MOVIE, 2); bad, _ = samples(a, 8); t('REWIND: the words go back with the movie', y < x - 10 and not bad, (x, y, bad[:3]))
+    a.key('BACK'); a.press('states'); slot(a, 3, 'save', 700); c = a.u(MOVIE, 2); a.key('BACK'); a.key('BACK') if a.get('menuVisible') else None; a.pause(3000); x = a.u(MOVIE, 2); a.key('BACK'); a.press('states'); slot(a, 3, 'load', 0); a.until(a.playing, 5000, 20); said = [fits(a, late=6) for _ in range(20)]; t('a state from earlier in the movie: its words, and no others on the way', x - c > 30 and not [s for s in said if not s[0] and s[1][1] is not None] and said[-1][0] and abs(a.u(MOVIE, 2) - c) < 60, (c, x, [s[1] for s in said if not s[0]][:3]))
+    a.key('BUTTON_START'); ok = a.until(lambda: not film(a), 9000, 30); a.pause(400); t('skipped: no words on the title', ok and words(a) is None, words(a))
+    # movie 19: what its clock holds before it starts again is another film's
+    fight(a, 2); a.poke(MOVIE, 700, 2); said = set(); c = []
+    def first(): w = words(a); x = a.u(MOVIE, 2); said.add((w, x)) if w else None; c.append(x); return w
+    ok = a.until(first, 15000, 10); t('movie 19: nothing from the number the last film left in the clock', ok and 700 in c and scene(a) == 3 and all(x < 60 for _, x in said), (sorted(said, key=str)[:4], c[:3], c[-1])); bad, _ = samples(a, 12); t('then its own words', not bad, bad[:3])
+    a.cmd('life', to='pause'); a.pause(200); x = a.u(MOVIE, 2); a.cmd('life', to='resume'); a.pause(300); bad, at_ = samples(a, 10); t('the app away for a moment: they go on with the movie', not bad and at_[-1] > x + 8, (bad[:3], x, at_[-1]))
+    a.key('BACK'); k = ink(a); a.press('psettings', 'picture', 'integer'); a.pause(200); n = ink(a); a.press('integer'); a.pause(200); z = ink(a); backs(a, 3); t('INTEGER SCALING while they are up: they move with the picture, and back', words(a) and n['pic'] != k['pic'] and n['rows'] == k['rows'] == 1 and abs(n['bottom'] - k['bottom']) < 1.5 and n['px'] < k['px'] and z == k, (k, n, z))
+    fight(a, 1); a.pause(500); t('a room: none, though the film\'s number is left there', scene(a) == 1 and words(a) is None, (scene(a), words(a)))
+    fight(a, 2); ok = a.until(lambda: words(a), 15000, 20); a.key('BACK'); w = words(a); a.press('tolaunch'); a.pause(300); t('QUIT TO TITLE in the middle of a line: gone', ok and w and words(a) is None and not a.get('running'), (ok, w, words(a))); clean(a, 'the subtitles'); a.close()
+def g_subsown():
+    """the app's own lines (0.27), with nothing in the folder: what the menu says of them, the disclaimer in the opening, all of a movie's"""
+    h = home(slot2=(STATES + '/end_won.state', 3, 3)); a = app(card=CARD, home=h); m = a.menu; note = lambda: m.E("()=>document.querySelector('.screen.on [data-key=subs]').dataset.note"); one = lambda s_: ' '.join(s_.split())
+    a.press('settings', 'game'); n = note(); t('nothing in the folder, which is there for the player\'s files: SUBTITLES is on, and its line says that they are fan-made', os.path.isdir(a.sd + '/subtitles') and not a.files('subtitles') and m.label('subs') == 'SUBTITLES: ON' and 'Fan-made, not official: they can have mistakes.' in n and 'of your own' not in n, (m.label('subs'), n)); backs(a, 1)
+    a.press('system', 'lic'); a.pause(300); lic = one(m.E("document.querySelector('.lic').textContent")); about = one(open(a.src + '/assets/subtitles/ABOUT.txt', encoding='utf-8').read().split('\n\n')[1]); t('LICENCES has their disclaimer, word for word as beside the files, before the licences', about.startswith('The subtitles are fan-made') and 0 < lic.find(about) < lic.find('PCSX-ReARMed'), (lic.find(about), about[:60])); backs(a, 3)
+    L = shipped(a, 'SC00'); w = L[0][2]; t('the opening has one line in the app, and that is the disclaimer', len(L) == 1 and 'Fan-made' in w and 'not official' in w and 'mistakes' in w, len(L)); begin(a); said = set(); ok = a.until(lambda: (said.add(words(a)), film(a) and 1 <= a.u(MOVIE, 2) < 100)[1], 20000, 20)
+    bad, seen = follow(a, L, 15 * L[0][0] + 9); t('it comes up at its time, and nothing before it', ok and said == {None} and not bad and seen == [1], (ok, bad[:3], seen))
+    import numpy as np; from PIL import Image
+    paused(a, True); k = ink(a); f = a.home + '/foot.png'; a.cmd('frame', f=f); y = np.asarray(Image.open(f).convert('RGB')).astype(int); os.remove(f); c = a.u(MOVIE, 2); t('  two rows in the foot of the picture', words(a) == w and k['rows'] == 2 and k['edged'] and abs(k['left'] - k['right']) < 2.5 and k['top'] > 180, (c, k))
+    t('  with nothing of the movie behind them', words(a) == w and y.shape[:2] == (240, 320) and y[180:].max() < 12, (c, y.shape, int(y[180:].max()))); paused(a, False); bad, seen = follow(a, L, 330, ms=40000); t('  away again at its time, and no more words after it', not bad and seen in ([], [1]) and words(a) is None, (bad[:3], seen))
+    L = shipped(a, 'SC19'); quiet(a, 15 * L[0][0] - 60); bad, seen = follow(a, L, 15 * L[-1][1] + 20, ms=90000); t('movie 19: the app\'s own lines, every one in its time', not bad and seen == list(range(1, len(L) + 1)), (bad[:3], seen)); clean(a, 'the app\'s own lines'); a.close()
+def quiet(a, till):
+    """movie 19 from its start, fast forward up to there: where nobody speaks yet"""
+    fight(a, 2); ok = a.until(lambda: film(a) and 1 <= a.u(MOVIE, 2) < 90, 15000, 15); a.key('TAB'); said = set(); a.until(lambda: (said.add(words(a)), a.u(MOVIE, 2) >= till)[1], 40000, 30); a.key('TAB'); a.pause(300); return ok and said == {None}
+def g_subsmine():
+    """a file of the player's comes before the app's own (0.27), for its film alone and from that film's next start on; one that is no subtitles doesn't count, and the trail says why"""
+    h = home(slot2=(STATES + '/end_won.state', 3, 3)); srt(h, 'SC00', counting(30)); a = app(card=CARD, home=h); m = a.menu; L = shipped(a, 'SC19'); f = h + '/sdcard/Koudelka/subtitles/SC19.srt'; till = 15 * L[0][0] - 45; last = lambda: ([x for x in a.trail().split('\n') if 'subtitles: ' in x] or [''])[-1]
+    begin(a); a.until(lambda: film(a) and words(a), 20000, 20); bad, _ = samples(a, 8); t('the opening goes by the player\'s file', not bad, bad[:3]); ok = quiet(a, till); a.until(lambda: words(a), 9000, 15); r = says(a, L); t('movie 19, which has none there, by the app\'s', ok and r[0] and r[2] == 1 and not last(), (ok, r, last()))
+    srt(h, 'SC19', counting(30)); a.pause(300); r = says(a, L); fight(a, 2); ok = a.until(lambda: words(a), 20000, 15); bad, _ = samples(a, 8); t('a file of the player\'s put in while it runs: from its next start on', r[0] and ok and not bad, (r, ok, bad[:3]))
+    for what, b, why in (('a file that is no subtitles', bytes((1 << 20) + 1), 'subtitles: SC19.srt: IOException'), ('one with no lines in it', b'made up, and without times\n', 'subtitles: SC19.srt: no lines in it')):
+        open(f, 'wb').write(b); ok = quiet(a, till); a.until(lambda: words(a), 9000, 15); r = says(a, L); t(what + ': the app\'s own instead, and the trail says why without a path', ok and r[0] and r[2] == 1 and last().endswith(why) and '/' not in last().split('subtitles: ')[1], (ok, r, last()))
+    a.key('BACK'); a.press('tolaunch'); a.pause(300); a.press('settings', 'game'); n = m.E("()=>document.querySelector('.screen.on [data-key=subs]').dataset.note"); t('SUBTITLES counts the files there, and still says what the app\'s are', n.endswith('2 files of your own in the subtitles folder come first.') and 'Fan-made, not official' in n, n); clean(a, 'the player\'s files'); a.close()
+def ink(a):
+    """the subtitles as the app draws them over the picture, by numbers in the game's own dots: how far from the picture's left, top, right and bottom edge, how many rows, how tall a row's letters are
+    in the screen's dots, whether the white of them has dark all round it, and a mark of all that is outside the picture"""
+    from PIL import Image
+    import numpy as np
+    f = a.home + '/ink.png'; p = a.cmd('pane', f=f); x = np.asarray(Image.open(f).convert('RGB')).astype(int); os.remove(f); X, Y, W, H = p['pic']; d = H / 240; on = (x[Y:Y + H, X:X + W] != (255, 0, 255)).any(2); white = (x[Y:Y + H, X:X + W].min(2) > 200)
+    out = x.copy(); out[Y:Y + H, X:X + W] = 0; mark = hashlib.md5(out.astype('uint8').tobytes()).hexdigest()[:8]
+    if not on.any(): return dict(pic=p['pic'], rows=0, mark=mark)
+    r, c = np.where(on.any(1))[0], np.where(on.any(0))[0]; line = white.any(1).astype(int); k = np.where(np.diff(np.r_[0, line, 0]))[0].reshape(-1, 2); k = [z for z in k if z[1] - z[0] > 3]
+    dark = x[Y:Y + H, X:X + W].max(2) < 40; bare = sum(int((np.roll(white, s, ax) & ~on).sum()) for ax in (0, 1) for s in (-1, 1))      # white dots with the game's picture right beside them
+    q = lambda v: round(float(v) / d, 1); tall = max((int(z[1] - z[0]) for z in k), default=0); return dict(pic=p['pic'], left=q(c[0]), right=q(W - 1 - c[-1]), top=q(r[0]), bottom=q(H - 1 - r[-1]), rows=len(k), px=tall, edged=bare == 0 and int(dark.sum()) > .3 * int(white.sum()), mark=mark)
+def inked(a, rows):
+    """what is drawn as soon as it has so many rows: a change of the words comes up with the next frame, not at once"""
+    k = []; a.until(lambda: k.append(ink(a)) or k[-1]['rows'] == rows, 2500, 40); return k[-1]
+def paused(a, on):
+    """the pause menu up, or away, by Back: on one screen Link's panel can be out, and then the first one shuts that"""
+    for _ in range(4):
+        if bool(a.get('menuVisible')) == on: return True
+        a.key('BACK'); a.until(lambda: bool(a.get('menuVisible')) == on, 700, 20)
+    return False
+def g_subsfit():
+    """where the words are drawn: in the foot of the game's picture on every kind of screen, in the middle, never outside it, large enough to read"""
+    LONG, SHORT = 'These are words made up for a test, and there are so many of them that one row will not do.', 'Only a few.'
+    DEV = (('duo', True, {}, 'the Pocket Duo'), ('konkr', True, {}, 'the Konkr'), ('pocket-s', True, {}, 'the Pocket S'), ('tablet', False, {}, 'a 4:3 screen with the touch pad'), ('duo', True, {'swapScreens': True}, 'the game on the second screen'), ('duo', True, {'integer': True, 'bezel': 'window'}, 'INTEGER SCALING in the gold frame'),
+           ([(2340, 1080, 2.75)], False, {}, 'a phone on its side with the touch pad'), ([(1080, 2340, 2.75)], False, {}, 'a phone upright'), ([(720, 1280, 3)], False, {}, 'a small phone upright'))
+    for dev, pads, prefs, what in DEV[int(sys.argv[2]) if len(sys.argv) > 2 else 0::int(sys.argv[3]) if len(sys.argv) > 3 else 1]:
+        h = home(slot2=(STATES + '/end_won.state', 3, 3)); srt(h, 'SC19', [(0.5, 4.5, LONG), (5, 9, SHORT), (9.5, 14, '- One says this.\n- And one that.')]); a = app(dev, pads=pads, card=CARD, home=h, prefs=prefs); a.press('states'); slot(a, 2, 'load'); a.until(a.playing, 15000)
+        a.until(lambda: film(a) and a.u(MOVIE, 2) in range(1, 7), 15000, 10); none = ink(a); got = {}
+        for name, w in (('long', LONG), ('short', SHORT), ('two', '- One says this.\n- And one that.')):
+            a.until(lambda: words(a) == w, 12000, 10); live = inked(a, 1) if name == 'short' else None if name == 'long' else live; paused(a, True); k = ink(a); got[name] = k if words(a) == w else None; paused(a, False)      # paused, so that they stay for as long as the look takes
+        a.until(lambda: words(a) is None, 9000, 10); over = inked(a, 0); t(what + ': words are drawn as they come in play, with no menu to have them drawn, and go again', live == got['short'] and over['rows'] == 0, (live, over))
+        big = h and max(13 * none['pic'][3] / 240, 13 * (a.cmd('webs')[0]['density'] if isinstance(dev, str) else dev[0][2])); L, S, T = (got[x] or {} for x in ('long', 'short', 'two'))
+        t(what + ': nothing before the first words', none['rows'] == 0, none); few = big < 13.5 * none['pic'][3] / 240; t('  long words: two rows or three, in the middle, off every edge', L.get('rows') in ((2, 3) if few else (3, 4)) and min(L['left'], L['right']) >= 5 and abs(L['left'] - L['right']) < 2.5 and 4 <= L['bottom'] <= 12 and L['top'] > (180 if few else 140), L)
+        t('  few words: one row at the same foot', S.get('rows') == 1 and abs(S['bottom'] - L.get('bottom', -9)) < 4 and abs(S['left'] - S['right']) < 2 and S['top'] > L['top'] + 10, S); t('  two who speak: two rows', T.get('rows') == 2 and T['top'] > (200 if few else 180), T)
+        t('  letters of 13 lines, or 13 dp where that is more, white with a dark edge all round', S.get('px') and .88 * big < S['px'] < 1.05 * big and L['edged'] and S['edged'] and T['edged'], (S.get('px'), round(big, 1), L.get('edged'), S.get('edged'), T.get('edged'))); t('  and nothing beside the picture is touched', len({k['mark'] for k in (none, L, S, T) if k}) == 1, (none, got)); clean(a, what); a.close()
+def scene20(h):
+    """the app with story scene 20 about to load: Disc 4's state before the bell tower's door, whose movie is turned into that scene"""
+    a = app(card=CARD, home=h); a.press('states'); slot(a, 2, 'load'); a.until(a.playing, 15000); a.pause(300)
+    a.poke(0x80016000 + 4 * 94, 0x80070A44); n = a.u(A); end = time.time() + 60           # the scripts' routine 95, a movie, leads to 97's code, a story scene
+    while a.u(n + 0x3AC) != 4 and time.time() < end: a.key('BUTTON_A', 60, 110)
+    a.poke(n + 0x334, 20); a.poke(SCENE, 900, 2); return a
+def g_subsscene():
+    """a story scene: scene 20 on Disc 4, asked for in place of the movie that the bell tower's door would show, has its own clock and its own file"""
+    h = home(slot2=(STATES + '/before_dark_end.state', 3, 3)); srt(h, 'SC20_0', counting(200)); srt(h, 'SC17', [(0, 99, 'the wrong film')]); srt(h, 'SC20', [(0, 99, 'the wrong film')]); a = scene20(h); said = []; ok = a.until(lambda: scene(a) == 4 and load(a) == 2, 20000, 20); ok2 = a.until(lambda: (said.append((words(a), a.u(SCENE, 2))), words(a))[1], 15000, 15)
+    t('the scene comes, and no words before its clock has started again', ok and ok2 and 900 in [c for _, c in said] and all(c < 60 for w, c in said if w), (ok, said[:2], said[-1:])); bad, at_ = samples(a, 25, clock=SCENE); t('its words go by its own clock', not bad and at_[-1] - at_[0] > 15, (bad[:3], at_[0], at_[-1]))
+    a.key('BACK'); a.pause(100); w = words(a); a.pause(400); t('paused: they stay', w and words(a) == w, (w, words(a))); a.key('BACK'); a.key('TAB'); bad, at_ = samples(a, 12, clock=SCENE, late=12); a.key('TAB'); t('fast forward', not bad, bad[:3]); clean(a, 'a story scene'); a.close()
+def g_subsscene2():
+    """the same story scene with nothing in the folder: the app's own lines, and not the movie's of the same number"""
+    a = scene20(home(slot2=(STATES + '/before_dark_end.state', 3, 3))); L = shipped(a, 'SC20_0'); ok = a.until(lambda: words(a), 20000, 15); bad, seen = follow(a, L, 15 * L[5][1] + 5, clock=SCENE, ms=45000)
+    t('story scene 20 with the app\'s own lines, each in its time', ok and not bad and seen[-5:] == [2, 3, 4, 5, 6], (ok, bad[:3], seen)); clean(a, 'a story scene out of the app'); a.close()
 
 
 # ---------------------------------------------------------------- speed and time
@@ -1110,8 +1242,12 @@ def ver(v): return [int(n) for n in v.split('.')]
 def olds():
     """the older versions there are, or only those named after the group (old 0.13 0.14), to run them side by side"""
     return [(v, OLD + '/' + v + '/koudelka-dual/app', OLD + '/' + v + '/rig') for v in sorted(os.listdir(OLD), key=ver) if v in sys.argv[2:] or not sys.argv[2:]] if os.path.isdir(OLD) else []
+def calm(a):
+    """not in the moments before the last of the disc's pictures is made (once, some 20 s after a first start): the game's logo comes up with it and the launcher's rows move down by one, so a tap just then lands on the row beside"""
+    a.until(lambda: not a.menu.E("typeof kit=='object'&&kit.busy&&kit.of&&kit.n>kit.of-60"), 30000, 60)
 def rows(a, *path):
     """a page's rows and what they say, there and back"""
+    calm(a)
     for k in path: a.press(k); a.pause(120)
     r = {k: a.menu.label(k) for k in a.menu.keys()}
     for _ in path: a.key('BACK', wait=120)
@@ -1129,14 +1265,14 @@ def g_old():
         ob = rows(a) ; a.key('BACK', wait=150); a.press('system'); a.press(*(('scene',) if now else ('mute', 'scene'))); a.key('BACK', wait=150)
         if now: a.press('game', 'mute'); a.key('BACK', wait=150)
         a.key('BACK', wait=150); op, oc = rows(a, 'settings', 'picture'), rows(a, 'settings', 'controls')
-        a.press('start'); ok = a.until(a.playing, 20000); a.pause(2500); a.key('BACK', wait=300); a.press('states'); a.press('ss1'); a.pause(700); f = a.files('states'); a.key('BACK', wait=150); a.key('BACK', wait=150); a.pause(500); a.cmd('life', to='pause'); a.pause(500); old = a.cmd('prefs', name='koudelka'); fr = a.u(0x800A4540); a.cmd('life', to='destroy'); a.pause(200); a.p.kill(); a.p.wait(); a.close()
+        calm(a); a.press('start'); ok = a.until(a.playing, 20000); a.pause(2500); a.key('BACK', wait=300); a.press('states'); a.press('ss1'); a.pause(700); f = a.files('states'); a.key('BACK', wait=150); a.key('BACK', wait=150); a.pause(500); a.cmd('life', to='pause'); a.pause(500); old = a.cmd('prefs', name='koudelka'); fr = a.u(0x800A4540); a.cmd('life', to='destroy'); a.pause(200); a.p.kill(); a.p.wait(); a.close()
         t(n + 'its app played, saved slot 1 and kept its place', ok and 'Koudelka.slot1.state' in f and os.path.isfile(h + '/sdcard/Koudelka/states/Koudelka.resume.state'), (ok, f))
         a = app(home=h, prefs=None); m = a.menu; a.pause(1500); new = a.cmd('prefs', name='koudelka'); t(n + 'the new one starts: CONTINUE first, no crash box', m.keys()[0] == 'cont' and a.cmd('box') is None, (m.keys(), a.cmd('box')))
         d = {k: (x, new.get(k)) for k, x in old.items() if new.get(k) != x and k != 'defaults' and not (goes and (k, x) == ('bezel', 'window'))}; t(n + 'every setting as it was', not d, d)
         t(n + 'BORDER left on %s: %s' % (edge, 'the room now' if goes else 'it stays'), old.get('bezel') == edge and new.get('bezel') == (None if goes else edge) and new['defaults'] == 24 and m.E('S.bezel') == ('room' if goes else edge), (old.get('bezel'), new.get('bezel'), m.E('S.bezel'))); p, c, g, b = rows(a, 'settings', 'picture'), rows(a, 'settings', 'controls'), rows(a, 'settings', 'game'), rows(a, 'settings', 'buttons'); y = rows(a, 'settings', 'system')
         same_ = {k: (o[k], w.get(k)) for o, w, ks in ((op, p, ('hires', 'smooth', 'integer')), (oc, c, ('pad', 'sdp', 'spn', 'touch', 'stick', 'op'))) for k in ks if o[k].split(': ')[-1] != (w.get(k) or '').split(': ')[-1]}; t(n + 'WIDESCREEN is on', p.get('wide') == 'WIDESCREEN: ON' and 'wide' not in new, p.get('wide')); t(n + 'and its pages say the same', not same_ and 'SINGLE' in p['layout'] and g['mute'] == 'SOUND: OFF' and 'TITLE' in y['scene'], (same_, p, g['mute'], y['scene']))
         t(n + 'the bindings too', b['bind0'].split(': ')[-1] == ob['bind0'].split(': ')[-1] != 'NONE' and (ob['hot2'], b['hot2']) == (('FAST FORWARD: L3 / TAB',) * 2 if now else ('FAST FORWARD: THUMBL', 'FAST FORWARD: L3')), (ob['bind0'], b['bind0'], ob['hot2'], b['hot2']))
-        a.press('cont'); ok = a.until(a.playing, 15000); a.pause(300); f2 = a.u(0x800A4540); t(n + 'CONTINUE: on from where it was', ok and 0 <= f2 - fr < 600, (fr, f2)); a.down('BUTTON_X'); a.pause(60); s = sent(a); a.up('BUTTON_X'); t(n + 'the button bound there is CROSS here', s == CROSS, s)
+        calm(a); a.press('cont'); ok = a.until(a.playing, 15000); a.pause(300); f2 = a.u(0x800A4540); t(n + 'CONTINUE: on from where it was', ok and 0 <= f2 - fr < 600, (fr, f2)); a.down('BUTTON_X'); a.pause(60); s = sent(a); a.up('BUTTON_X'); t(n + 'the button bound there is CROSS here', s == CROSS, s)
         a.key('BUTTON_THUMBL'); a.pause(150); ff = a.get('emu.fastForward'); a.key('BUTTON_THUMBL'); t(n + 'its hotkey: FAST FORWARD', ff and not a.get('emu.fastForward'), ff); a.key('BACK'); a.press('states'); a.pause(200); w = ' '.join(said(m, '#s-states')); x = pics(m, '#s-states')
         t(n + 'slot 1 is there with its picture', 'SLOT 1 TODAY' in w and any(q > 0 for _, q in x), (w, x)); slot(a, 1, 'load'); t(n + 'and loads', a.until(a.playing, 15000) and a.until(lambda: 0 <= a.u(0x800A4540) - fr + 900 < 1500, 4000), (a.u(0x800A4540), fr)); clean(a, v); a.close()
 

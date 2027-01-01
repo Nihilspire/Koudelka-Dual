@@ -18,6 +18,12 @@ if [ -z "$TP" ]; then
 fi
 [ -d "$TP/pcsx_rearmed" ] || { echo "no third_party/pcsx_rearmed (run setup.sh, or set KOUDELKA_THIRD_PARTY)"; exit 1; }
 [ -f "$SRC/app/signing/koudelka.jks" ] || { echo "missing app/signing/koudelka.jks (a key of your own: see BUILDING.md)"; exit 1; }
+# Subtitles are mended by ear in a folder of their own beside this one (tools/subs/README.md): what differs there from the app's stops the build.
+SUB="$OUTDIR/Subtitles/subtitles"
+if [ -d "$SUB" ]; then
+  d=$(for f in "$SUB"/*.srt; do cmp -s "$f" "$SRC/app/assets/subtitles/${f##*/}" || printf '%s ' "${f##*/}"; done)
+  [ -z "$d" ] || { echo "not the same in $SUB and in app/assets/subtitles: $d(copy them there, then build again)"; exit 1; }
+fi
 
 mkdir -p "$B"
 rsync -a --delete --exclude /third_party --exclude /app/signing --exclude /work --exclude '*.apk' \

@@ -10,8 +10,8 @@ from menu_mock import Checks, WORDS  # noqa: E402
 OUT = os.environ.get('KD_APPDIR') or os.path.expanduser('~/.cache/kd-app'); APP = os.environ.get('KD_SRC') or KDROOT + '/app'
 WORK = os.environ.get('KOUDELKA_WORK') or os.path.expanduser('~/koudelka-work')
 JAVA = '/usr/lib/jvm/java-17-openjdk-amd64/bin/java'
-# the screens: the Retroid Pocket Duo's two, the AYN Thor's two, the Konkr's one, a 4:3 tablet; each in device pixels
-SCREENS = {'duo': [(1920, 1080, 1920 / 832), (1280, 960, 2)], 'thor': [(1920, 1080, 3), (1240, 1080, 3)], 'konkr': [(960, 640, 1.5)], 'tablet': [(1024, 768, 1)]}
+# the screens: the Retroid Pocket Duo's two, the AYN Thor's two, the Konkr's one, the AYANEO Pocket S's one, a 4:3 tablet; each in device pixels
+SCREENS = {'duo': [(1920, 1080, 1920 / 832), (1280, 960, 2)], 'thor': [(1920, 1080, 3), (1240, 1080, 3)], 'konkr': [(960, 640, 1.5)], 'pocket-s': [(2560, 1440, 3)], 'tablet': [(1024, 768, 1)]}
 PAD = {'id': 7, 'name': 'Test Pad', 'axes': {'X': [-1, 1], 'Y': [-1, 1], 'Z': [-1, 1], 'RZ': [-1, 1], 'HAT_X': [-1, 1], 'HAT_Y': [-1, 1]}}
 
 BRIDGE = r"""(function(){if(window.__kd)return;window.__kd=1;var B='http://127.0.0.1:%d',V=%d,J=%s;
@@ -93,7 +93,7 @@ class App:
         for n, f in (states or {}).items(): shutil.copyfile(f, '%s/states/Koudelka.%s.state' % (s.sd, n))
         if kit and os.path.isdir(OUT + '/kit') and not os.path.isdir(s.home + '/files/gen'): os.makedirs(s.home + '/files/gen'); os.symlink(OUT + '/kit', s.home + '/files/gen/kit')
         if prefs is not None: json.dump({k: ['v', v] for k, v in prefs.items()}, open(s.home + '/prefs/koudelka.json', 'w'))
-        c = {'home': s.home, 'assets': s.src + '/assets', 'package': 'com.jack.koudelka', 'activity': 'com.jack.koudelka.MainActivity', 'versionName': '0.25', 'versionCode': 25,
+        c = {'home': s.home, 'assets': s.src + '/assets', 'package': 'com.jack.koudelka', 'activity': 'com.jack.koudelka.MainActivity', 'versionName': '0.27', 'versionCode': 27,
              'displays': [{'id': i, 'w': w, 'h': h, 'density': d, 'hz': 60, 'name': 'Screen %d' % i} for i, (w, h, d) in enumerate(SCREENS[device] if isinstance(device, str) else device)],
              'pads': [PAD] if pads is True else (pads or [])}
         c.update(cfg); json.dump(c, open(s.home + '/config.json', 'w'))

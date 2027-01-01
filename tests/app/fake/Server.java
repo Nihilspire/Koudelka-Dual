@@ -295,7 +295,7 @@ public final class Server {
     }
 
     /** the game's pane: its size, where the app puts the game's picture in it, and whether the border shows. f: a file for a picture of the pane, the game's own
-     *  picture left out and magenta in its place, with the border over it as the app drew it last */
+     *  picture left out and magenta in its place, with the border and the subtitles over it as the app drew them last */
     private static JSONObject pane(JSONObject c) throws Exception {
         View game = (View) found("gameView"), bezel = (View) found("bezel");
         int w = game.getWidth(), h = game.getHeight();
@@ -308,6 +308,9 @@ public final class Server {
             g.setColor(java.awt.Color.MAGENTA); g.fillRect(r[0], r[1], r[2], r[3]);
             BufferedImage k = Phone.seen(bezel) ? Phone.V.of(bezel).shown : null;
             if (k != null) g.drawImage(k, 0, 0, null);
+            Object s = null;
+            try { s = found("subView"); } catch (IOException older) { /* up to 0.25 */ }
+            if (s != null && Phone.seen((View) s) && (k = Phone.V.of((View) s).shown) != null) g.drawImage(k, 0, 0, null);
             g.dispose();
             javax.imageio.ImageIO.write(m, "png", new File(c.getString("f")));
         }

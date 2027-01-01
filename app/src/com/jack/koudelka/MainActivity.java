@@ -70,7 +70,7 @@ import java.util.concurrent.Executors;
  *   mods                     GameShark codes, the diagnostics report
  *   menu and life cycle      showing the menu, the menu music, the playtest codes, pause/resume/destroy
  *   input                    touch pad, controller buttons and sticks, rebinding, hotkeys, combos
- *   over the game            rewind, the lines a hotkey shows, the FPS
+ *   over the game            rewind, the lines a hotkey shows, the FPS, the subtitles
  *   helpers, memory card     toasts, the menu's JavaScript, card files, IMPORT and EXPORT, save-state files
  *   bridges                  window.App for the menu, window.KoudelkaLink and window.Native for Link
  * The emulator itself runs on the GL thread (Emu, GameView); jni/psxlink.c is the native side.
@@ -85,7 +85,7 @@ public class MainActivity extends Activity implements TouchPad.Listener, Emu.Lis
         catch (Exception e) { android.util.Log.w("Dual", "focus frame stays on", e); }
     }
 
-    static final String VERSION = "0.25";
+    static final String VERSION = "0.27";
     /** Koudelka comes on four discs (prefs "disc1" to "disc4"). */
     static final int DISCS = 4;
     /** Files that can be chosen for a disc. */
@@ -102,6 +102,8 @@ public class MainActivity extends Activity implements TouchPad.Listener, Emu.Lis
     private BezelView bezel;
     /** RetroAchievements' cards over the game (0.49) */
     private CardView cards;
+    /** the movies' and story scenes' lines (0.26) */
+    private SubView subView;
     /** 0.14: what a hotkey or a combo just did ("SAVED TO SLOT 1"), and SHOW FPS's number */
     private android.widget.TextView osd, fpsView;
     private WebView menu, link;
@@ -166,7 +168,9 @@ public class MainActivity extends Activity implements TouchPad.Listener, Emu.Lis
         bezel.setGen(genRoot());
         gamePane.addView(bezel, match());
         gamePane.addView(pad, match());
-        cards = new CardView(this, gameView);   // over the touch pad; it takes no touches
+        subView = new SubView(this, gameView);  // these two are over the touch pad; they take no touches
+        gamePane.addView(subView, match());
+        cards = new CardView(this, gameView);
         gamePane.addView(cards, match());
         int op = Math.round(8 * getResources().getDisplayMetrics().density);
         osd = new android.widget.TextView(this);
@@ -347,7 +351,7 @@ public class MainActivity extends Activity implements TouchPad.Listener, Emu.Lis
         sysDir = new File(getFilesDir(), "system");
         saveDir = new File(baseDir, "saves");
         stateDir = new File(baseDir, "states");
-        File[] mk = { sysDir, saveDir, stateDir, new File(baseDir, "link"), new File(baseDir, "bezels") };
+        File[] mk = { sysDir, saveDir, stateDir, new File(baseDir, "link"), new File(baseDir, "bezels"), new File(baseDir, Subs.FOLDER) };
         for (File f : mk) f.mkdirs();
         SlotFiles.dropOld(stateDir);   // 0.48: four slots; 5 to 8 of older versions go (CHANGELOG says so)
         File readme = new File(baseDir, "README.txt");
@@ -355,6 +359,7 @@ public class MainActivity extends Activity implements TouchPad.Listener, Emu.Lis
             try (OutputStream o = new FileOutputStream(readme)) {
                 o.write(("Koudelka folder\n\nsaves/    memory card\nstates/   save states\nreports/  crash reports\n"
                         + "link/index.html   Koudelka Link page shown on the second screen (replaces the built-in one)\n"
+                        + "subtitles/   your own lines for the movies and story scenes, shown in place of the app's: SC00.srt (the opening) to SC20.srt, SC01_0.srt to SC21_0.srt\n"
                         + "mods.txt  extra mods, one per line:  Name | 80012345 0001\n").getBytes("UTF-8"));
             } catch (Exception ignored) {}
         }
@@ -479,7 +484,7 @@ public class MainActivity extends Activity implements TouchPad.Listener, Emu.Lis
         else toast("Allow file access first");
     }
 
-    // Disc 1's sectors for Link's page, which reads what it shows from the disc (no game data ships in the APK). A .cue or .m3u only points at the file that has them,
+    // Disc 1's sectors for Link's page, which reads what it shows from the disc (none of it is in the APK). A .cue or .m3u only points at the file that has them,
     // so this follows it (DiscFile). The file stays open between reads: a .chd takes thousands of small ones, and opening a file on shared storage isn't free.
     private String disc1For;
     private File disc1File;
@@ -669,6 +674,7 @@ public class MainActivity extends Activity implements TouchPad.Listener, Emu.Lis
         if (n > 0) bezel.place(g.width(), g.height(), gameView.rect(g.width(), g.height(), n - WidePick.OWN));      // the other place it has: both are kept
         bezel.place(g.width(), g.height(), pic);
         bezel.invalidate();
+        subView.invalidate();
         pad.relayout();
         menuJs("layoutChanged()");
         // Moving a pane between windows can take the key focus with it, and the menu page draws its cursor only while it has it
@@ -1281,6 +1287,7 @@ public class MainActivity extends Activity implements TouchPad.Listener, Emu.Lis
         gameId = "";
         ra.gameOver();
         cards.drop();
+        subTick.run();
         CrashReport.step("game stopped");
         if (link != null) link.loadUrl(linkUrl());
     }
@@ -1409,6 +1416,7 @@ public class MainActivity extends Activity implements TouchPad.Listener, Emu.Lis
         else gameView.requestFocus();
         menuJs(show ? "sceneWake()" : "sceneSleep()");   // 0.7: the backdrop's animation only while the menu is up
         fpsTick.run();
+        subTick.run();
         applyLayout();
     }
 
@@ -1523,6 +1531,7 @@ public class MainActivity extends Activity implements TouchPad.Listener, Emu.Lis
         gameView.onResume();
         hideSystemUi();
         if (running && !menuVisible) emu.paused = false;
+        subTick.run();
         if (menuVisible) { menuJs("sceneWake()"); menuJs("musicWake()"); }
         if (!running && !storageIn && hasStorage()) { CrashReport.step("storage permission given in Android's settings"); storageReady(false, !picking); }
         ui.postDelayed(new Runnable() { public void run() { applyLayout(); } }, 200);
@@ -1916,6 +1925,19 @@ public class MainActivity extends Activity implements TouchPad.Listener, Emu.Lis
         fpsFrames = on ? fc : -1; fpsAt = now;
         ui.removeCallbacks(this);
         if (on) ui.postDelayed(this, 1000);
+    } };
+
+    /** SUBTITLES (0.26): what Subs finds for now, looked up 30 times a second while a film is on and 4 times otherwise. With the menu up, or the app away,
+     *  the picture stands still, and so does its line. */
+    private final Subs subs = new Subs(new Subs.Ram() { public byte[] read(int a, int n) { return Native.readRam(a, n); } },
+            new Subs.Own() { public InputStream open(String name) throws java.io.IOException { return getAssets().open(Subs.FOLDER + "/" + name); } });
+    private final Runnable subTick = new Runnable() { public void run() {
+        ui.removeCallbacks(this);
+        if (!running || !prefs.getBoolean("subs", true)) { subs.none(); subView.show(null); return; }
+        if (menuVisible || !resumed) return;
+        subView.show(subs.look(new File(baseDir, Subs.FOLDER)));
+        if (subs.trouble != null) { CrashReport.step("subtitles: " + subs.trouble); subs.trouble = null; }
+        ui.postDelayed(this, subs.film() == Subs.NONE ? 250 : 33);
     } };
 
     // ---------------------------------------------------------------- helpers
@@ -2379,6 +2401,7 @@ public class MainActivity extends Activity implements TouchPad.Listener, Emu.Lis
                 o.put("panel", railMode != 0);                     // 0.3: Link's panel is over the game, so the pause menu has LINK PANEL
                 o.put("canSwap", canSwap());                       // 0.14: there are two places to swap
                 o.put("wideHere", wideHere);                       // 0.25: the game's pane has room for WIDESCREEN
+                o.put("subs", Subs.count(new File(baseDir, Subs.FOLDER)));   // 0.26: how many movies and story scenes have a file of the player's own (0.27: the app has its own for the rest)
                 o.put("kit", new JSONObject().put("dir", genRoot().getAbsolutePath()).put("man", genText("kit/manifest.json")));   // 0.3: the pictures made from the disc
                 o.put("titleMusic", titleMusic.state);             // 0.14: none, working, ready or failed
                 o.put("customLink", new File(baseDir, "link/index.html").isFile());
@@ -2399,7 +2422,8 @@ public class MainActivity extends Activity implements TouchPad.Listener, Emu.Lis
                         "hires:false", "wide:true", "hleBios:false", "link:true", "swapScreens:false", "muted:false", "resume:true",
                         "scene:true",     // 0.7: SYSTEM > MENU BACKDROP, the drawn night scene (on) or the title picture
                         "rewind:true", "overclock:true", "showFps:false", "devUnlock:false",
-                        "music:true" };   // 0.14: GAMEPLAY > MENU MUSIC
+                        "music:true",     // 0.14: GAMEPLAY > MENU MUSIC
+                        "subs:true" };    // 0.26: GAMEPLAY > SUBTITLES
                 for (String bb : bools) { String[] kv = bb.split(":"); opts.put(kv[0], prefs.getBoolean(kv[0], Boolean.parseBoolean(kv[1]))); }
                 opts.put("touchMode", prefs.getInt("touchMode", AUTO));
                 opts.put("stickMode", prefs.getInt("stickMode", AUTO));
@@ -2634,6 +2658,7 @@ public class MainActivity extends Activity implements TouchPad.Listener, Emu.Lis
                 applyInputOptions();
                 if (key.equals("hires") || key.equals("hleBios")) applyCoreOptions();
                 if (key.equals("rewind")) applyRewind();
+                if (key.equals("subs")) subTick.run();
                 if (key.equals("link") || key.equals("swapScreens") || key.equals("touch") || key.equals("hires") || key.equals("integer") || key.equals("wide")) applyLayout();   // integer: the picture's place, so the border's and the touch pad's too
             }});
         }

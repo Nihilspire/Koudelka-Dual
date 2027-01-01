@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Koudelka subtitles: check by ear</title>
+<style>
+:root{--bg:#15130f;--panel:#1e1b16;--line:#35302a;--ink:#f1eadc;--dim:#a59c8b;--gold:#d8b66a;--red:#d96a52;--green:#86b47a;--field:#26221c;color-scheme:dark}
+@media (prefers-color-scheme:light){:root{--bg:#f6f2ea;--panel:#fffdf8;--line:#dcd3c2;--ink:#2a251d;--dim:#6f6655;--gold:#8a6415;--red:#b03a22;--green:#3f7434;--field:#fff;color-scheme:light}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 "Segoe UI",system-ui,sans-serif;display:grid;grid-template:auto 1fr/250px 1fr;height:100vh}
+button,input{font:inherit;color:inherit}
+button{background:var(--field);border:1px solid var(--line);border-radius:6px;padding:5px 11px;cursor:pointer;white-space:nowrap}
+button:hover:not(:disabled){border-color:var(--gold)}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+header{grid-column:1/3;border-bottom:1px solid var(--line);padding:12px 18px;display:flex;gap:8px 20px;align-items:center;flex-wrap:wrap}
+h1{font-size:19px;font-weight:600;margin:0}
+header p{margin:0;color:var(--dim);flex:1 1 320px;max-width:95ch}
+nav{overflow:auto;border-right:1px solid var(--line);padding:8px}
+nav h2{font-size:13px;font-weight:600;color:var(--dim);margin:12px 8px 4px}
+nav button{display:flex;width:100%;justify-content:space-between;gap:8px;background:none;border-color:transparent;padding:5px 8px;text-align:left}
+nav button.on{background:var(--panel);border-color:var(--line)}
+nav .n{color:var(--gold);font-variant-numeric:tabular-nums}
+nav .n.ok{color:var(--green)}
+main{overflow:auto;padding:0 18px 60px;min-width:0}
+#bar{position:sticky;top:0;background:var(--bg);padding:12px 0 10px;display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--line);z-index:1}
+#bar h2{margin:0;font-size:18px;font-weight:600;flex:0 0 auto}
+#bar label{display:flex;gap:6px;align-items:center}
+#say{color:var(--dim);flex:1 1 180px;min-width:0}
+audio{height:34px;flex:1 1 260px;min-width:220px;max-width:460px}
+.l{display:grid;grid-template-columns:auto 76px 76px 1fr auto auto;gap:6px 8px;align-items:center;padding:7px 8px;border-bottom:1px solid var(--line)}
+.l.now{background:var(--panel)}
+.l input{background:var(--field);border:1px solid var(--line);border-radius:6px;padding:5px 7px;min-width:0;width:100%}
+.l input[type=number]{font-variant-numeric:tabular-nums;color:var(--dim);font-size:14px}
+.l.ask .w{border-color:var(--gold)}
+.l .note{grid-column:4/7;color:var(--dim);font-size:14px}
+.l .note b{color:var(--gold);font-weight:600}
+.l .right.done{color:var(--green);border-color:var(--green)}
+.empty{color:var(--dim);padding:20px 8px}
+@media (max-width:800px){body{grid-template:auto auto 1fr/1fr;height:auto}header{grid-column:1}nav{max-height:34vh;border-right:0;border-bottom:1px solid var(--line)}.l{grid-template-columns:auto 1fr 1fr auto auto}.l .w,.l .note{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Koudelka subtitles</h1>
+  <p>Press ▶ on a line to hear it, and correct the words if they are wrong. Lines with a gold frame were hard to hear: press <b>Right</b> once one is. Your changes stay in this browser; <b>Save</b> writes the .srt file for the game.</p>
+  <button id="folder" hidden>Choose the subtitles folder</button>
+  <button id="saveall">Save all changed</button>
+</header>
+<nav id="films" aria-label="Films"></nav>
+<main>
+  <div id="bar">
+    <h2 id="title"></h2>
+    <audio id="snd" controls preload="metadata"></audio>
+    <label><input type="checkbox" id="only"> Only the gold ones</label>
+    <button id="add">Add a line here</button>
+    <button id="save">Save</button>
+    <span id="say" role="status"></span>
+  </div>
+  <div id="list"></div>
+</main>
+<script src="lines.js"></script>
+<script>
+/* the changes made here are kept in the browser under this name. Another name starts the page afresh: what was changed under the old one stays there, unseen, and comes back with it. Lines made anew from mended files bring their own (KEPT, in lines.js) */
+const KEY = 'koudelka-subtitles-' + (window.KEPT || 2), $ = id => document.getElementById(id), snd = $('snd');
+let mine = {}; try { mine = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+let film = null, stop = 0, row = -1, dir = null;
+/* a film's lines: the player's own once one was changed */
+const lines = f => mine[f.film] ? mine[f.film].lines : f.lines;
+const changed = f => !!(mine[f.film] && mine[f.film].unsaved);
+const asks = f => lines(f).filter(l => !l.sure).length;
+function keep(f, saved) {
+  if (!mine[f.film]) mine[f.film] = {lines: f.lines.map(l => Object.assign({}, l))};
+  mine[f.film].unsaved = !saved;
+  try { localStorage.setItem(KEY, JSON.stringify(mine)); } catch (e) { say('This browser keeps nothing here: save before you leave.'); }
+  films();
+}
+const say = s => { $('say').textContent = s; };
+const time = s => { const ms = Math.round(s * 1000), p = (n, k) => String(n).padStart(k, '0'); return p(Math.floor(ms / 3600000), 2) + ':' + p(Math.floor(ms / 60000) % 60, 2) + ':' + p(Math.floor(ms / 1000) % 60, 2) + ',' + p(ms % 1000, 3); };
+const srt = f => lines(f).filter(l => l.text.trim() && l.b > l.a).sort((x, y) => x.a - y.a).map((l, i) => (i + 1) + '\r\n' + time(l.a) + ' --> ' + time(l.b) + '\r\n' + l.text.trim() + '\r\n\r\n').join('');
+
+function films() {
+  const nav = $('films'); nav.textContent = '';
+  for (const [name, test] of [['Movies', f => !f.film.endsWith('_0')], ['Story scenes', f => f.film.endsWith('_0')]]) {
+    const h = document.createElement('h2'); h.textContent = name; nav.append(h);
+    for (const f of FILMS.filter(test)) {
+      const b = document.createElement('button'), a = asks(f), n = document.createElement('span'); b.className = f === film ? 'on' : ''; b.append(f.name); n.className = 'n' + (a ? '' : ' ok'); n.textContent = (a ? a + ' to hear' : 'done') + (changed(f) ? ' *' : '');
+      b.append(n); b.onclick = () => open(f); b.dataset.film = f.film; nav.append(b);
+    }
+  }
+  const c = FILMS.filter(changed).length; $('saveall').disabled = !c; $('saveall').textContent = c ? 'Save all changed (' + c + ')' : 'Save all changed'; if (film) $('save').disabled = !changed(film);
+}
+function open(f) { film = f; row = -1; stop = 0; snd.src = 'sound/' + f.film + '.ogg'; $('title').textContent = f.name; $('only').checked = asks(f) > 0; films(); list(); say(''); document.querySelector('main').scrollTop = 0; try { localStorage.setItem(KEY + '-at', f.film); } catch (e) {} }
+function list() {
+  const box = $('list'), L = lines(film), only = $('only').checked; box.textContent = ''; let n = 0;
+  L.forEach((l, i) => {
+    if (only && l.sure) return; n++;
+    const d = document.createElement('div'); d.className = 'l' + (l.sure ? '' : ' ask') + (i === row ? ' now' : ''); d.dataset.i = i;
+    const play = document.createElement('button'); play.textContent = '▶'; play.setAttribute('aria-label', 'Play this line'); play.onclick = () => hear(i);
+    const num = (k, name) => { const x = document.createElement('input'); x.type = 'number'; x.step = '0.1'; x.min = '0'; x.value = l[k].toFixed(1); x.setAttribute('aria-label', name); x.onchange = () => { const v = parseFloat(x.value), q = edit(i), long = q.b - q.a; if (v >= 0) { q[k] = v; if (q.b < q.a + .3) q.b = k === 'a' ? q.a + long : q.a + .3; keep(film); } const d = x.closest('.l').querySelectorAll('input[type=number]'); d[0].value = q.a.toFixed(1); d[1].value = q.b.toFixed(1); }; return x; };
+    const w = document.createElement('input'); w.className = 'w'; w.type = 'text'; w.value = l.text; w.spellcheck = true; w.setAttribute('aria-label', 'Words'); w.oninput = () => { edit(i).text = w.value; keep(film); };
+    w.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); if (e.ctrlKey) right(i, true); else hear(i); } };
+    const ok = document.createElement('button'); ok.className = 'right' + (l.sure ? ' done' : ''); ok.textContent = l.sure ? '✓' : 'Right'; ok.disabled = l.sure; ok.setAttribute('aria-label', l.sure ? 'Checked' : 'The words are right'); ok.onclick = () => right(i, true);
+    const del = document.createElement('button'); del.textContent = '✕'; del.title = 'Take this line out'; del.setAttribute('aria-label', 'Take this line out'); del.onclick = () => { edit(i); mine[film.film].lines.splice(i, 1); row = -1; keep(film); list(); };
+    d.append(play, num('a', 'From, in seconds'), num('b', 'To, in seconds'), w, ok, del);
+    if (!l.sure && l.note) { const t = document.createElement('div'); t.className = 'note'; const b = document.createElement('b'); b.textContent = 'Or: '; t.append(b, l.note); d.append(t); }
+    box.append(d);
+  });
+  if (!n) { const e = document.createElement('p'); e.className = 'empty'; e.textContent = only ? 'Nothing left to hear in this one.' : 'No words in this one.'; box.append(e); }
+}
+function edit(i) { if (!mine[film.film]) { mine[film.film] = {lines: film.lines.map(l => Object.assign({}, l))}; } return mine[film.film].lines[i]; }
+function right(i, on) {
+  edit(i).sure = true; keep(film); const next = lines(film).findIndex((l, k) => k > i && !l.sure); list();
+  if (on && next >= 0) { hear(next); const w = document.querySelector('.l[data-i="' + next + '"] .w'); if (w) w.focus(); }
+}
+/* a line is played with a little before and after it */
+function hear(i) {
+  const l = lines(film)[i]; row = i; document.querySelectorAll('.l').forEach(d => d.classList.toggle('now', +d.dataset.i === i)); stop = l.b + .25;
+  const go = () => { snd.currentTime = Math.max(0, l.a - .3); snd.play().catch(() => say('The sound file is missing: keep the folder "sound" beside this page.')); };
+  if (snd.readyState >= 1) go(); else snd.addEventListener('loadedmetadata', go, {once: true});
+}
+function tick() {
+  if (stop && snd.currentTime >= stop) { snd.pause(); stop = 0; }
+  if (!stop && !snd.paused) { const i = lines(film).findIndex(l => snd.currentTime >= l.a && snd.currentTime < l.b); if (i !== row) { row = i; document.querySelectorAll('.l').forEach(d => d.classList.toggle('now', +d.dataset.i === i)); } }
+  requestAnimationFrame(tick);
+}
+snd.addEventListener('error', () => say('The sound file is missing: keep the folder "sound" beside this page.'));
+snd.addEventListener('seeking', () => { if (stop && Math.abs(snd.currentTime - (lines(film)[row] || {a: -9}).a) > 3) stop = 0; });
+$('only').onchange = list;
+$('add').onclick = () => { const t = Math.round(snd.currentTime * 10) / 10; edit(0); const L = mine[film.film].lines; L.push({a: t, b: t + 2, text: '', sure: false, note: ''}); L.sort((x, y) => x.a - y.a); row = L.findIndex(l => l.a === t && !l.text); keep(film); list(); const w = document.querySelector('.l[data-i="' + row + '"] .w'); if (w) w.focus(); };
+async function write(f) {
+  const text = srt(f);
+  if (dir) { const h = await dir.getFileHandle(f.film + '.srt', {create: true}), o = await h.createWritable(); await o.write(text); await o.close(); }
+  else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type: 'application/x-subrip'})); a.download = f.film + '.srt'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 9000); }
+  keep(f, true);
+}
+const where = () => dir ? ' in the folder ' + dir.name + '.' : ' with your downloads: move it to the subtitles folder.';
+$('save').onclick = () => write(film).then(() => say(film.film + '.srt is saved' + where()), e => say('Not saved: ' + e.message));
+$('saveall').onclick = async () => { const c = FILMS.filter(changed); try { for (const f of c) { await write(f); await new Promise(r => setTimeout(r, 250)); } say(c.length + (c.length === 1 ? ' file is saved' : ' files are saved') + where()); } catch (e) { say('Not saved: ' + e.message); } };
+if (window.showDirectoryPicker) { $('folder').hidden = false; $('folder').onclick = async () => { try { dir = await showDirectoryPicker({mode: 'readwrite'}); $('folder').textContent = 'Saving to: ' + dir.name; say('Save now writes straight into ' + dir.name + '.'); } catch (e) { if (e.name !== 'AbortError') say('That folder can\'t be written to.'); } }; }
+window.addEventListener('beforeunload', e => { if (FILMS.some(changed)) e.preventDefault(); });
+let at = null; try { at = localStorage.getItem(KEY + '-at'); } catch (e) {}
+open(FILMS.find(f => f.film === at) || FILMS.find(f => asks(f)) || FILMS[0]); tick();
+</script>
+</body>
+</html>

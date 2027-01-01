@@ -1,9 +1,10 @@
-"""tools/sizzle/release: the finished files opened again and measured, nothing shown: python3 check.py FOLDER [gifs|reel|match|stills]
+"""tools/sizzle/release: the finished files opened again and measured, nothing shown: python3 check.py FOLDER [gifs|reel|match|stills|border]
    gifs     size, under 10,000,000 bytes, length and pictures a second, that it loops; how long nothing moves on the game's screen and on Link's; a screen gone dark other than at its two ends;
             a picture that jumps out for a moment; the plate and the night the same from first to last
    reel     the MP4's streams, length, size and what's written into it; a dark or a silent stretch, how loud it is, its peaks once encoded (under -0.3 dB); that each scene's plate is there when it should be
    match    the MP4 again: five moments of every scene held against the take they come from, and no picture in all of it that jumps out for a moment
-   stills   2000 x 2240, and both screens have something on them"""
+   stills   2000 x 2240, and both screens have something on them
+   border   what stands beside the game, in every still, GIF and scene of the MP4, held against the app's own pane (compose.py, room): the same dots, never moving, and the picture begins where it should"""
 import glob, json, os, re, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, os.path.dirname(HERE)]
 import numpy as np                                                                                     # noqa: E402
@@ -83,7 +84,32 @@ def match(to):
         ref = np.asarray(Image.fromarray(np.asarray(C.paint(key, t, j))).convert('L').resize((W // 2, H // 2), Image.BOX), np.int16); off.setdefault(key, []).append(round(float(max(np.abs(F[t][b] - ref[b]).mean() for b in boxes)), 1))
     for key, d in off.items(): say(max(d) < 4, 'scene %s against its take: off by %s' % (key, ' '.join('%.1f' % v for v in d)))
 
+
+def border(to):
+    import cut as C
+    if C.BORDER == 'window': return print('   the gold frame: not looked at here')
+    def strips(r, q, one):
+        """where the border is on the whole picture: {which side: the slice there, the slice in the pane}; with one screen only the left, since Link comes in from the right. q: 2 for a still"""
+        x, y, w, h, pw, ph, _ = [v * (q if one else 1) // (1 if one else 3 - q) for v in r]; X, Y = (v * q for v in (K.ONE if one else K.TOP)[:2]); return {k: (np.s_[Y:Y + ph, X + a:X + b], np.s_[:, a:b]) for k, a, b in (('left', 0, x), ('right', x + w, pw)) if b > a and not (one and k == 'right')}
+    def panes(one): return C.shot('one' if one else 'cards')
+    for f in sorted(glob.glob(to + '/[0-9][0-9] *.png')):
+        one = os.path.basename(f).startswith('13'); S = panes(one); a = np.asarray(Image.open(f).convert('RGB')).astype(int); b = np.asarray(S.pane[2]).astype(int); off = {k: int(np.abs(a[i] - b[j]).max()) for k, (i, j) in strips(S.r, 2, one).items()}; say(len(off) == 2 - one and not any(off.values()), '%-38s off by %s' % (os.path.basename(f), off))
+    for f in sorted(glob.glob(to + '/[0-9][0-9] *.gif')):
+        one = os.path.basename(f).startswith('13'); S = panes(one); b = np.asarray(S.pane[1]).astype(int); g = Image.open(f); first = {}; off = {}; move = 0; edge = []
+        for i in range(0 if one else 4, g.n_frames - (0 if one else 4)):
+            g.seek(i); a = np.asarray(g.convert('RGB')).astype(int)
+            for k, (p, j) in strips(S.r, 1, one).items():
+                d = np.abs(a[p] - b[j]); off[k] = max(off.get(k, 0), round(float(d.mean()), 2)); move = max(move, int(np.abs(a[p] - first.setdefault(k, a[p])).max()))
+        say(len(off) == 2 - one and max(off.values()) < 2.5 and move == 0, '%-38s off by %s on average, moves by %d' % (os.path.basename(f), off, move))
+    lines, total = C.line(); want = {at + int(n * k): key for at, n, key in lines if key != 'card' for k in (.2, .5, .8)}; off = {}; q = subprocess.Popen(['ffmpeg', '-loglevel', 'error', '-i', glob.glob(to + '/00 *.mp4')[0], '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE)
+    for i in range(total):
+        r = q.stdout.read(W * H * 3)
+        if i in want:
+            one = want[i] == '13'; S = panes(one); a = np.frombuffer(r, np.uint8).reshape(H, W, 3).astype(int); b = np.asarray(S.pane[1]).astype(int); off.setdefault(want[i], []).extend(float(np.abs(a[p] - b[j]).mean()) for p, j in strips(S.r, 1, one).values())
+    q.wait(); say(len(off) == 14 and max(max(v) for v in off.values()) < 4, 'the MP4, off by at most: ' + ', '.join('%s %.1f' % (k, max(v)) for k, v in sorted(off.items())))
+
+
 if __name__ == '__main__':
     to = sys.argv[1]
-    for what in sys.argv[2:] or ('gifs', 'stills', 'reel', 'match'): globals()[what](to)
+    for what in sys.argv[2:] or ('gifs', 'stills', 'reel', 'match', 'border'): globals()[what](to)
     print('all well' if not bad else '%d to look at' % len(bad))

@@ -1045,7 +1045,7 @@ public final class Phone {
         on("BitmapFactory.decodeByteArray", (o, a) -> decoded(javax.imageio.ImageIO.read(new ByteArrayInputStream((byte[]) a[0], (Integer) a[1], (Integer) a[2])), null));
     }
 
-    // ---- a canvas that keeps what's drawn: over a Bitmap, or for the "pane" command. One over nothing shows nothing. Only what BezelView uses is drawn
+    // ---- a canvas that keeps what's drawn: over a Bitmap, or for the "pane" command. One over nothing shows nothing. Only what BezelView and SubView use is drawn
     static final class Pen implements Has {
         final Map<String, Object> bag = new Fake.Bag(); public Map<String, Object> bag() { return bag; }
         final BufferedImage m; private java.awt.Graphics2D g; private final ArrayDeque<java.awt.Graphics2D> saved = new ArrayDeque<>();
@@ -1061,6 +1061,9 @@ public final class Phone {
         Object s = Fake.bag(p).get("Shader"), c = Fake.bag(p).get("Color");
         return s != null ? (java.awt.Paint) Fake.bag(s).get("$is") : new java.awt.Color(c instanceof Integer i ? i : 0xFF000000, true);
     }
+    /** A Paint's letters: the PC's own bold ones, as wide as a device's or a little wider, so what fits here fits there. */
+    private static java.awt.Font font(Object p) { return new java.awt.Font("DejaVu Sans", java.awt.Font.BOLD, 1).deriveFont((Float) Fake.bag(p).get("TextSize")); }
+    private static final java.awt.font.FontRenderContext FRC = new java.awt.font.FontRenderContext(null, true, true);
     static {
         on("Canvas.<init>", (o, a) -> { if (a.length == 1 && a[0] instanceof Bitmap) ((Thing) o).$set(new Pen(im(a[0]))); return null; });
         on("Canvas.save", (o, a) -> { Pen p = pen(o); if (p != null) { p.saved.push(p.g); p.g = (java.awt.Graphics2D) p.g.create(); } return 1; });
@@ -1082,6 +1085,16 @@ public final class Phone {
         on("Canvas.drawRect", (o, a) -> {
             Pen p = pen(o); if (p == null) return null;
             p.g.setPaint(ink(a[4])); p.g.fill(new java.awt.geom.Rectangle2D.Float((Float) a[0], (Float) a[1], (Float) a[2] - (Float) a[0], (Float) a[3] - (Float) a[1])); return null;
+        });
+        on("Paint.measureText", (o, a) -> (float) font(o).getStringBounds((String) a[0], FRC).getWidth());
+        on("Canvas.drawText", (o, a) -> {                                                      // (words, x, y, paint), or with the place of the first letter and behind the last
+            Pen p = pen(o); if (p == null) return null;
+            int n = a.length; String s = n == 4 ? (String) a[0] : ((String) a[0]).substring((Integer) a[1], (Integer) a[2]); Object k = a[n - 1]; float x = (Float) a[n - 3], y = (Float) a[n - 2];
+            if (Fake.bag(k).get("TextAlign") == Paint.Align.CENTER) x -= font(k).getStringBounds(s, FRC).getWidth() / 2;
+            java.awt.Shape m = font(k).createGlyphVector(FRC, s).getOutline(x, y);
+            p.g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON); p.g.setPaint(ink(k));
+            if (Fake.bag(k).get("Style") == Paint.Style.STROKE) { p.g.setStroke(new java.awt.BasicStroke((Float) Fake.bag(k).get("StrokeWidth"), java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND)); p.g.draw(m); } else p.g.fill(m);
+            return null;
         });
         on("Canvas.drawBitmap", (o, a) -> {
             Pen p = pen(o); if (p == null) return null;
@@ -1127,15 +1140,15 @@ public final class Phone {
         if (p != null) { p.outWidth = m == null ? -1 : m.getWidth(); p.outHeight = m == null ? -1 : m.getHeight(); if (p.inJustDecodeBounds) return null; }
         return m == null ? null : bitmap(m);
     }
-    /** a view asked to be drawn again: its own drawing runs on the next frame, so an error in it is seen. The border's is kept, and that is what the screen shows until the border is asked again,
-     *  gets another size or comes back into sight, as on Android; any other view draws on a canvas that shows nothing */
+    /** a view asked to be drawn again: its own drawing runs on the next frame, so an error in it is seen. The border's and the subtitles' are kept, and that is what the screen shows until they're
+     *  asked again, get another size or come back into sight, as on Android; any other view draws on a canvas that shows nothing */
     private static final Set<View> dirty = Collections.newSetFromMap(new IdentityHashMap<>());
     private static final Canvas CANVAS = new Canvas();
     private static void redraw(View v, long delay) {
         synchronized (dirty) { if (delay == 0 && !dirty.add(v)) return; }
         post(Phone.class, () -> { synchronized (dirty) { dirty.remove(v); } V s = V.of(v); if (seen(v) && s.w() > 0 && s.h() > 0) { if (keeps(v)) s.shown = drawnBy(v, s.w(), s.h()); else v.onDraw(CANVAS); drawn++; } }, Math.max(16, delay));
     }
-    private static boolean keeps(View v) { return v.getClass().getSimpleName().equals("BezelView"); }
+    private static boolean keeps(View v) { String n = v.getClass().getSimpleName(); return n.equals("BezelView") || n.equals("SubView"); }
     static volatile long drawn;
 
     /** a text box's text */

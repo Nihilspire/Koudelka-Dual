@@ -8,7 +8,7 @@ KDROOT = os.environ.get('KDROOT') or os.path.abspath(os.path.join(os.path.dirnam
 PAGE = 'file://' + KDROOT + '/app/assets/menu/index.html'
 # the screens the app is used on, in the page's own pixels: the Pocket Duo's top and bottom, the AYN Thor's two, the Konkr, 4:3, a phone on
 # its side and upright, a very wide one and a square one
-SIZES = {'duo-top': (832, 468, 1920 / 832), 'duo-bottom': (640, 480, 2), 'thor-top': (640, 360, 3), 'thor-bottom': (413, 360, 3), 'konkr': (640, 427, 1.5),
+SIZES = {'duo-top': (832, 468, 1920 / 832), 'duo-bottom': (640, 480, 2), 'thor-top': (640, 360, 3), 'thor-bottom': (413, 360, 3), 'konkr': (640, 427, 1.5), 'pocket-s': (853, 480, 3),
          '4x3': (1024, 768, 1), 'phone': (915, 412, 2.625), 'portrait': (412, 915, 2.625), 'wide': (1280, 400, 1.5), 'square': (720, 720, 2)}
 PADS = (('Cross', 'A'), ('Circle', 'B'), ('Square', 'X'), ('Triangle', 'Y'), ('L1', 'L1'), ('R1', 'R1'), ('L2', 'L2'), ('R2', 'R2'), ('L3', 'L3'), ('R3', 'R3'),
         ('Start', 'START / ENTER'), ('Select', 'SELECT / SPACE'), ('Up', 'DPAD UP / UP'), ('Down', 'DPAD DOWN / DOWN'), ('Left', 'DPAD LEFT / LEFT'), ('Right', 'DPAD RIGHT / RIGHT'))
@@ -30,11 +30,11 @@ def disc(n, ok=True): return {'path': '/sdcard/d%d.chd' % n, 'name': 'Koudelka (
 
 
 def state(**kw):
-    s = {'version': '0.25', 'storage': True, 'folder': '/storage/emulated/0/Koudelka', 'running': False, 'gameId': 'SLUS01051', 'discs': [disc(n) for n in (1, 2, 3, 4)],
+    s = {'version': '0.27', 'storage': True, 'folder': '/storage/emulated/0/Koudelka', 'running': False, 'gameId': 'SLUS01051', 'discs': [disc(n) for n in (1, 2, 3, 4)],
          'bootDisc': 0, 'inserted': -1, 'bios': [], 'spanned': False, 'secondScreen': True, 'linkOnPhone': False, 'panel': False, 'canSwap': True, 'kit': kit(), 'titleMusic': 'ready',
          'customLink': False, 'fastForward': False, 'importing': False, 'cards': 0, 'devUsed': False, 'codes': {'hp': False, 'foes': False, 'steps': False}, 'controller': True,
          'opts': {'showAtStart': True, 'stickDpad': True, 'wide': True, 'smooth': True, 'integer': False, 'hires': False, 'hleBios': False, 'link': True, 'swapScreens': False, 'muted': False,
-                  'resume': True, 'scene': True, 'rewind': True, 'overclock': True, 'showFps': False, 'devUnlock': False, 'music': True, 'touchMode': 0, 'stickMode': 0, 'opacity': 70, 'padType': 2, 'layout': -1,
+                  'resume': True, 'scene': True, 'rewind': True, 'overclock': True, 'showFps': False, 'devUnlock': False, 'music': True, 'subs': True, 'touchMode': 0, 'stickMode': 0, 'opacity': 70, 'padType': 2, 'layout': -1,
                   'screen': 0, 'stickThreshold': 40},
          'mods': [], 'binds': [{'bit': b, 'name': n, 'key': k} for b, (n, k) in zip(BITS, PADS)],
          'hotkeys': [{'i': i, 'name': n, 'key': k} for i, (n, k) in enumerate((('Quick save', 'F5'), ('Quick load', 'F7'), ('Fast forward', 'TAB'), ('Link panel', 'F4'), ('Pause menu', 'ESCAPE'),
@@ -42,7 +42,7 @@ def state(**kw):
          'combos': [{'i': i - 1, 'name': n, 'key': k} for i, (n, k) in enumerate((('Combo key', 'L3'), ('Save slot 1', 'L3 & L1'), ('Load slot 1', 'L3 & L2'), ('Fast forward', 'L3 & R1'),
                                                                                   ('Rewind', 'L3 & X')))],
          'bindWait': -1, 'bindMsg': '', 'card': {'exists': True, 'formatted': True, 'blocksUsed': 2, 'saves': ['Made-up save one', 'Made-up save two'], 'file': '/x/Koudelka.srm'},
-         'wideHere': True, 'bezel': 'room', 'borderArt': True, 'bezels': [], 'slots': [{'t': 0, 'img': '', 'disc': 0}] * 4,
+         'wideHere': True, 'subs': 41, 'bezel': 'room', 'borderArt': True, 'bezels': [], 'slots': [{'t': 0, 'img': '', 'disc': 0}] * 4,
          'ra': {'on': False, 'user': '', 'points': '0', 'state': 'out', 'saved': '', 'err': '', 'game': '', 'unlocked': 0, 'total': 0, 'loading': False, 'noSet': False, 'noSetWhy': '',
                 'gameErr': '', 'reading': False, 'hashErr': ''}}
     s = json.loads(json.dumps(s))

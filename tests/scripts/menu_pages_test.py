@@ -4,7 +4,7 @@ order, what each reads, what a press sends to the app and what the row reads the
 (SURE?, 350 ms, 5 s, BACK, another button); BACK onto the row a page was opened from; START on a controller; the signed cards and the
 playtest codes. Two parts, for running side by side: python3 menu_pages_test.py [a | b]   (a: launcher, pause, PICTURE, GAMEPLAY, LINK
 PANEL; b: CONTROLS, CONTROLLER BUTTONS, MEMORY CARD, SYSTEM, LICENCES, SIGNED CARDS, PLAYTEST CODES, MODS)."""
-import json, os, sys, time
+import json, os, re, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from menu_mock import *
 from playwright.sync_api import sync_playwright
@@ -112,10 +112,17 @@ def part_a(b):
 
     # ---- GAMEPLAY
     m.set("__S.opts.link=true;__S.panel=false;__S.secondScreen=true;__S.canSwap=true"); m.go('s-settings', 's-game')
-    check('GAMEPLAY: its rows, with the launcher\'s tour from the launcher', m.labels() == ['SOUND: ON', 'MENU MUSIC: TITLE THEME', 'REMEMBER MY PLACE: ON', 'REWIND: ON', 'NO SLOWDOWN: ON', 'SHOW LAUNCHER AT START: ON', 'MODS', 'APP TOUR', 'BACK'], m.labels())
+    check('GAMEPLAY: its rows, with the launcher\'s tour from the launcher', m.labels() == ['SOUND: ON', 'SUBTITLES: ON', 'MENU MUSIC: TITLE THEME', 'REMEMBER MY PLACE: ON', 'REWIND: ON', 'NO SLOWDOWN: ON', 'SHOW LAUNCHER AT START: ON', 'MODS', 'APP TOUR', 'BACK'], m.labels())
     for k, pref, name, first in (('mute', 'muted', 'SOUND', True), ('res', 'resume', 'REMEMBER MY PLACE', False), ('rewind', 'rewind', 'REWIND', False), ('fast', 'overclock', 'NO SLOWDOWN', False), ('sas', 'showAtStart', 'SHOW LAUNCHER AT START', False)):
         c = m.press(k); on = m.label(k); d = m.press(k)
         check(name + ' off and on', c == [['setBool', pref, first]] and on == name + ': OFF' and d == [['setBool', pref, not first]] and m.label(k) == name + ': ON', (c, on, d))
+    # SUBTITLES (0.26): a line for each way it can be
+    sub = {}
+    for w, js in (('many', '0'), ('one', '__S.subs=1'), ('none', '__S.subs=0'), ('an app without', 'delete __S.subs'), ('off', '__S.subs=41;__S.opts.subs=false')): m.set(js); sub[w] = m.note('subs')
+    m.set('delete __S.opts.subs'); old = m.label('subs'); m.set('__S.opts.subs=true'); c = m.press('subs'); off = m.label('subs'); d = m.press('subs')
+    check('SUBTITLES off and on, and ON for an app that never heard of it', old == 'SUBTITLES: ON' and c == [['setBool', 'subs', False]] and off == 'SUBTITLES: OFF' and d == [['setBool', 'subs', True]] and m.label('subs') == 'SUBTITLES: ON', (old, c, off, d))
+    check('SUBTITLES: that they are fan-made, how many files of the player\'s own come first, or that it is off', all('Fan-made, not official: they can have mistakes.' in sub[w] for w in ('many', 'one', 'none')) and sub['many'].endswith(' 41 files of your own in the subtitles folder come first.')
+          and sub['one'].endswith(' One file of your own in the subtitles folder comes first.') and sub['none'] == sub['an app without'] and 'your own' not in sub['none'] and sub['off'].startswith('Off') and 'Fan-made' not in sub['off'] and len(set(sub.values())) == 4, sub)
     # MENU MUSIC: what the page asks the app for (__music), and when it makes it (musicBegin)
     hear = lambda: m.E('window.__music'); on = hear(); c = m.press('music'); off = (m.label('music'), hear()); d = m.press('music')
     check('MENU MUSIC off and on', on is True and c == [['setBool', 'music', False]] and off == ('MENU MUSIC: OFF', False) and d == [['setBool', 'music', True]] and m.label('music') == 'MENU MUSIC: TITLE THEME' and hear() is True, (on, c, off, d, hear()))
@@ -199,6 +206,9 @@ def part_b(b):
     m.set("__S.titleMusic='failed';mus.err='A made-up reason.'"); check('failed: its note has the reason', m.note('recmus') == 'Not recorded. A made-up reason.', m.note('recmus')); m.set("__S.titleMusic='ready';mus.err=''"); m.set("__S.running=true;stack=['s-pause','s-settings','s-system']"); check('no RECORD TITLE MUSIC in the pause menu', m.label('recmus') is None, m.labels()); m.set("__S.running=false;stack=['s-launch','s-settings','s-system']")
     m.set("__S.bios=['made-up.bin']"); check('a BIOS added: its name, and the note is about adding one', m.label('bios') == 'BIOS: made-up.bin' and m.note('bios') == 'Press to add a 512 KB PlayStation BIOS file.', (m.label('bios'), m.note('bios')))
     m.press('lic', 200); t = m.E("(document.querySelector('#s-lic .lic')||{}).textContent||''"); check('LICENCES: the app\'s own words, then the licences\' (the core\'s GPL first)', m.cur() == 's-lic' and 'GNU General Public License, version 2' in t and 'A made-up licence text.' in t and 'rcheevos (MIT)' in t, t[:120])
+    app_ = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'app', 'assets'); about = ' '.join(open(os.path.join(app_, 'subtitles', 'ABOUT.txt'), encoding='utf-8').read().split('\n\n')[1].split()); flat = ' '.join(t.split())
+    check('LICENCES: the subtitles\' disclaimer, word for word as beside their files, before what follows on the free software', 'fan-made and not official' in about and 0 < flat.find(about) < flat.find('PCSX-ReARMed'), (flat.find(about), about[:60]))
+    src = open(os.path.join(app_, 'menu', 'index.html'), encoding='utf-8').read(); check('no page says that nothing from the game comes with the app: the enemies\' names do (0.16), and what is spoken in it (0.27)', not re.search(r'[Nn]othing from the game\s+(comes|ships)', src))
     core = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'core'); own = ['core/' + os.path.relpath(os.path.join(w, f), core) for w, _, fs in os.walk(core) for f in fs if f.endswith(('.c', '.py')) and 'obj' not in w]
     check('LICENCES: names every file of ours that changes the core, and what it changes', len(own) >= 5 and all(f in t for f in own + ['libpcsxcore/psxbios.c', 'plugins/gpulib/gpu.c', 'plugins/gpulib/vout_pl.c', 'plugins/gpu_neon/psx_gpu_if.c']), [f for f in own if f not in t])
     y = "document.querySelector('#s-lic .scroll>.in').scrollTop"; m.key('down'); a = m.E(y); m.key('down'); a2 = m.E(y); m.key('up'); check('up and down scroll them', 0 < a < a2 and m.E(y) == a, (a, a2, m.E(y)))

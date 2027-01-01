@@ -2,9 +2,11 @@
 # The public copy for GitHub (Nihilspire/Koudelka-Dual), from a version's source zip:
 #   bash tools/make_public_tree.sh 0.15 [out-dir]        (default ~/kd-publish/copy)
 # Then <out-dir>.zip is the release's "Koudelka.Dual.<V>.source.zip" (the same files, under koudelka-dual/).
-# It empties out-dir first, so it refuses a git clone (GitHub's is ~/kd-publish/tree).
+# It empties out-dir first, so it refuses a git clone (GitHub's is ~/kd-publish/tree). That one has a folder of its own, gifs/, the README's pictures: it isn't made here,
+# so leave it where it is when these files go in.
 # From 0.16 on the enemies' names are in the app and its source (app/assets/link/foenames.js), so a release
-# needs no Koudelka-enemies.json beside it.
+# needs no Koudelka-enemies.json beside it. From 0.27 on the subtitles are too (app/assets/subtitles): what is spoken in the game, written down.
+# So a sentence on the page about nothing from the game coming with the app has to name them, and the page has to say that they are fan-made: both are looked for below.
 #
 # README.md = the players' page. README= names the file (default: "../GitHub draft/README.md"). Once a page is on GitHub, that
 # one is the user's own: fetch it first and start from it. BUILDING.md = the project's.
@@ -29,6 +31,11 @@ for n in "Koudelka Dual $V" "Koudelka.Dual.$V.apk" "Koudelka.Dual.$V.source.zip"
   grep -qF -- "$n" "$README" || { echo "the README doesn't name $n"; exit 1; }
 done
 if grep -qF 'goes here:**' "$README"; then echo "the README still has GIF places to fill"; exit 1; fi
+if unzip -l "$SRCZIP" | grep -q 'app/assets/subtitles/SC01\.srt'; then
+  PAGE=$(tr '\n' ' ' < "$README")
+  if grep -oiE 'nothing +from +the +game[^.]*\.' <<< "$PAGE" | grep -qvi subtitles; then echo "the README says what of the game comes with the app, and leaves out the subtitles"; exit 1; fi
+  grep -qiE 'subtitles[^.]*fan-made|fan-made[^.]*subtitles' <<< "$PAGE" || { echo "the README doesn't say that the subtitles are fan-made"; exit 1; }
+fi
 
 rm -rf "$OUT" "$OUT.zip"; mkdir -p "$OUT"
 T=$(mktemp -d); unzip -q "$SRCZIP" -d "$T"; cp -a "$T/koudelka-dual/." "$OUT/"; rm -rf "$T"

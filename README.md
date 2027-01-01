@@ -1,4 +1,4 @@
-# Koudelka Dual 0.25
+# Koudelka Dual 0.27
 
 *Koudelka* (PlayStation, USA, four discs) on two screens: the game on the main screen, and a companion page (the Link
 screen) on the other. The Link screen shows a map of the room you're in with its doors and items, every enemy's HP and
@@ -12,7 +12,8 @@ goes next. Primariliy for Dual screen handhelds; but works with single screen on
   Claude's `Opus 5.5` and `Opus 5.6` models. Code is open source so feel free to human it up if you want to.
 
 An unofficial fan project for Android. You need your own copy of the game: nothing from the game comes with the app
-except the names of its enemies.
+except the names of its enemies and the subtitles, which are what its characters say, written down. The subtitles are
+fan-made, not official (see Subtitles).
 
 ## Design Philosophy
 The goal of these projects is to take the most common complaints of a game and see if they can be mitigated through more information. Old reviews, internet forums, and videos are researched beforehand to see where extra information can help.
@@ -103,6 +104,9 @@ The goal of these projects is to take the most common complaints of a game and s
 
 ![The end card, signed with a finger while the staff's names roll by](gifs/14-sign-your-ending.gif)
 
+- **Subtitles (SUBTITLES):** what is said in the movies and the story scenes, in English, at the foot of the picture
+  while it's said. The game has none of its own. These are fan-made, not official, and can have mistakes.
+
 - **Wide fights (WIDESCREEN):** on a wide screen, fights show more of the battlefield at both sides, up to 16:9.
   Nothing is stretched or cut off. The title is as wide. Rooms, the game's own menu and the movies stay 4:3.
 
@@ -171,7 +175,7 @@ The goal of these projects is to take the most common complaints of a game and s
   RetroAchievements.org account (it needs an internet connection). Unlocks show as cards over the game.
 
 ## Install
-1. Download `Koudelka.Dual.0.25.apk` from the Assets of the latest release: <https://github.com/Nihilspire/Koudelka-Dual/releases/latest>
+1. Download `Koudelka.Dual.0.27.apk` from the Assets of the latest release: <https://github.com/Nihilspire/Koudelka-Dual/releases/latest>
 2. Open it on the device. The first time, Android asks you to allow installs from the app you opened it with (your
    browser or file manager).
 3. Start **Koudelka Dual** and allow it to read your storage. On the first start it looks for the discs itself, on the
@@ -243,8 +247,8 @@ room loads, the Link screen shows only the game's title picture, dimmed, and FF.
 - **PICTURE:** SCREEN LAYOUT (AUTO), SWAP SCREENS (OFF; where it can swap), WIDESCREEN (ON), SCREEN LOOK (OFF; LCD
   GRID, CRT CURVED, CRT FLAT), HIGH-RES 3D (OFF; from the next start), SMOOTH PICTURE (ON), INTEGER SCALING (OFF),
   BORDER (BLOODSTAINED ROOM; GAME WINDOW, OFF, or your own PNG from `Koudelka/bezels`), SHOW FPS (OFF).
-- **GAMEPLAY:** SOUND (ON), MENU MUSIC (TITLE THEME), REMEMBER MY PLACE (ON), REWIND (ON), NO SLOWDOWN (ON), SHOW
-  LAUNCHER AT START (ON), MODS, APP TOUR (from the launcher).
+- **GAMEPLAY:** SOUND (ON), SUBTITLES (ON), MENU MUSIC (TITLE THEME), REMEMBER MY PLACE (ON), REWIND (ON), NO
+  SLOWDOWN (ON), SHOW LAUNCHER AT START (ON), MODS, APP TOUR (from the launcher).
 - **LINK PANEL:** KOUDELKA LINK (ON), LINK ON THIS SCREEN (see Screens), SIGNED CARDS (once you've signed one).
 - **CONTROLS:** CONTROLLER (DIGITAL; ANALOG or DUALSHOCK), STICK MOVES D-PAD (ON), STICK PUSH NEEDED (40%), TOUCH
   CONTROLS (AUTO), ON-SCREEN STICK (AUTO), TOUCH OPACITY (70%).
@@ -275,6 +279,19 @@ room loads, the Link screen shows only the game's title picture, dimmed, and FF.
 - **Pause menu:** RESUME, LINK PANEL (on one screen), SAVE STATES, ACHIEVEMENTS (once a set is loaded), SIGNED CARDS
   (once you've signed one), FAST FORWARD, INSERT DISC, SETTINGS, RESET, QUIT TO TITLE.
 
+## Subtitles
+SETTINGS > GAMEPLAY > SUBTITLES turns them on and off. They cover the 15 movies and the 21 story scenes in which
+somebody speaks.
+
+**The subtitles are fan-made and not official.** They were written down from the game's voices with speech recognition
+and then corrected by hand, but they can still have mistakes. What is said in them belongs to the owners of *Koudelka*,
+as the game itself does. Those owners don't make, endorse or support this app. The voices and the movies are not in it:
+you need your own discs. The opening movie shows a short form of this for five seconds.
+
+**Your own files come first.** An `.srt` in `Koudelka/subtitles` on the device is shown in place of the app's, so you
+can mend a line or put a movie into another language. `SC01.srt` to `SC20.srt` are the movies, `SC01_0.srt` to
+`SC21_0.srt` the story scenes. The app's own are in the source, in `app/assets/subtitles`, to start from.
+
 ## RetroAchievements and your data
 - **Your password** is typed into the app's own box and sent once, over HTTPS, to retroachievements.org. The app keeps
   only the login token it gets back. LOG OUT forgets it.
@@ -290,6 +307,8 @@ room loads, the Link screen shows only the game's title picture, dimmed, and FF.
 - **Picture:** the rooms use pre-rendered backgrounds, so there's no widescreen in them: they stay 4:3, as on the
   PlayStation. So do the game's own menu and the movies. While WIDESCREEN is on, fights go without HIGH-RES 3D. For
   about a second at the start of a random fight, a thin brighter wedge can show at the side.
+- **Subtitles** can have mistakes, most likely where a movie is loud. If a line is wrong or comes at the wrong moment,
+  please say where in the game it is and what is really said.
 - **Disc files:** a `.pbp` plays, but the app can't read the Link screen's maps and pictures from it, or the
   fingerprint RetroAchievements needs. An `.iso` has no menu music. Use bin/cue or chd.
 - **RetroAchievements:** unlocks made offline wait in memory; if the app is closed before the connection comes back,
@@ -302,7 +321,7 @@ passwords, account names or saves.
 
 ## Source and licence
 Koudelka Dual is built on the PCSX-ReARMed core, which is free software under the GNU General Public License, version
-2. The source for this version is `Koudelka.Dual.0.25.source.zip`, beside the APK. On Linux (or WSL), its `setup.sh`
+2. The source for this version is `Koudelka.Dual.0.27.source.zip`, beside the APK. On Linux (or WSL), its `setup.sh`
 gets what the build needs and `tools/build_wsl.sh` builds the app, signed with a key of your own.
 
 ## Credits
@@ -312,6 +331,8 @@ gets what the build needs and `tools/build_wsl.sh` builds the app, signed with a
   reading `.chd`.
 - **Link screen and RAM map:** this project's own work from the game's RAM and disc, starting from RetroAchievements'
   code notes for the game.
+- **Subtitles:** written down from the game's voices with OpenAI's Whisper, by way of whisper.cpp (MIT,
+  <https://github.com/ggml-org/whisper.cpp>), then corrected by hand. Neither of the two is in the app.
 - **RetroAchievements:** rcheevos by the RetroAchievements team (MIT,
   <https://github.com/RetroAchievements/rcheevos>); the achievement set and its pictures come from
   retroachievements.org. This app isn't affiliated with RetroAchievements.org.

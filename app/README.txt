@@ -2,9 +2,56 @@ KOUDELKA DUAL - Koudelka (PlayStation, 4 discs) with Koudelka Link on the second
 
   Built on the pcsx_rearmed core (GPL, libretro/pcsx_rearmed @ c881679). Package com.jack.koudelka, signed with
   Koudelka Dual 0.1's key, so it installs over 0.1 and keeps its settings, saves and states.
-  No game data in the APK but a list of the enemies' names (0.16): every other name and number on the Link screen is read from the
-  running game or your own disc, the letters are the app's own pixel font, and the pictures, the maps and the menu's music are made
-  on the device from your disc.
+  No game data in the APK but a list of the enemies' names (0.16) and what is said in the movies and story scenes, written down
+  (0.27): every other name and number on the Link screen is read from the running game or your own disc, the letters are the app's
+  own pixel font, and the pictures, the maps and the menu's music are made on the device from your disc.
+  The subtitles are fan-made and not official. They were written down from the game's voices with speech recognition and then corrected
+  by hand, but they can still have mistakes. What is said in them belongs to the owners of Koudelka, as the game itself does. Those
+  owners don't make, endorse or support this app.
+
+0.27 (2027-01-01): the SUBTITLES are in the app.
+
+  NOTHING TO COPY ANY MORE: 0.26 had to be given the words as files on the device. Now they are in the app, for the 15 movies and the 21 story
+    scenes in which somebody speaks (1,387 lines). GAMEPLAY > SUBTITLES is on from the start, as before.
+  A DISCLAIMER COMES WITH THEM: they are fan-made, not official, and can have mistakes. It is shown in the opening movie, where nobody speaks: for
+    five seconds, while the picture is black. The line under SUBTITLES says it too, and SYSTEM > LICENCES has all of it.
+  YOUR OWN FILES COME FIRST: an .srt in Koudelka > subtitles is shown in place of the app's, film by film, named as in 0.26 (SC00.srt is the
+    opening). So a line can be mended, or a film put into another language, without a new app. A file with no lines in it doesn't count.
+    The line under SUBTITLES says how many are there.
+  WHAT DIFFERS from 0.26's APK, held against it file by file: the version number, the signature, the program, the menu's page, a comment in
+    kdart.js, and 38 new files in assets/subtitles (36 of them the films', to the byte as they were mended by ear). The emulator and the app's
+    own native code are 0.26's.
+  TESTED ON THE PC with everything: the real app and the four discs (54 groups, 1,436 checks, with updates from the real 0.7, 0.9 and
+    0.13 to 0.26), the menu's pages and Link's, the Java parts, the disc readers, the core and the story guide. New: the app's own words in
+    the opening, in all of a movie and in a story scene, each held against the film's own count; files of the player's before them, good and
+    bad; and every line of the 36 looked at by number (none lost, none after its film's end, no two at once, three rows at the most).
+    99 faults put into copies on purpose were all found.
+  KNOWN, for the next one: once in a long while the word REWIND stays on the screen for a second and a half after the buttons are let go
+    (since 0.14). Nothing rewinds any more by then.
+  ONLY A DEVICE CAN CONFIRM how the words look on a real screen; and, as for 0.19 to 0.26, a real SD card, and an older Android.
+
+0.26 (2027-01-01): SUBTITLES for the movies and the story scenes.
+
+  GAMEPLAY > SUBTITLES, on from the start: what is said in the story's 20 movies and its 21 scenes with voices stands at the foot of the picture
+    while it is said, in white letters with a dark edge. Two who speak in turn have a row each.
+  THE WORDS ARE NOT IN THE APP (from 0.27 on they are). They are the game's script, so they come from files of your own, as the discs do: one .srt for
+    each film, in Koudelka > subtitles (the app makes that folder). The movies' are SC01.srt to SC20.srt and the story scenes' SC01_0.srt to
+    SC21_0.srt, after the names on the discs; the opening's would be SC00.srt. The line under SUBTITLES says how many are there. Where there is none,
+    nothing is shown. The tools that make them on a PC, out of the sound of your own discs, are in the source (tools/subs).
+  ANY TEXT EDITOR can write such a file or mend it: it is read anew each time its film starts. One that is no subtitles is passed over.
+  IN TIME WITH THE VOICES: the words go by the game's own count of the film's pictures, 15 a second, and not by a clock of the app's. So they
+    stand still in a pause, keep up in fast forward, go back with REWIND, and are right after a state from the middle of a film.
+  LARGE ENOUGH TO READ: 13 of the picture's 240 lines high, never under 13 dp where the picture is small, and always inside the game's picture.
+    The border and what else stands beside it stay as they are.
+  WHAT DIFFERS from 0.25's APK, held against it file by file: the version number, the signature, the program and the menu's page. The emulator,
+    the app's own native code and Link's page are 0.25's.
+  TESTED ON THE PC with everything: the real app and the four discs (51 groups, 1,402 checks, with updates from the real 0.7, 0.9 and
+    0.13 to 0.25), the menu's pages and Link's, the Java parts, the disc readers, the core and the story guide. New: the words are held against
+    the film's own count in the opening, in a movie and in a story scene, through all that is named above, and measured dot by dot on nine
+    shapes of screen. The game itself was asked for 30 of the 41 films, and its sound held against the files off the discs: each number plays
+    the file of its name, and the count fits the sound to a tenth of a second. The other 11 are on Disc 2, where no saved state stands; their
+    place in the story fits. 84 faults were put into copies of the app on purpose, and each was found.
+  ONLY A DEVICE CAN CONFIRM how the words look on a real screen; and, as for 0.19 to 0.25, a real SD card, and an older Android.
 
 0.25 (2026-12-31): WIDESCREEN: fights, the title and the other flat screens fill a wide screen.
 

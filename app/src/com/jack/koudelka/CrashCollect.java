@@ -54,7 +54,7 @@ final class CrashCollect {
      *  RetroAchievements name or token, or anything else the player typed. */
     static final String[] SETTINGS = { "showAtStart", "touchMode", "stickMode", "stickDpad", "smooth", "integer", "hires", "wide",
             "hleBios", "link", "linkPanel", "rails", "swapScreens", "muted", "resume", "layout", "padType", "opacity",
-            "stickThreshold", "rewind", "showFps", "bezel", "scene", "bootDisc", "raOn", "screen", "defaults", "devUnlock" };   // raOn is RetroAchievements' switch: never raUser or raToken
+            "stickThreshold", "rewind", "showFps", "bezel", "scene", "bootDisc", "raOn", "screen", "defaults", "devUnlock", "subs" };   // raOn is RetroAchievements' switch: never raUser or raToken
 
     /** startActivityForResult code of the folder picker (MainActivity.onActivityResult passes it on). */
     static final int PICK_REPORT_DIR = 0x7C15;

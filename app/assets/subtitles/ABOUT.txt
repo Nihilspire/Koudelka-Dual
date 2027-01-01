@@ -1,0 +1,11 @@
+ABOUT THE SUBTITLES
+
+The subtitles are fan-made and not official. They were written down from the game's voices with speech recognition and then corrected
+by hand, but they can still have mistakes. What is said in them belongs to the owners of Koudelka, as the game itself does. Those
+owners don't make, endorse or support this app. The voices and the movies are not in it: you need your own discs.
+
+The files are named after the discs' own: SC01.srt to SC20.srt for the story's movies, SC01_0.srt to SC21_0.srt for the story scenes
+with voices. Movies in which nobody speaks have none. Nobody speaks in the opening either: its SC00.srt is the short form of this
+note, shown for five seconds while the picture is black.
+
+A file of the same name in Koudelka > subtitles on the device is shown in place of the one here.

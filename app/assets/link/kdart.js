@@ -1,4 +1,4 @@
-/* kdart.js (Koudelka Dual 0.3, 0.4): the game's own pictures, read from the player's disc on the device. Nothing from the game ships in
+/* kdart.js (Koudelka Dual 0.3, 0.4): the game's own pictures, read from the player's disc on the device. None of them ship in
    the app (Dual Playbook rule 3); this file holds only how the disc is laid out and how its pictures are stored.
 
    The disc: ISO 9660 (KDArt.iso(sec) lists every file; sec(n) gives a sector's 2048 bytes of user data, from rahash.js's RH.open,

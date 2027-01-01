@@ -2,7 +2,8 @@
 Link below, a small box in the corner of the game for the setting or buttons shown. Everything at whole dots: the top screen is the Pocket Duo's at
 half size (the game's dots 2 x 2, with INTEGER SCALING), Link's page at two dots to one of its own.
 Then the GIF: ffmpeg's palette, gifsicle, and the first of STEPS that comes in under the limit."""
-import io, os, pickle, re, subprocess, sys
+import io, os, pickle, re, subprocess, sys, tempfile
+from functools import lru_cache
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 KDROOT = os.environ.get('KDROOT') or os.path.expanduser('~/.cache/koudelka-dual-sizzle')
@@ -74,6 +75,25 @@ def border(rect, over=4):
     for q in ((0, 0, s, s, L, T, L + b, T + b), (n - s, 0, n, s, R - b, T, R, T + b), (0, n - s, s, n, L, B - b, L + b, B), (n - s, n - s, n, n, R - b, B - b, R, B),
               (s, 0, n - s, s, L + b, T, R - b, T + b), (s, n - s, n - s, n, L + b, B - b, R - b, B), (0, s, s, n - s, L, T + b, L + b, B - b), (n - s, s, n, n - s, R - b, T + b, R, B - b)): part(*q)
     return im.convert('RGB')
+
+
+@lru_cache(None)
+def room(w, h, whole=False):
+    """BORDER: BLOODSTAINED ROOM, the default from 0.24 on, by the app's own class (tests/border, of the source these scripts stand in, not KDROOT's): the pane, black where the game goes, and
+    the picture's place in it as a take's rect has it. whole: INTEGER SCALING. KD_ROOM: the room off the disc (the kit's border.png); else the studio's kit has it, or the tests' one"""
+    home = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); kits = [os.path.expanduser(k) + '/kit/border.png' for k in (os.environ.get('KD_APPDIR') or '~/.cache/kd-app', '~/.cache/kd-app')]
+    art = os.environ.get('KD_ROOM') or next((k for k in kits if os.path.exists(k)), None); assert art, ('no picture of the room: app_test.py kit makes one', kits)
+    with tempfile.TemporaryDirectory() as d:
+        subprocess.run(['bash', home + '/tests/border/run.sh', 'sheet', art, d + '/pane.png', '%dx%d%s' % (w, h, ':whole' if whole else '')], check=True, stdout=subprocess.DEVNULL); a = np.array(Image.open(d + '/pane.png').convert('RGBA'))
+    hole = a[..., 3] == 0; ys, xs = np.nonzero(hole.any(1))[0], np.nonzero(hole.any(0))[0]; x, y, pw, ph = int(xs[0]), int(ys[0]), len(xs), len(ys); assert hole[y:y + ph, x:x + pw].all() and hole.sum() == pw * ph, 'the place of the game is one rectangle'
+    a[hole] = (0, 0, 0, 255); return Image.fromarray(a[..., :3]), [x, y, pw, ph, w, h, 0]
+
+
+def even(a, w, h):
+    """a picture's dots at w x h, all as large and as sharp as each other where that's no whole number of pixels to a dot (the app's picture as tall as the screen: 4.5, half size 2.25): a pixel on
+    the line between two dots has a share of each"""
+    def along(n, m): at = np.arange(n + 1) * m / n; i = np.minimum(at[:-1] + 1e-9, m - 1).astype(int); j = np.clip(np.ceil(at[1:] - 1e-9) - 1, 0, m - 1).astype(int); return i, j, np.where(j > i, (at[1:] - j) * n / m, 0).astype(np.float32)
+    a = np.asarray(a).astype(np.float32); i, j, by = along(h, a.shape[0]); by = by[:, None, None]; a = a[i] * (1 - by) + a[j] * by; i, j, by = along(w, a.shape[1]); by = by[:, None]; return (a[:, i] * (1 - by) + a[:, j] * by + .5).astype(np.uint8)
 
 
 def rgb565(w, h, b):

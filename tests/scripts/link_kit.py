@@ -11,7 +11,7 @@ PAGE = 'file://' + KDROOT + '/app/assets/link/index.html'
 # name: page pixels, density, over the game (SINGLE SCREEN's panel)? The Pocket Duo's two screens and its top one alone, the AYN Thor's, the Konkr,
 # half a Surface Duo, a phone upright, and the least the page can have: 384 x 288 of its pixels (a 640 x 480 lower screen at density 1.5)
 DEVICES = {'duo-bottom': (640, 480, 2, 0), 'duo-top': (832, 468, 1920 / 832, 0), 'duo-panel': (832, 468, 1920 / 832, 1), 'thor-bottom': (413, 360, 3, 0), 'thor-top': (640, 360, 3, 0),
-           'thor-panel': (640, 360, 3, 1), 'konkr-panel': (640, 427, 1.5, 1), 'surface-half': (540, 720, 2.5, 0), 'portrait': (412, 915, 2.625, 0), '4x3-panel': (1024, 768, 2, 1),
+           'thor-panel': (640, 360, 3, 1), 'konkr-panel': (640, 427, 1.5, 1), 'pocket-s-panel': (853, 480, 3, 1), 'surface-half': (540, 720, 2.5, 0), 'portrait': (412, 915, 2.625, 0), '4x3-panel': (1024, 768, 2, 1),
            'least': (427, 320, 1.5, 0)}
 _made = []
 
