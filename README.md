@@ -22,7 +22,7 @@ The goal of these projects is to take the most common complaints of a game and s
   walk. A green ring is a save point. A red mark is a shut door, with LOCKED and the game's message beside the map;
   both go once it's open. Items are yellow until you take them, then grey, and hidden ones have a dashed outline.
 
-<img width="1000" height="1294" alt="01 The map follows you" src="https://github.com/user-attachments/assets/a9c5374c-2146-4d4b-993c-6d198f76ccb1" />
+![The map with a locked door's red mark, the key turned, and the next room's map as she walks in](gifs/01-a-live-map-of-every-room.gif)
 
 
 - **Three map sizes and the camera's view (CAMERA VIEW):** tap the map's corner for WHOLE ROOM, NEAR or CLOSE UP.
@@ -36,25 +36,27 @@ The goal of these projects is to take the most common complaints of a game and s
   it for their pictures and what they drop. A kind you haven't met is dimmed, and one the story is keeping back is
   only a "?".
 
-<img width="1000" height="1294" alt="12 What lives here" src="https://github.com/user-attachments/assets/5e46846a-ab46-4af5-a5d1-5a06157203cf" />
+![What can attack in this room, and what each one drops](gifs/03-what-lurks-in-each-room.gif)
 
 
 - **Where the story goes next (NEXT):** under the map: the next place, which door leads there (it's ringed on the map)
   and how many rooms on it is. Tap it for a hint. It never gives the hint before you tap.
 
-<img width="1000" height="1294" alt="07 Where to go next" src="https://github.com/user-attachments/assets/1908629b-fc0d-42dc-9d52-806923e25e28" />
+![NEXT rings the spot on the map, moves on once that's done, and gives a hint at a tap](gifs/02-always-know-where-to-go-next.gif)
 
 
 - **What's still open, and how far you are (STORY):** STILL OPEN lists the places worth going back to, with the way
   there. PROGRESS has a meter each for the story, the bosses, the items and the rooms. Tap it to see it part by part.
 
-<img width="1000" height="1294" alt="14 How far you are" src="https://github.com/user-attachments/assets/40b9ebdd-c45e-4d75-b708-5045de3ef9f0" />
+![What's still open and the way there, then the progress part by part](gifs/12-go-back-for-what-you-missed.gif)
 
 
 - **The fight on the second screen:** when a fight starts, the Link screen turns to it by itself: each enemy's name,
   picture, HP, level and weak points, where everyone stands, who acts next, and your party's HP, MP and weapon uses.
 
-<img width="1000" height="1294" alt="02 Link reads the fight" src="https://github.com/user-attachments/assets/68c8c2bf-d5e9-450a-b7c9-fa30f45ac08a" />
+![The enemy's weak point on the Link screen, and its HP falling as the right spell hits](gifs/05-every-enemys-hp-and-weakness.gif)
+
+![The row of who acts next, moving on turn by turn](gifs/06-see-whose-turn-is-next.gif)
 
 
 - **What an enemy can drop (POSSIBLE DROPS):** DROP on the enemy's card says what it can leave behind and how likely
@@ -67,31 +69,31 @@ The goal of these projects is to take the most common complaints of a game and s
   their weapon has left (red at 5 or fewer). Tap a card for the whole sheet. SKILLS, under the cards, has every weapon
   and magic level.
 
-<img width="1000" height="1294" alt="18 Details on a tap" src="https://github.com/user-attachments/assets/684aa97d-beb6-4761-b5cd-340324419aad" />
+![A tap on a tarot card opens the character's whole sheet, and SKILLS the weapon and magic levels](gifs/09-your-party-on-tarot-cards.gif)
 
-<img width="1000" height="1294" alt="05 Party and skills" src="https://github.com/user-attachments/assets/44ee6a09-3c9b-4270-9acf-389e71ee25b4" />
+![Edward strikes, and the last uses of his weapon turn red](gifs/07-know-when-a-weapon-will-break.gif)
 
 
 - **What you carry (ITEMS):** tap an item for its picture, its numbers and the game's own description.
 
-<img width="1000" height="1294" alt="06 Read what you carry" src="https://github.com/user-attachments/assets/85bb7005-94ee-43f1-bd3d-1b8f8ce3a161" />
+![A potion, a spear and a piece of armour, each with the game's own description](gifs/10-item-details-at-a-tap.gif)
 
 
 - **Letters and diaries:** the ones you carry are at the end of ITEMS. Tap one there, or in the MAP's list of the
   room's items, to read it page by page, in the game's own writing.
 
-<img width="1000" height="1294" alt="23 Read the diaries" src="https://github.com/user-attachments/assets/4669ef0f-9c7c-4aca-aef9-595b631f5198" />
+![The Guard's Diary, opened from the bag and read page by page](gifs/11-reread-any-letter-or-diary.gif)
 
 
 - **Level-up tips (LEVEL-UP TIPS):** when the game asks where a character's new points should go, the Link screen
   suggests a spread for their role.
 
-<img width="1000" height="1294" alt="15 Level-up tips" src="https://github.com/user-attachments/assets/810fd08c-8c7a-4d3c-879f-0e1ac3b5802b" />
+![The suggested points at a level-up, each turning green as it goes in](gifs/08-level-up-points-explained.gif)
 
 
 - **Steps to the next fight (NEXT BATTLE):** a bar at the top of the Link screen runs down to the next random fight.
 
-<img width="1000" height="1294" alt="17 A fight is coming" src="https://github.com/user-attachments/assets/efacab96-4c4c-4d86-a6ac-52f36b21853a" />
+![The steps to the next fight run out, and the Link screen turns to the enemy by itself](gifs/04-a-countdown-to-the-next-fight.gif)
 
 
 - **End card:** when the story ends, the Link screen shows which ending it was, your time, the party and how much you
@@ -99,7 +101,7 @@ The goal of these projects is to take the most common complaints of a game and s
   SIGNED CARDS (the pause menu, and SETTINGS > LINK PANEL). On one screen, once it's saved, the card shrinks to a
   small box beside the ending; tap it for the whole card.
 
-<img width="1000" height="1294" alt="24 The end card (no spoilers)" src="https://github.com/user-attachments/assets/4469b38b-aef6-48aa-b661-83b7adb5cb5f" />
+![The end card, signed with a finger while the staff's names roll by](gifs/14-sign-your-ending.gif)
 
 - **Screen looks (SCREEN LOOK):** LCD GRID, CRT CURVED or CRT FLAT over the game, the Link screen and the menus. The
   picture stays as bright as without one. Off at first.
@@ -121,7 +123,7 @@ The goal of these projects is to take the most common complaints of a game and s
 
 - **One screen (SINGLE SCREEN):** the game fills the screen and the Link screen slides in over it as a panel.
 
-<img width="1000" height="726" alt="09 One screen - Link slides in" src="https://github.com/user-attachments/assets/7077ccb0-a7ca-4824-b79e-e7920d8724c8" />
+![On one screen, the arrow slides the Link screen in over the game and away again](gifs/13-one-screen-link-slides-in.gif)
 
 
 - **The launcher:** a night scene in PlayStation pixels, drawn for this app, with the music of the game's opening
